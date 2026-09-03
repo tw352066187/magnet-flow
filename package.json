@@ -1,0 +1,33 @@
+{
+  "name": "magnet-flow",
+  "version": "1.0.0",
+  "description": "磁力链接视频播放器",
+  "main": "./out/main/index.js",
+  "type": "module",
+  "author": "MagnetFlow",
+  "homepage": "https://electron-vite.org",
+  "scripts": {
+    "start": "electron-vite preview",
+    "dev": "electron-vite dev -- --disable-gpu --disable-gpu-sandbox --no-sandbox --in-process-gpu",
+    "build": "electron-vite build",
+    "postinstall": "electron-builder install-app-deps",
+    "build:unpack": "pnpm build && electron-builder --dir",
+    "build:win": "pnpm build && electron-builder --win"
+  },
+  "dependencies": {
+    "@arco-design/web-vue": "^2.57.0",
+    "@electron-toolkit/preload": "^3.0.2",
+    "@electron-toolkit/utils": "^4.0.0",
+    "pinia": "^3.0.3",
+    "vue": "^3.5.25",
+    "vue-router": "^4.5.1",
+    "webtorrent": "^2.8.4"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.2",
+    "electron": "^39.2.6",
+    "electron-builder": "^26.0.12",
+    "electron-vite": "^5.0.0",
+    "vite": "^7.2.6"
+  }
+}

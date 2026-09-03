@@ -1,0 +1,48 @@
+import { defineStore } from 'pinia'
+import { ref } from 'vue'
+
+export const useSettingStore = defineStore('setting', () => {
+  const settings = ref({
+    downloadPath: '',
+    uploadLimit: 128 * 1024,
+    deleteOnExit: false,
+    playerPath: '',
+  })
+  const players = ref([])
+  const history = ref([])
+
+  async function load() {
+    settings.value = await window.magnetAPI.getSettings()
+    players.value = await window.magnetAPI.detectPlayers()
+    history.value = await window.magnetAPI.listHistory()
+  }
+
+  async function update(patch) {
+    settings.value = await window.magnetAPI.updateSettings(patch)
+    return settings.value
+  }
+
+  async function selectDownloadDir() {
+    settings.value = await window.magnetAPI.selectDownloadDir()
+    return settings.value
+  }
+
+  async function saveHistory(item) {
+    history.value = await window.magnetAPI.saveHistory(item)
+  }
+
+  async function clearHistory() {
+    history.value = await window.magnetAPI.clearHistory()
+  }
+
+  return {
+    settings,
+    players,
+    history,
+    load,
+    update,
+    selectDownloadDir,
+    saveHistory,
+    clearHistory,
+  }
+})

@@ -1,0 +1,14 @@
+nodeLinker: hoisted
+allowBuilds:
+  bufferutil: true
+  electron: true
+  electron-winstaller: true
+  esbuild: true
+  ip-set: true
+  node-datachannel: true
+  utf-8-validate: true
+  utp-native: true
+patchedDependencies:
+  webtorrent@2.8.4: patches/webtorrent@2.8.4.patch
+overrides:
+  "@electron/get": 5.1.0

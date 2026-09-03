@@ -1,0 +1,28 @@
+diff --git a/lib/torrent.js b/lib/torrent.js
+index 6ff0780cebc0ba7a50eef62155a1919e9ebbc1a8..9b8ce6a9c6c12a9a0c5f76a315ac204ca32d5d99 100644
+--- a/lib/torrent.js
++++ b/lib/torrent.js
+@@ -278,7 +278,10 @@ export default class Torrent extends EventEmitter {
+     if (parsedTorrent) {
+       // Attempt to set infoHash property synchronously
+       this.infoHash = parsedTorrent.infoHash
+-      this._debugId = arr2hex(parsedTorrent.infoHash).substring(0, 7)
++      this._debugId = (typeof parsedTorrent.infoHash === 'string'
++        ? parsedTorrent.infoHash
++        : arr2hex(parsedTorrent.infoHashBuffer || parsedTorrent.infoHash)
++      ).substring(0, 7)
+       queueMicrotask(() => {
+         if (this.destroyed) return
+         this._onParsedTorrent(parsedTorrent)
+@@ -327,7 +330,10 @@ export default class Torrent extends EventEmitter {
+   }
+ 
+   _processParsedTorrent (parsedTorrent) {
+-    this._debugId = arr2hex(parsedTorrent.infoHash).substring(0, 7)
++    this._debugId = (typeof parsedTorrent.infoHash === 'string'
++      ? parsedTorrent.infoHash
++      : arr2hex(parsedTorrent.infoHashBuffer || parsedTorrent.infoHash)
++    ).substring(0, 7)
+ 
+     if (typeof this.private !== 'undefined') {
+       // `private` option overrides default, only if it's defined
