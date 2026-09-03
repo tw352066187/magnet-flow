@@ -6,3 +6,9 @@ dist
 .eslintcache
 .idea
 .vscode
+vendor/mpv-dev.7z
+vendor/mpv-dev-extract
+vendor/libmpv/bin
+vendor/libmpv/lib/mpv.lib
+vendor/libmpv/lib/mpv.exp
+vendor/libmpv/lib/exports.txt

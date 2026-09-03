@@ -31,8 +31,9 @@ export function pickDefaultVideo(files) {
 }
 
 export function buildStreamUrl(port, file) {
-  const raw = file.streamURL || `/webtorrent/${file._torrent.infoHash}/${file.path}`
-  const encoded = raw.split('/').map((part, index) => (index <= 2 ? part : encodeURIComponent(part))).join('/')
+  const raw = file.streamURL || `/webtorrent/${file._torrent.infoHash}/${String(file.path).replace(/\\/g, '/')}`
+  // webtorrent 服务端用 decodeURI，不能 encodeURIComponent（& 会变成 %26 导致 404）
+  const encoded = raw.split('/').map((part, index) => (index <= 2 ? part : encodeURI(part))).join('/')
   return `http://127.0.0.1:${port}${encoded}`
 }
 

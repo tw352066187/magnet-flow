@@ -1,109 +1,171 @@
-import { mkdirSync } from 'node:fs'
-import WebTorrent from 'webtorrent'
-import { classifyFiles, pickDefaultVideo, buildStreamUrl } from './stream.js'
+import { mkdirSync } from "node:fs";
+import WebTorrent from "webtorrent";
+import {
+  classifyFiles,
+  pickDefaultVideo,
+  buildStreamUrl,
+  isHtml5Friendly,
+} from "./stream.js";
 
-const METADATA_TIMEOUT = 90_000
-const STATS_INTERVAL = 1000
+const METADATA_TIMEOUT = 90_000;
+const STATS_INTERVAL = 1000;
+
+const PLAY_HEAD_BYTES = 8 * 1024 * 1024;
+const PLAY_TAIL_BYTES = 512 * 1024;
 
 const PUBLIC_TRACKERS = [
-  'udp://tracker.opentrackr.org:1337/announce',
-  'udp://open.stealth.si:80/announce',
-  'udp://tracker.torrent.eu.org:451/announce',
-  'udp://exodus.desync.com:6969/announce',
-  'udp://open.demonii.com:1337/announce',
-  'udp://tracker.openbittorrent.com:6969/announce',
-  'wss://tracker.openwebtorrent.com',
-  'wss://tracker.webtorrent.dev',
-]
+  "udp://tracker.opentrackr.org:1337/announce",
+  "udp://open.stealth.si:80/announce",
+  "udp://tracker.torrent.eu.org:451/announce",
+  "udp://exodus.desync.com:6969/announce",
+  "udp://open.demonii.com:1337/announce",
+  "udp://tracker.openbittorrent.com:6969/announce",
+  "udp://explodie.org:6969/announce",
+  "udp://tracker.moeking.me:6969/announce",
+  "http://tracker.opentrackr.org:1337/announce",
+  "wss://tracker.openwebtorrent.com",
+  "wss://tracker.webtorrent.dev",
+];
 
-let client = null
-let server = null
-let serverPort = 0
-let broadcast = () => {}
-let statsTimer = null
-const torrents = new Map()
+let client = null;
+let server = null;
+let serverPort = 0;
+let broadcast = () => {};
+let statsTimer = null;
+const torrents = new Map();
+const autoPaused = new Set();
 
 function parseInfoHash(magnetUri) {
-  const match = String(magnetUri).match(/xt=urn:btih:([a-zA-Z0-9]+)/i)
-  return match ? match[1].toLowerCase() : ''
+  const match = String(magnetUri).match(/xt=urn:btih:([a-zA-Z0-9]+)/i);
+  return match ? match[1].toLowerCase() : "";
 }
 
 function parseDisplayName(magnetUri) {
-  const match = String(magnetUri).match(/[?&]dn=([^&]+)/i)
+  const match = String(magnetUri).match(/[?&]dn=([^&]+)/i);
   if (!match) {
-    return ''
+    return "";
   }
   try {
-    return decodeURIComponent(match[1].replace(/\+/g, ' '))
+    return decodeURIComponent(match[1].replace(/\+/g, " "));
   } catch {
-    return match[1]
+    return match[1];
   }
 }
 
 function enrichMagnet(uri) {
-  let result = uri.trim()
+  let result = uri.trim();
   for (const tracker of PUBLIC_TRACKERS) {
-    const encoded = encodeURIComponent(tracker)
+    const encoded = encodeURIComponent(tracker);
     if (!result.includes(encoded) && !result.includes(tracker)) {
-      result += `&tr=${encoded}`
+      result += `&tr=${encoded}`;
     }
   }
-  return result
+  return result;
 }
 
 function waitForReady(torrent, timeoutMs) {
   if (torrent.ready) {
-    return Promise.resolve()
+    return Promise.resolve();
   }
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error('获取种子元数据超时，可继续等待或检查网络'))
-    }, timeoutMs)
+      reject(new Error("获取种子元数据超时，可继续等待或检查网络"));
+    }, timeoutMs);
     const onReady = () => {
-      clearTimeout(timer)
-      torrent.off('error', onError)
-      resolve()
-    }
+      clearTimeout(timer);
+      torrent.off("error", onError);
+      resolve();
+    };
     const onError = (error) => {
-      clearTimeout(timer)
-      torrent.off('ready', onReady)
-      reject(error)
-    }
-    torrent.once('ready', onReady)
-    torrent.once('error', onError)
-  })
+      clearTimeout(timer);
+      torrent.off("ready", onReady);
+      reject(error);
+    };
+    torrent.once("ready", onReady);
+    torrent.once("error", onError);
+  });
 }
 
 function selectOnly(torrent, fileIndex) {
   torrent.files.forEach((file, index) => {
     if (index === fileIndex) {
-      file.select()
+      file.select(1);
     } else {
-      file.deselect()
+      file.deselect();
     }
-  })
+  });
+}
+
+function tailPieceRange(file, torrent) {
+  const start = file._startPiece;
+  const end = file._endPiece;
+  const tailPieces = Math.max(
+    2,
+    Math.ceil(PLAY_TAIL_BYTES / torrent.pieceLength),
+  );
+  return {
+    from: Math.max(start, end - tailPieces + 1),
+    to: end,
+  };
+}
+
+function countDonePieces(torrent, from, to) {
+  if (!torrent.bitfield) {
+    return 0;
+  }
+  let done = 0;
+  for (let index = from; index <= to; index += 1) {
+    if (torrent.bitfield.get(index)) {
+      done += 1;
+    }
+  }
+  return done;
+}
+
+// 片头优先；MP4 还必须拉到文件尾（moov），否则解不出时长
+function prioritizeStreaming(torrent, fileIndex) {
+  selectOnly(torrent, fileIndex);
+  const file = torrent.files[fileIndex];
+  if (!file || !torrent.pieceLength) {
+    return;
+  }
+  const start = file._startPiece;
+  const end = file._endPiece;
+  const headPieces = Math.max(
+    1,
+    Math.ceil(PLAY_HEAD_BYTES / torrent.pieceLength),
+  );
+  torrent.critical(start, Math.min(end, start + headPieces - 1));
+  const tail = tailPieceRange(file, torrent);
+  if (tail.from > start) {
+    torrent.select(tail.from, tail.to, 10);
+    torrent.critical(tail.from, tail.to);
+  }
 }
 
 function snapshotOf(record) {
-  const torrent = record.torrent
-  const classified = torrent.ready ? classifyFiles(torrent.files) : { videos: [], subtitles: [], all: [] }
+  const torrent = record.torrent;
+  const classified = torrent.ready
+    ? classifyFiles(torrent.files)
+    : { videos: [], subtitles: [], all: [] };
   const selected = torrent.ready
-    ? torrent.files[record.selectedFileIndex] || torrent.files[classified.videos[0]?.index]
-    : null
+    ? torrent.files[record.selectedFileIndex] ||
+      torrent.files[classified.videos[0]?.index]
+    : null;
 
-  let status = record.status
+  let status = record.status;
   if (record.errorMessage) {
-    status = 'error'
+    status = "error";
   } else if (torrent.paused) {
-    status = 'paused'
+    status = "paused";
   } else if (torrent.done) {
-    status = 'done'
+    status = "done";
   } else if (!torrent.ready) {
-    status = 'metadata'
+    status = "metadata";
   } else if (torrent.numPeers === 0 && torrent.progress < 1) {
-    status = 'stalled'
+    status = "stalled";
   } else {
-    status = 'downloading'
+    status = "downloading";
   }
 
   return {
@@ -119,28 +181,95 @@ function snapshotOf(record) {
     length: torrent.length || 0,
     timeRemaining: torrent.timeRemaining || 0,
     status,
-    errorMessage: record.errorMessage || '',
+    errorMessage: record.errorMessage || "",
     ready: Boolean(torrent.ready),
     files: classified.all,
     videos: classified.videos,
     subtitles: classified.subtitles,
-    selectedFileIndex: selected ? torrent.files.indexOf(selected) : record.selectedFileIndex,
-    selectedFileName: selected ? selected.name : '',
-    streamUrl: selected && serverPort ? buildStreamUrl(serverPort, selected) : '',
-    html5Friendly: selected ? ['.mp4', '.webm', '.ogv', '.m4v'].some((ext) => selected.name.toLowerCase().endsWith(ext)) : false,
+    selectedFileIndex: selected
+      ? torrent.files.indexOf(selected)
+      : record.selectedFileIndex,
+    selectedFileName: selected ? selected.name : "",
+    selectedDownloaded: selected ? selected.downloaded || 0 : 0,
+    selectedLength: selected ? selected.length || 0 : 0,
+    streamUrl:
+      selected && serverPort ? buildStreamUrl(serverPort, selected) : "",
+    html5Friendly: selected ? isHtml5Friendly(selected.name) : false,
+    ...(() => {
+      if (!selected || !torrent.ready || !torrent.pieceLength) {
+        return {
+          tailReady: true,
+          tailDone: 0,
+          tailNeed: 0,
+          lastDone: 0,
+          lastNeed: 0,
+        };
+      }
+      const tail = tailPieceRange(selected, torrent);
+      const lastFrom = Math.max(tail.from, tail.to - 1);
+      const lastNeed = tail.to - lastFrom + 1;
+      const lastDone = countDonePieces(torrent, lastFrom, tail.to);
+      const tailNeed = tail.to - tail.from + 1;
+      const tailDone = countDonePieces(torrent, tail.from, tail.to);
+      const needsTail = isHtml5Friendly(selected.name);
+      return {
+        tailReady: !needsTail || lastDone >= lastNeed,
+        tailDone,
+        tailNeed,
+        lastDone,
+        lastNeed,
+      };
+    })(),
+  };
+}
+
+function stopTailPrefetch(record) {
+  if (!record?.tailStream) {
+    return;
   }
+  try {
+    record.tailStream.destroy();
+  } catch {
+    // 预拉流关掉即可
+  }
+  record.tailStream = null;
+}
+
+function startTailPrefetch(record) {
+  stopTailPrefetch(record);
+  const torrent = record.torrent;
+  const file = torrent?.files?.[record.selectedFileIndex];
+  if (
+    !file ||
+    !isHtml5Friendly(file.name) ||
+    file.length < PLAY_TAIL_BYTES * 2
+  ) {
+    return;
+  }
+  const tail = tailPieceRange(file, torrent);
+  const tailBytes = (tail.to - tail.from + 1) * torrent.pieceLength;
+  const start = Math.max(0, file.length - tailBytes);
+  const stream = file.createReadStream({ start, end: file.length - 1 });
+  stream.on("error", () => {});
+  stream.on("end", () => {
+    record.tailStream = null;
+    pushUpdate();
+  });
+  stream.resume();
+  record.tailStream = stream;
 }
 
 function uniqueRecords() {
-  return [...new Set(torrents.values())]
+  return [...new Set(torrents.values())];
 }
 
 function pushUpdate() {
-  broadcast('torrent:update', uniqueRecords().map(snapshotOf))
+  const snapshots = uniqueRecords().map(snapshotOf);
+  broadcast("torrent:update", snapshots);
 }
 
 export function listTasks() {
-  return uniqueRecords().map(snapshotOf)
+  return uniqueRecords().map(snapshotOf);
 }
 
 export function persistableTasks() {
@@ -149,63 +278,69 @@ export function persistableTasks() {
     magnetUri: record.magnetUri,
     name: record.torrent?.name || record.name,
     selectedFileIndex: record.selectedFileIndex,
-  }))
+  }));
 }
 
 export async function initEngine({ downloadPath, uploadLimit, onBroadcast }) {
-  broadcast = onBroadcast || (() => {})
-  mkdirSync(downloadPath, { recursive: true })
+  broadcast = onBroadcast || (() => {});
+  mkdirSync(downloadPath, { recursive: true });
 
   client = new WebTorrent({
     dht: true,
     lsd: true,
     utPex: true,
+    maxConns: 100,
     downloadLimit: -1,
     uploadLimit: Number(uploadLimit) || 128 * 1024,
-  })
+  });
 
-  server = client.createServer()
+  server = client.createServer();
   await new Promise((resolve, reject) => {
-    server.listen(0, '127.0.0.1', (error) => {
+    server.listen(0, "127.0.0.1", (error) => {
       if (error) {
-        reject(error)
-        return
+        reject(error);
+        return;
       }
-      resolve()
-    })
-  })
-  serverPort = server.address().port
+      resolve();
+    });
+  });
+  serverPort = server.address().port;
 
-  client.on('error', (error) => {
-    console.error('[webtorrent]', error)
-  })
+  client.on("error", (error) => {
+    console.error("[webtorrent]", error);
+  });
 
-  statsTimer = setInterval(pushUpdate, STATS_INTERVAL)
+  statsTimer = setInterval(pushUpdate, STATS_INTERVAL);
 }
 
-export async function addMagnet(magnetUri, { downloadPath, selectedFileIndex = -1 } = {}) {
-  if (!magnetUri || !magnetUri.trim().toLowerCase().startsWith('magnet:')) {
-    throw new Error('请输入有效的磁力链接')
+export async function addMagnet(
+  magnetUri,
+  { downloadPath, selectedFileIndex = -1 } = {},
+) {
+  if (!magnetUri || !magnetUri.trim().toLowerCase().startsWith("magnet:")) {
+    throw new Error("请输入有效的磁力链接");
   }
 
-  const infoHash = parseInfoHash(magnetUri)
+  const infoHash = parseInfoHash(magnetUri);
   if (!infoHash) {
-    throw new Error('磁力链接缺少 infoHash')
+    throw new Error("磁力链接缺少 infoHash");
   }
 
   if (torrents.has(infoHash) || torrents.has(infoHash.toUpperCase())) {
-    const existing = torrents.get(infoHash) || [...torrents.values()].find((item) => item.infoHash === infoHash)
-    return snapshotOf(existing)
+    const existing =
+      torrents.get(infoHash) ||
+      [...torrents.values()].find((item) => item.infoHash === infoHash);
+    return snapshotOf(existing);
   }
 
-  mkdirSync(downloadPath, { recursive: true })
+  mkdirSync(downloadPath, { recursive: true });
 
   const torrent = client.add(enrichMagnet(magnetUri), {
     path: downloadPath,
-    strategy: 'sequential',
-    storeCacheSlots: 50,
+    strategy: "sequential",
+    storeCacheSlots: 100,
     deselect: true,
-  })
+  });
 
   const record = {
     infoHash,
@@ -213,152 +348,193 @@ export async function addMagnet(magnetUri, { downloadPath, selectedFileIndex = -
     name: parseDisplayName(magnetUri) || infoHash,
     torrent,
     selectedFileIndex,
-    status: 'metadata',
-    errorMessage: '',
-  }
-  torrents.set(infoHash, record)
-  torrents.set(torrent.infoHash || infoHash, record)
-  pushUpdate()
+    status: "metadata",
+    errorMessage: "",
+  };
+  torrents.set(infoHash, record);
+  torrents.set(torrent.infoHash || infoHash, record);
+  pushUpdate();
 
-  torrent.on('infoHash', () => {
-    torrents.set(torrent.infoHash, record)
-    record.infoHash = torrent.infoHash
-  })
+  torrent.on("infoHash", () => {
+    torrents.set(torrent.infoHash, record);
+    record.infoHash = torrent.infoHash;
+  });
 
-  torrent.on('error', (error) => {
-    record.errorMessage = error.message || String(error)
-    record.status = 'error'
-    pushUpdate()
-  })
+  torrent.on("error", (error) => {
+    record.errorMessage = error.message || String(error);
+    record.status = "error";
+    pushUpdate();
+  });
 
-  torrent.on('noPeers', () => {
+  torrent.on("noPeers", () => {
     if (!torrent.done) {
-      record.status = 'stalled'
-      pushUpdate()
+      record.status = "stalled";
+      pushUpdate();
     }
-  })
+  });
 
   try {
-    await waitForReady(torrent, METADATA_TIMEOUT)
+    await waitForReady(torrent, METADATA_TIMEOUT);
   } catch (error) {
-    record.errorMessage = error.message
-    pushUpdate()
-    return snapshotOf(record)
+    record.errorMessage = error.message;
+    pushUpdate();
+    return snapshotOf(record);
   }
 
-  const defaultVideo = pickDefaultVideo(torrent.files)
+  const defaultVideo = pickDefaultVideo(torrent.files);
   if (!defaultVideo) {
-    record.errorMessage = '种子中没有可识别的视频文件'
-    record.status = 'error'
-    pushUpdate()
-    return snapshotOf(record)
+    record.errorMessage = "种子中没有可识别的视频文件";
+    record.status = "error";
+    pushUpdate();
+    return snapshotOf(record);
   }
 
-  const fileIndex = selectedFileIndex >= 0 ? selectedFileIndex : defaultVideo.index
-  record.selectedFileIndex = fileIndex
-  record.errorMessage = ''
-  selectOnly(torrent, fileIndex)
-  record.name = torrent.name
-  pushUpdate()
-  return snapshotOf(record)
+  const fileIndex =
+    selectedFileIndex >= 0 ? selectedFileIndex : defaultVideo.index;
+  record.selectedFileIndex = fileIndex;
+  record.errorMessage = "";
+  prioritizeStreaming(torrent, fileIndex);
+  startTailPrefetch(record);
+  record.name = torrent.name;
+  pushUpdate();
+  return snapshotOf(record);
 }
 
 export function selectFile(infoHash, fileIndex) {
-  const record = torrents.get(infoHash)
+  const record = torrents.get(infoHash);
   if (!record?.torrent?.ready) {
-    throw new Error('任务尚未就绪')
+    throw new Error("任务尚未就绪");
   }
-  record.selectedFileIndex = fileIndex
-  selectOnly(record.torrent, fileIndex)
-  pushUpdate()
-  return snapshotOf(record)
+  record.selectedFileIndex = fileIndex;
+  prioritizeStreaming(record.torrent, fileIndex);
+  startTailPrefetch(record);
+  pushUpdate();
+  return snapshotOf(record);
 }
 
 export function pauseTorrent(infoHash) {
-  const record = torrents.get(infoHash)
+  const record = torrents.get(infoHash);
   if (!record) {
-    throw new Error('任务不存在')
+    throw new Error("任务不存在");
   }
-  record.torrent.pause()
-  record.status = 'paused'
-  pushUpdate()
-  return snapshotOf(record)
+  autoPaused.delete(record.infoHash);
+  record.torrent.pause();
+  record.status = "paused";
+  pushUpdate();
+  return snapshotOf(record);
 }
 
 export function resumeTorrent(infoHash) {
-  const record = torrents.get(infoHash)
+  const record = torrents.get(infoHash);
   if (!record) {
-    throw new Error('任务不存在')
+    throw new Error("任务不存在");
   }
-  record.torrent.resume()
-  record.status = 'downloading'
-  pushUpdate()
-  return snapshotOf(record)
+  autoPaused.delete(record.infoHash);
+  record.torrent.resume();
+  record.status = "downloading";
+  pushUpdate();
+  return snapshotOf(record);
+}
+
+function sameHash(left, right) {
+  return String(left || "").toLowerCase() === String(right || "").toLowerCase();
+}
+
+export function focusTorrent(infoHash) {
+  uniqueRecords().forEach((record) => {
+    if (sameHash(record.infoHash, infoHash)) {
+      if (record.torrent.paused) {
+        record.torrent.resume();
+        record.status = "downloading";
+      }
+      return;
+    }
+    if (!record.torrent.paused && !record.torrent.done) {
+      record.torrent.pause();
+      record.status = "paused";
+      autoPaused.add(record.infoHash);
+    }
+  });
+  pushUpdate();
+  return listTasks();
+}
+
+export function unfocusTorrents() {
+  uniqueRecords().forEach((record) => {
+    if (autoPaused.has(record.infoHash) && record.torrent.paused) {
+      record.torrent.resume();
+      record.status = "downloading";
+    }
+  });
+  autoPaused.clear();
+  pushUpdate();
+  return listTasks();
 }
 
 export function removeTorrent(infoHash, deleteFiles = false) {
-  const record = torrents.get(infoHash)
+  const record = torrents.get(infoHash);
   if (!record) {
-    return { ok: true }
+    return { ok: true };
   }
+  stopTailPrefetch(record);
   return new Promise((resolve, reject) => {
     record.torrent.destroy({ destroyStore: deleteFiles }, (error) => {
       if (error) {
-        reject(error)
-        return
+        reject(error);
+        return;
       }
-      torrents.delete(infoHash)
-      torrents.delete(record.infoHash)
-      pushUpdate()
-      resolve({ ok: true })
-    })
-  })
+      torrents.delete(infoHash);
+      torrents.delete(record.infoHash);
+      pushUpdate();
+      resolve({ ok: true });
+    });
+  });
 }
 
 export async function restoreTasks(savedTasks, downloadPath) {
   for (const item of savedTasks) {
     if (!item?.magnetUri) {
-      continue
+      continue;
     }
     try {
       await addMagnet(item.magnetUri, {
         downloadPath,
         selectedFileIndex: item.selectedFileIndex ?? -1,
-      })
+      });
     } catch (error) {
-      console.error('恢复任务失败', item.infoHash, error)
+      console.error("恢复任务失败", item.infoHash, error);
     }
   }
 }
 
 export async function destroyEngine({ deleteFiles = false } = {}) {
   if (statsTimer) {
-    clearInterval(statsTimer)
-    statsTimer = null
+    clearInterval(statsTimer);
+    statsTimer = null;
   }
 
-  const hashes = uniqueRecords().map((item) => item.infoHash)
+  const hashes = uniqueRecords().map((item) => item.infoHash);
   for (const hash of hashes) {
     try {
-      await removeTorrent(hash, deleteFiles)
+      await removeTorrent(hash, deleteFiles);
     } catch (error) {
-      console.error('销毁任务失败', hash, error)
+      console.error("销毁任务失败", hash, error);
     }
   }
 
   if (server) {
-    await new Promise((resolve) => server.close(resolve))
-    server = null
+    await new Promise((resolve) => server.close(resolve));
+    server = null;
   }
 
   if (client) {
-    await new Promise((resolve) => client.destroy(resolve))
-    client = null
+    await new Promise((resolve) => client.destroy(resolve));
+    client = null;
   }
 }
 
 export function applyUploadLimit(limit) {
-  if (client && typeof client.throttleUpload === 'function') {
-    client.throttleUpload(limit)
+  if (client && typeof client.throttleUpload === "function") {
+    client.throttleUpload(limit);
   }
 }

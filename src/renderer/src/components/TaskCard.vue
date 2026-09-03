@@ -3,8 +3,8 @@
     <div>
       <div class="task_name">{{ task.name }}</div>
       <a-progress
-        :percent="Number(task.progress || 0)"
-        :status="task.status === 'error' ? 'danger' : 'warning'"
+        :percent="Math.min(1, Math.max(0, Number(task.progress || 0)))"
+        :status="task.status === 'error' ? 'danger' : undefined"
         :show-text="false"
         size="small"
       />

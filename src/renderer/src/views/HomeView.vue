@@ -1,7 +1,7 @@
 <template>
   <section>
     <h1 class="page_title">开始播放</h1>
-    <p class="page_desc">粘贴磁力链接即可边下边播。内核不支持的格式会自动提示用外部播放器打开。</p>
+    <p class="page_desc">粘贴磁力链接即可边下边播。内置 mpv 内核覆盖 MKV / HEVC 等常见格式。</p>
     <MagnetInput :adding="torrentStore.adding" @add="onAdd" />
     <div v-if="torrentStore.tasks.length" class="task_list">
       <TaskCard
@@ -33,10 +33,11 @@ const torrentStore = useTorrentStore()
 async function onAdd(magnetUri, playNow) {
   try {
     const task = await torrentStore.addMagnet(magnetUri)
-    if (playNow && task.ready && task.streamUrl) {
+    if (playNow && task.infoHash) {
       goPlay(task)
-    } else if (playNow) {
-      Message.info('正在获取元数据，就绪后即可播放')
+      if (!task.streamUrl) {
+        Message.info('正在获取元数据，就绪后自动起播')
+      }
     } else {
       Message.success('已加入任务列表')
     }

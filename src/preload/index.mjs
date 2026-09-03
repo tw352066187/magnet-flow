@@ -1,28 +1,37 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer } from "electron";
+import { exposeMpvApi } from "electron-mpv-video/preload";
+
+exposeMpvApi();
 
 const magnetAPI = {
-  addMagnet: (magnetUri) => ipcRenderer.invoke('torrent:add', magnetUri),
-  pauseTorrent: (infoHash) => ipcRenderer.invoke('torrent:pause', infoHash),
-  resumeTorrent: (infoHash) => ipcRenderer.invoke('torrent:resume', infoHash),
-  removeTorrent: (infoHash, deleteFiles) => ipcRenderer.invoke('torrent:remove', infoHash, deleteFiles),
-  selectFile: (infoHash, fileIndex) => ipcRenderer.invoke('torrent:selectFile', infoHash, fileIndex),
-  listTasks: () => ipcRenderer.invoke('torrent:list'),
-  getSettings: () => ipcRenderer.invoke('settings:get'),
-  updateSettings: (patch) => ipcRenderer.invoke('settings:update', patch),
-  selectDownloadDir: () => ipcRenderer.invoke('settings:selectDir'),
-  detectPlayers: () => ipcRenderer.invoke('player:detect'),
-  selectPlayer: () => ipcRenderer.invoke('player:select'),
-  openExternalPlayer: (streamUrl, playerPath) => ipcRenderer.invoke('player:open', streamUrl, playerPath),
-  listHistory: () => ipcRenderer.invoke('history:list'),
-  saveHistory: (item) => ipcRenderer.invoke('history:save', item),
-  clearHistory: () => ipcRenderer.invoke('history:clear'),
-  getPosition: (infoHash, fileIndex) => ipcRenderer.invoke('history:getPosition', infoHash, fileIndex),
-  openSubtitle: () => ipcRenderer.invoke('dialog:openSubtitle'),
+  addMagnet: (magnetUri) => ipcRenderer.invoke("torrent:add", magnetUri),
+  pauseTorrent: (infoHash) => ipcRenderer.invoke("torrent:pause", infoHash),
+  resumeTorrent: (infoHash) => ipcRenderer.invoke("torrent:resume", infoHash),
+  focusTorrent: (infoHash) => ipcRenderer.invoke("torrent:focus", infoHash),
+  unfocusTorrents: () => ipcRenderer.invoke("torrent:unfocus"),
+  removeTorrent: (infoHash, deleteFiles) =>
+    ipcRenderer.invoke("torrent:remove", infoHash, deleteFiles),
+  selectFile: (infoHash, fileIndex) =>
+    ipcRenderer.invoke("torrent:selectFile", infoHash, fileIndex),
+  listTasks: () => ipcRenderer.invoke("torrent:list"),
+  getSettings: () => ipcRenderer.invoke("settings:get"),
+  updateSettings: (patch) => ipcRenderer.invoke("settings:update", patch),
+  selectDownloadDir: () => ipcRenderer.invoke("settings:selectDir"),
+  detectPlayers: () => ipcRenderer.invoke("player:detect"),
+  selectPlayer: () => ipcRenderer.invoke("player:select"),
+  openExternalPlayer: (streamUrl, playerPath) =>
+    ipcRenderer.invoke("player:open", streamUrl, playerPath),
+  listHistory: () => ipcRenderer.invoke("history:list"),
+  saveHistory: (item) => ipcRenderer.invoke("history:save", item),
+  clearHistory: () => ipcRenderer.invoke("history:clear"),
+  getPosition: (infoHash, fileIndex) =>
+    ipcRenderer.invoke("history:getPosition", infoHash, fileIndex),
+  openSubtitle: () => ipcRenderer.invoke("dialog:openSubtitle"),
   onTaskUpdate: (callback) => {
-    const listener = (_event, tasks) => callback(tasks)
-    ipcRenderer.on('torrent:update', listener)
-    return () => ipcRenderer.removeListener('torrent:update', listener)
+    const listener = (_event, tasks) => callback(tasks);
+    ipcRenderer.on("torrent:update", listener);
+    return () => ipcRenderer.removeListener("torrent:update", listener);
   },
-}
+};
 
-contextBridge.exposeInMainWorld('magnetAPI', magnetAPI)
+contextBridge.exposeInMainWorld("magnetAPI", magnetAPI);

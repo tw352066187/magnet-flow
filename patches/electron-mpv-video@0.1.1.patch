@@ -1,0 +1,64 @@
+diff --git a/dist/renderer/mpv-video.js b/dist/renderer/mpv-video.js
+index 355f95b63213e4dd54b38ed060c4a5170aef7245..fd2fba26b278b73c31edf110e4038f7f87f18f24 100644
+--- a/dist/renderer/mpv-video.js
++++ b/dist/renderer/mpv-video.js
+@@ -567,8 +567,15 @@ export class MpvVideoElement extends HTMLElement {
+     updateRenderSize() {
+         const rect = this.getBoundingClientRect();
+         const ratio = window.devicePixelRatio || 1;
+-        const width = Math.max(160, Math.floor(rect.width * ratio));
+-        const height = Math.max(90, Math.floor(rect.height * ratio));
++        let width = Math.max(160, Math.floor(rect.width * ratio));
++        let height = Math.max(90, Math.floor(rect.height * ratio));
++        if (this.renderMode !== 'shared-texture') {
++            const maxW = 960;
++            if (width > maxW) {
++                height = Math.max(90, Math.floor(height * maxW / width));
++                width = maxW;
++            }
++        }
+         this.canvasRenderer?.resize(width, height);
+         this.webglRenderer?.resize(width, height);
+         this.sharedRenderer?.resize(width, height);
+diff --git a/native/mpv-addon/src/mpv_addon.cc b/native/mpv-addon/src/mpv_addon.cc
+index 46deaa65e65a7fc0f9ef4b5d7242b3998f479cb4..2a62cb6ea558b9f30d645450e38aa6a060d7f92e 100644
+--- a/native/mpv-addon/src/mpv_addon.cc
++++ b/native/mpv-addon/src/mpv_addon.cc
+@@ -165,9 +165,24 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
+     set_option("audio-display", "no");
+     set_option("pause", "yes");
+     set_option("keep-open", "yes");
++    set_option("cache", "yes");
++    set_option("demuxer-max-bytes", "200MiB");
++    set_option("demuxer-readahead-secs", "30");
++    set_option("cache-secs", "30");
++    set_option("network-timeout", "60");
++    set_option("user-agent", "MagnetFlow/1.0");
++    set_option("cache-pause", "yes");
++    set_option("cache-pause-initial", "yes");
++    set_option("cache-pause-wait", "6");
+     const char* hwdec = std::getenv("MPV_HWDEC");
+ #ifdef _WIN32
+-    set_option("hwdec", hwdec && hwdec[0] ? hwdec : "no");
++    if (hwdec && hwdec[0]) {
++      set_option("hwdec", hwdec);
++    } else if (mode_ == "shared-texture") {
++      set_option("hwdec", "d3d11va-copy");
++    } else {
++      set_option("hwdec", "no");
++    }
+ #else
+     set_option("hwdec", hwdec && hwdec[0] ? hwdec : "auto-safe");
+ #endif
+diff --git a/package.json b/package.json
+index 5d6880e9e6ad1267612dc55a45ac6dcef1f08e37..01f4b652ec762dee18fcda57e4575dc0d7b0e31e 100644
+--- a/package.json
++++ b/package.json
+@@ -17,7 +17,6 @@
+   "type": "module",
+   "main": "dist/main/index.js",
+   "scripts": {
+-    "install": "npm run build:native",
+     "build:native": "node scripts/libmpv-runtime.mjs check && node-gyp rebuild --directory native/mpv-addon && node scripts/libmpv-runtime.mjs stage",
+     "build:lib": "node scripts/clean-main.mjs && tsc -p tsconfig.lib.json",
+     "build:demo": "vite build",

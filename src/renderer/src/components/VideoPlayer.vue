@@ -3,45 +3,46 @@
     ref="shellRef"
     class="video_shell"
     @mousemove="showControls"
-    @mouseleave="maybeHideControls"
+    @click="onShellClick"
   >
-    <video
-      ref="videoRef"
-      :src="src"
-      @timeupdate="onTimeUpdate"
-      @loadedmetadata="onLoaded"
-      @waiting="buffering = true"
-      @playing="buffering = false"
-      @canplay="buffering = false"
-      @error="onError"
-      @click="togglePlay"
+    <mpv-video
+      ref="mpvRef"
+      class="mpv_surface"
+      render-mode="shared-texture"
+      volume="80"
+      @mpv-state="onState"
+      @mpv-error="onMpvError"
     />
 
-    <div v-if="buffering" class="video_overlay">
+    <div v-if="buffering && !failed" class="video_overlay">
       <div>缓冲中，正在拉取数据块…</div>
     </div>
-    <div v-if="unsupported" class="video_overlay" style="pointer-events: auto">
+    <div v-if="failed" class="video_overlay" style="pointer-events: auto">
       <div style="text-align: center; max-width: 420px">
-        <p>内置播放器无法解码当前格式（常见于 MKV / HEVC / DTS）。</p>
-        <a-button type="primary" @click="$emit('fallback')">用外部播放器打开</a-button>
+        <p>
+          内置 mpv 内核起播失败{{ errorMessage ? `：${errorMessage}` : "。" }}
+        </p>
+        <a-button type="primary" @click="$emit('fallback')"
+          >用外部播放器打开</a-button
+        >
       </div>
     </div>
 
-    <div v-show="controlsVisible" class="video_controls">
+    <div class="video_controls" @click.stop>
       <div class="progress_track" @click="seekByEvent">
         <span
-          v-for="(range, index) in buffers"
-          :key="index"
-          class="progress_buffer"
-          :style="{ left: `${range.start * 100}%`, width: `${(range.end - range.start) * 100}%` }"
+          class="progress_played"
+          :style="{ width: `${playedRatio * 100}%` }"
         />
-        <span class="progress_played" :style="{ width: `${playedRatio * 100}%` }" />
       </div>
       <div class="control_row">
         <a-button size="mini" @click="togglePlay">
-          {{ paused ? '播放' : '暂停' }}
+          {{ paused ? "播放" : "暂停" }}
         </a-button>
-        <span>{{ formatDuration(currentTime) }} / {{ formatDuration(duration) }}</span>
+        <span
+          >{{ formatDuration(currentTime) }} /
+          {{ formatDuration(duration) }}</span
+        >
         <a-slider
           :model-value="volume"
           :max="1"
@@ -50,13 +51,6 @@
           @change="setVolume"
         />
         <span class="control_spacer" />
-        <a-select :model-value="playbackRate" size="mini" style="width: 88px" @change="setRate">
-          <a-option :value="0.75">0.75x</a-option>
-          <a-option :value="1">1.0x</a-option>
-          <a-option :value="1.25">1.25x</a-option>
-          <a-option :value="1.5">1.5x</a-option>
-          <a-option :value="2">2.0x</a-option>
-        </a-select>
         <a-button size="mini" @click="toggleFullscreen">全屏</a-button>
       </div>
     </div>
@@ -64,184 +58,257 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { formatDuration } from '@renderer/utils/format'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { formatDuration } from "@renderer/utils/format";
 
 const props = defineProps({
   src: {
     type: String,
-    default: '',
+    default: "",
   },
   startTime: {
     type: Number,
     default: 0,
   },
-})
+});
 
-const emit = defineEmits(['time', 'fallback', 'duration'])
+const emit = defineEmits(["time", "fallback", "duration"]);
 
-const videoRef = ref(null)
-const shellRef = ref(null)
-const paused = ref(true)
-const buffering = ref(true)
-const unsupported = ref(false)
-const currentTime = ref(0)
-const duration = ref(0)
-const volume = ref(1)
-const playbackRate = ref(1)
-const buffers = ref([])
-const controlsVisible = ref(true)
-let hideTimer = null
+const mpvRef = ref(null);
+const shellRef = ref(null);
+const paused = ref(true);
+const buffering = ref(true);
+const failed = ref(false);
+const errorMessage = ref("");
+const currentTime = ref(0);
+const duration = ref(0);
+const volume = ref(0.8);
+const controlsVisible = ref(true);
+let hideTimer = null;
+let appliedStart = false;
+let startedPlayback = false;
+let renderFallbackStage = 0;
 
-const playedRatio = computed(() => (duration.value ? currentTime.value / duration.value : 0))
+const playedRatio = computed(() =>
+  duration.value ? currentTime.value / duration.value : 0,
+);
 
-watch(() => props.src, () => {
-  unsupported.value = false
-  buffering.value = true
-  currentTime.value = 0
-})
-
-function refreshBuffers() {
-  const video = videoRef.value
-  if (!video || !video.duration) {
-    buffers.value = []
-    return
+function playerEl() {
+  const el = mpvRef.value;
+  if (!el) {
+    return null;
   }
-  const next = []
-  for (let i = 0; i < video.buffered.length; i += 1) {
-    next.push({
-      start: video.buffered.start(i) / video.duration,
-      end: video.buffered.end(i) / video.duration,
-    })
+  if (typeof el.open === "function") {
+    return el;
   }
-  buffers.value = next
+  return el.$el || null;
 }
 
-function onTimeUpdate() {
-  const video = videoRef.value
-  currentTime.value = video.currentTime
-  paused.value = video.paused
-  refreshBuffers()
-  emit('time', video.currentTime, video.duration)
+function errorText(error) {
+  if (!error) {
+    return "";
+  }
+  if (typeof error === "string") {
+    return error;
+  }
+  return error.message || error.detail || String(error);
 }
 
-function onLoaded() {
-  const video = videoRef.value
-  duration.value = video.duration || 0
-  emit('duration', duration.value)
-  if (props.startTime > 0 && props.startTime < duration.value - 2) {
-    video.currentTime = props.startTime
-  }
-  video.play().catch(() => {})
-  paused.value = video.paused
+function isProbeError(error) {
+  const text = errorText(error);
+  return /shared.?texture|webgpu|GPUDevice|getContext|WebGL/i.test(text);
 }
 
-function onError() {
-  const error = videoRef.value?.error
-  if (error?.code === 4 || error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED) {
-    unsupported.value = true
-    buffering.value = false
-    emit('fallback')
+async function openSource(url) {
+  await nextTick();
+  const el = playerEl();
+  if (!url) {
+    return;
+  }
+  if (!el || typeof el.open !== "function") {
+    failed.value = true;
+    buffering.value = false;
+    errorMessage.value = "播放器元素未就绪";
+    emit("fallback");
+    return;
+  }
+  failed.value = false;
+  errorMessage.value = "";
+  buffering.value = true;
+  appliedStart = false;
+  currentTime.value = 0;
+  try {
+    await el.open(url);
+    startedPlayback = true;
+    await el.setVolume(Math.round(volume.value * 100));
+    await el.play();
+    paused.value = false;
+  } catch (error) {
+    console.error(error);
+    failed.value = true;
+    buffering.value = false;
+    errorMessage.value = errorText(error);
+    emit("fallback");
   }
 }
 
-function togglePlay() {
-  const video = videoRef.value
-  if (!video || unsupported.value) {
-    return
+watch(
+  () => props.src,
+  (url) => {
+    if (url) {
+      openSource(url);
+    }
+  },
+);
+
+function onState(event) {
+  const state = event.detail || {};
+  if (Number.isFinite(state.time)) {
+    currentTime.value = state.time;
   }
-  if (video.paused) {
-    video.play()
+  if (Number.isFinite(state.duration) && state.duration > 0) {
+    duration.value = state.duration;
+    emit("duration", state.duration);
+    if (
+      !appliedStart &&
+      props.startTime > 0 &&
+      props.startTime < state.duration - 2
+    ) {
+      appliedStart = true;
+      playerEl()?.seek(props.startTime);
+    }
+  }
+  if (state.status === "Playing") {
+    paused.value = false;
+    buffering.value = false;
+  } else if (state.status === "Paused") {
+    paused.value = true;
+  } else if (state.status === "Opening" || state.status === "Loaded") {
+    buffering.value = true;
+  }
+  emit("time", currentTime.value, duration.value);
+}
+
+async function onMpvError(event) {
+  const detail = event.detail || event;
+  console.error(detail);
+  if (!startedPlayback || isProbeError(detail)) {
+    return;
+  }
+  const el = playerEl();
+  // canvas2d 每帧 8MB RGBA IPC 会把进程卡死，失败时只回退到 webgl
+  if (el && el.mode === "shared-texture" && renderFallbackStage === 0) {
+    renderFallbackStage = 1;
+    try {
+      await el.setRenderMode("webgl");
+      if (props.src) {
+        await openSource(props.src);
+      }
+      return;
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  failed.value = true;
+  buffering.value = false;
+  errorMessage.value = errorText(detail);
+  emit("fallback");
+}
+
+async function togglePlay() {
+  const el = playerEl();
+  if (!el || failed.value) {
+    return;
+  }
+  if (paused.value) {
+    await el.play();
+    paused.value = false;
   } else {
-    video.pause()
+    await el.pause();
+    paused.value = true;
   }
-  paused.value = video.paused
+}
+
+function onShellClick(event) {
+  if (event.target !== shellRef.value) {
+    return;
+  }
+  togglePlay();
 }
 
 function seekByEvent(event) {
-  const video = videoRef.value
-  if (!video?.duration) {
-    return
+  const el = playerEl();
+  if (!el?.duration) {
+    return;
   }
-  const rect = event.currentTarget.getBoundingClientRect()
-  const ratio = (event.clientX - rect.left) / rect.width
-  video.currentTime = ratio * video.duration
-  buffering.value = true
+  const rect = event.currentTarget.getBoundingClientRect();
+  const ratio = (event.clientX - rect.left) / rect.width;
+  buffering.value = true;
+  el.seek(ratio * el.duration);
 }
 
 function setVolume(value) {
-  volume.value = value
-  if (videoRef.value) {
-    videoRef.value.volume = value
-  }
-}
-
-function setRate(value) {
-  playbackRate.value = value
-  if (videoRef.value) {
-    videoRef.value.playbackRate = value
-  }
+  volume.value = value;
+  playerEl()?.setVolume(Math.round(value * 100));
 }
 
 function toggleFullscreen() {
   if (document.fullscreenElement) {
-    document.exitFullscreen()
-    return
+    document.exitFullscreen();
+    return;
   }
-  shellRef.value?.requestFullscreen?.()
+  shellRef.value?.requestFullscreen?.();
 }
 
 function showControls() {
-  controlsVisible.value = true
-  clearTimeout(hideTimer)
+  controlsVisible.value = true;
+  clearTimeout(hideTimer);
   hideTimer = setTimeout(() => {
     if (!paused.value) {
-      controlsVisible.value = false
+      controlsVisible.value = false;
     }
-  }, 2200)
+  }, 2200);
 }
 
 function maybeHideControls() {
   if (!paused.value) {
-    controlsVisible.value = false
+    controlsVisible.value = false;
   }
 }
 
 function onKeydown(event) {
-  const video = videoRef.value
-  if (!video) {
-    return
-  }
-  if (event.code === 'Space') {
-    event.preventDefault()
-    togglePlay()
-  } else if (event.code === 'ArrowLeft') {
-    video.currentTime = Math.max(0, video.currentTime - 5)
-  } else if (event.code === 'ArrowRight') {
-    video.currentTime = video.currentTime + 5
-    buffering.value = true
-  } else if (event.code === 'ArrowUp') {
-    setVolume(Math.min(1, volume.value + 0.05))
-  } else if (event.code === 'ArrowDown') {
-    setVolume(Math.max(0, volume.value - 0.05))
-  } else if (event.key.toLowerCase() === 'f') {
-    toggleFullscreen()
-  } else if (event.key.toLowerCase() === 'm') {
-    video.muted = !video.muted
+  if (event.code === "Space") {
+    event.preventDefault();
+    togglePlay();
+  } else if (event.code === "ArrowLeft") {
+    playerEl()?.seek(Math.max(0, currentTime.value - 5));
+  } else if (event.code === "ArrowRight") {
+    buffering.value = true;
+    playerEl()?.seek(currentTime.value + 5);
+  } else if (event.code === "ArrowUp") {
+    setVolume(Math.min(1, volume.value + 0.05));
+  } else if (event.code === "ArrowDown") {
+    setVolume(Math.max(0, volume.value - 0.05));
+  } else if (event.key.toLowerCase() === "f") {
+    toggleFullscreen();
   }
 }
 
 onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
-})
+  window.addEventListener("keydown", onKeydown);
+  if (props.src) {
+    openSource(props.src);
+  }
+});
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown)
-  clearTimeout(hideTimer)
-})
+  window.removeEventListener("keydown", onKeydown);
+  clearTimeout(hideTimer);
+  playerEl()?.destroy?.();
+});
 
 defineExpose({
-  getCurrentTime: () => videoRef.value?.currentTime || 0,
-  getDuration: () => videoRef.value?.duration || 0,
-})
+  getCurrentTime: () => playerEl()?.currentTime || currentTime.value || 0,
+  getDuration: () => playerEl()?.duration || duration.value || 0,
+});
 </script>

@@ -2,6 +2,7 @@ nodeLinker: hoisted
 allowBuilds:
   bufferutil: true
   electron: true
+  electron-mpv-video: false
   electron-winstaller: true
   esbuild: true
   ip-set: true
@@ -9,6 +10,7 @@ allowBuilds:
   utf-8-validate: true
   utp-native: true
 patchedDependencies:
+  electron-mpv-video@0.1.1: patches/electron-mpv-video@0.1.1.patch
   webtorrent@2.8.4: patches/webtorrent@2.8.4.patch
 overrides:
   "@electron/get": 5.1.0

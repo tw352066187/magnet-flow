@@ -11,8 +11,10 @@ files:
 asarUnpack:
   - resources/**
   - '**/*.node'
+  - '**/*.dll'
   - node_modules/utp-native/**
   - node_modules/node-datachannel/**
+  - node_modules/electron-mpv-video/native/mpv-addon/build/Release/**
 win:
   executableName: MagnetFlow
   icon: build/icon.png

@@ -2,6 +2,7 @@ import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { createMpvMain } from 'electron-mpv-video/main'
 import icon from '../../resources/icon.png?asset'
 import { loadSettings, saveSettings, loadTasks } from './store.js'
 import { initEngine, restoreTasks, destroyEngine } from './torrent/engine.js'
@@ -9,13 +10,12 @@ import { registerIpc, setMainWindow, setSettings, getSettings, createBroadcast }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
-app.disableHardwareAcceleration()
-app.commandLine.appendSwitch('disable-gpu')
-app.commandLine.appendSwitch('disable-gpu-sandbox')
-app.commandLine.appendSwitch('disable-software-rasterizer')
-app.commandLine.appendSwitch('in-process-gpu')
+// 保留沙箱关闭以便本机 GPU 进程能起来；播放默认走 webgl，不依赖 shared-texture
 app.commandLine.appendSwitch('no-sandbox')
+app.commandLine.appendSwitch('disable-gpu-sandbox')
+app.commandLine.appendSwitch('ignore-gpu-blocklist')
 
+const mpv = createMpvMain()
 let isQuitting = false
 
 function createWindow() {
@@ -36,6 +36,7 @@ function createWindow() {
   })
 
   setMainWindow(mainWindow)
+  mpv.attachWindow(mainWindow)
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
@@ -96,6 +97,11 @@ app.on('before-quit', async (event) => {
   }
   event.preventDefault()
   isQuitting = true
+  try {
+    await mpv.dispose()
+  } catch (error) {
+    console.error('退出时销毁 mpv 失败', error)
+  }
   try {
     await destroyEngine({ deleteFiles: Boolean(getSettings()?.deleteOnExit) })
   } catch (error) {

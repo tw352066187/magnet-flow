@@ -10,7 +10,7 @@ export default defineConfig({
           format: 'es',
         },
         // webtorrent 含原生模块，禁止打进产物以免绝对路径写死
-        external: ['webtorrent'],
+        external: ['webtorrent', 'electron-mpv-video', 'electron-mpv-video/main'],
       },
     },
   },
@@ -23,6 +23,7 @@ export default defineConfig({
         output: {
           format: 'es',
         },
+        external: ['electron-mpv-video', 'electron-mpv-video/preload'],
       },
     },
   },
@@ -32,6 +33,14 @@ export default defineConfig({
         '@renderer': resolve('src/renderer/src'),
       },
     },
-    plugins: [vue()],
+    plugins: [
+      vue({
+        template: {
+          compilerOptions: {
+            isCustomElement: (tag) => tag === 'mpv-video',
+          },
+        },
+      }),
+    ],
   },
 })

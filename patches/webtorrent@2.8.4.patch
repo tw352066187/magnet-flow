@@ -26,3 +26,17 @@ index 6ff0780cebc0ba7a50eef62155a1919e9ebbc1a8..9b8ce6a9c6c12a9a0c5f76a315ac204c
  
      if (typeof this.private !== 'undefined') {
        // `private` option overrides default, only if it's defined
+diff --git a/lib/file-iterator.js b/lib/file-iterator.js
+index 1111111..2222222 100644
+--- a/lib/file-iterator.js
++++ b/lib/file-iterator.js
+@@ -27,7 +27,8 @@ export default class FileIterator extends EventEmitter {
+     this._offset = (start + file.offset) - (this._startPiece * this._pieceLength)
+ 
+     this._missing = end - start + 1
+-    this._criticalLength = Math.min((1024 * 1024 / this._pieceLength) | 0, 2)
++    // 拉大播放窗口的紧急块范围，减少边下边播卡顿
++    this._criticalLength = Math.max(4, Math.min((8 * 1024 * 1024 / this._pieceLength) | 0, 16))
+ 
+     this._torrent._select(this._startPiece, this._endPiece, 1, null, true)
+     this.destroyed = false

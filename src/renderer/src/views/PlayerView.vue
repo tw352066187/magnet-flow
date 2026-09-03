@@ -3,7 +3,9 @@
     <div class="player_toolbar">
       <div>
         <a-button size="small" @click="router.push('/')">返回</a-button>
-        <div class="player_title">{{ current?.selectedFileName || current?.name || '加载中…' }}</div>
+        <div class="player_title">
+          {{ current?.selectedFileName || current?.name || "加载中…" }}
+        </div>
       </div>
       <div class="task_actions">
         <a-select
@@ -13,22 +15,20 @@
           style="width: 280px"
           @change="onSelectFile"
         >
-          <a-option v-for="file in current.videos" :key="file.index" :value="file.index">
+          <a-option
+            v-for="file in current.videos"
+            :key="file.index"
+            :value="file.index"
+          >
             {{ file.name }}
           </a-option>
         </a-select>
-        <a-button size="small" @click="loadSubtitle">加载字幕</a-button>
-        <a-button size="small" type="primary" @click="openExternal">外部播放器</a-button>
+        <a-button size="small" @click="openExternal">外部播放器</a-button>
       </div>
     </div>
 
-    <div v-if="current && !current.html5Friendly && current.streamUrl" class="fallback_banner">
-      <span>当前文件更可能需要外部播放器（如 MKV / HEVC）。可先尝试内置播放，失败后一键切换。</span>
-      <a-button size="small" @click="openExternal">立即用外部播放器</a-button>
-    </div>
-
     <VideoPlayer
-      v-if="current?.streamUrl"
+      v-if="canStartPlayer"
       ref="playerRef"
       :src="current.streamUrl"
       :start-time="startTime"
@@ -36,53 +36,109 @@
       @fallback="onUnsupported"
       @duration="duration = $event"
     />
-    <div v-else class="video_shell video_overlay">正在准备播放地址，请稍候…</div>
+    <div v-else class="video_shell video_overlay">{{ waitHint }}</div>
   </section>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { Message } from '@arco-design/web-vue'
-import VideoPlayer from '@renderer/components/VideoPlayer.vue'
-import { useTorrentStore } from '@renderer/stores/torrent'
-import { useSettingStore } from '@renderer/stores/setting'
-import { srtToVtt } from '@renderer/utils/format'
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { Message } from "@arco-design/web-vue";
+import VideoPlayer from "@renderer/components/VideoPlayer.vue";
+import { useTorrentStore } from "@renderer/stores/torrent";
+import { useSettingStore } from "@renderer/stores/setting";
 
-const route = useRoute()
-const router = useRouter()
-const torrentStore = useTorrentStore()
-const settingStore = useSettingStore()
-const playerRef = ref(null)
-const startTime = ref(0)
-const duration = ref(0)
-const subtitleUrl = ref('')
-let saveTimer = null
+const route = useRoute();
+const router = useRouter();
+const torrentStore = useTorrentStore();
+const settingStore = useSettingStore();
+const HEAD_BYTES = 2 * 1024 * 1024;
+const HEAD_WAIT_MS = 20000;
 
-const infoHash = computed(() => String(route.params.infoHash || ''))
-const fileIndex = computed(() => Number(route.query.file || 0))
-const current = computed(() => torrentStore.getTask(infoHash.value))
+const playerRef = ref(null);
+const startTime = ref(0);
+const duration = ref(0);
+const waitedOut = ref(false);
+let saveTimer = null;
+let waitTimer = null;
+
+const infoHash = computed(() => String(route.params.infoHash || ""));
+const fileIndex = computed(() => Number(route.query.file || 0));
+const current = computed(() => torrentStore.getTask(infoHash.value));
+
+const canStartPlayer = computed(() => {
+  const task = current.value;
+  if (!task?.streamUrl) {
+    return false;
+  }
+  if (task.status === "done") {
+    return true;
+  }
+  const headOk = (task.selectedDownloaded || 0) >= HEAD_BYTES;
+  // MP4 的 moov 在文件尾，片头够了也起不来，必须等尾部索引
+  if (task.html5Friendly) {
+    return headOk && Boolean(task.tailReady);
+  }
+  if (waitedOut.value) {
+    return true;
+  }
+  return headOk;
+});
+
+const waitHint = computed(() => {
+  if (current.value?.html5Friendly && !current.value?.tailReady) {
+    const done = current.value?.lastDone || 0;
+    const need = current.value?.lastNeed || 0;
+    return need
+      ? `正在拉取 MP4 文件尾部索引（${done}/${need}），随后开始播放…`
+      : "正在拉取 MP4 文件尾部索引，随后开始播放…";
+  }
+  if (current.value?.streamUrl) {
+    return "正在预缓冲片头，随后开始播放…";
+  }
+  return "正在准备播放地址，请稍候…";
+});
 
 watch(
   () => [infoHash.value, fileIndex.value],
   async () => {
     if (!infoHash.value) {
-      return
+      return;
     }
-    startTime.value = await window.magnetAPI.getPosition(infoHash.value, fileIndex.value)
+    startTime.value = await window.magnetAPI.getPosition(
+      infoHash.value,
+      fileIndex.value,
+    );
   },
   { immediate: true },
-)
+);
+
+watch(
+  () => current.value?.streamUrl,
+  (url) => {
+    waitedOut.value = false;
+    clearTimeout(waitTimer);
+    if (url) {
+      waitTimer = setTimeout(() => {
+        waitedOut.value = true;
+      }, HEAD_WAIT_MS);
+    }
+  },
+  { immediate: true },
+);
 
 async function onSelectFile(index) {
-  await torrentStore.selectFile(infoHash.value, index)
-  router.replace({ params: { infoHash: infoHash.value }, query: { file: String(index) } })
+  await torrentStore.selectFile(infoHash.value, index);
+  router.replace({
+    params: { infoHash: infoHash.value },
+    query: { file: String(index) },
+  });
 }
 
 async function persistHistory(currentTime) {
-  const task = current.value
+  const task = current.value;
   if (!task) {
-    return
+    return;
   }
   await settingStore.saveHistory({
     infoHash: task.infoHash,
@@ -92,62 +148,49 @@ async function persistHistory(currentTime) {
     fileName: task.selectedFileName,
     currentTime,
     duration: duration.value,
-  })
+  });
 }
 
 function onTime(currentTime, total) {
-  duration.value = total
-  clearTimeout(saveTimer)
-  saveTimer = setTimeout(() => persistHistory(currentTime), 1200)
+  duration.value = total;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => persistHistory(currentTime), 1200);
 }
 
 async function onUnsupported() {
-  Message.warning('内置内核无法播放该格式')
+  Message.warning("内置 mpv 起播失败，可改用外部播放器");
 }
 
 async function openExternal() {
-  const task = current.value
+  const task = current.value;
   if (!task?.streamUrl) {
-    Message.warning('播放地址尚未就绪')
-    return
+    Message.warning("播放地址尚未就绪");
+    return;
   }
   try {
-    await window.magnetAPI.openExternalPlayer(task.streamUrl, settingStore.settings.playerPath)
+    await window.magnetAPI.openExternalPlayer(
+      task.streamUrl,
+      settingStore.settings.playerPath,
+    );
   } catch (error) {
-    Message.error(error.message || '无法打开外部播放器，请到设置中指定路径')
+    Message.error(error.message || "无法打开外部播放器，请到设置中指定路径");
   }
 }
 
-async function loadSubtitle() {
-  const file = await window.magnetAPI.openSubtitle()
-  if (!file) {
-    return
-  }
-  if (subtitleUrl.value) {
-    URL.revokeObjectURL(subtitleUrl.value)
-  }
-  const vtt = srtToVtt(file.content)
-  subtitleUrl.value = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }))
-  const video = document.querySelector('video')
-  if (!video) {
-    return
-  }
-  video.querySelectorAll('track').forEach((track) => track.remove())
-  const track = document.createElement('track')
-  track.kind = 'subtitles'
-  track.label = file.name
-  track.srclang = 'zh'
-  track.src = subtitleUrl.value
-  track.default = true
-  video.appendChild(track)
-  Message.success('字幕已加载')
-}
+watch(
+  () => infoHash.value,
+  async (hash) => {
+    if (hash) {
+      await torrentStore.focusTorrent(hash);
+    }
+  },
+  { immediate: true },
+);
 
 onBeforeUnmount(() => {
-  const time = playerRef.value?.getCurrentTime() || 0
-  persistHistory(time)
-  if (subtitleUrl.value) {
-    URL.revokeObjectURL(subtitleUrl.value)
-  }
-})
+  torrentStore.unfocusTorrents();
+  clearTimeout(waitTimer);
+  const time = playerRef.value?.getCurrentTime() || 0;
+  persistHistory(time);
+});
 </script>
