@@ -3,15 +3,21 @@ productName: MagnetFlow
 directories:
   buildResources: build
 files:
-  - '!**/.vscode/*'
-  - '!src/*'
-  - '!electron.vite.config.{js,ts,mjs,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,CHANGELOG.md,README.md}'
-  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
+  - "!**/.vscode/*"
+  - "!src/*"
+  - "!electron.vite.config.{js,ts,mjs,cjs}"
+  - "!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,CHANGELOG.md,README.md}"
+  - "!{.env,.env.*,.npmrc,pnpm-lock.yaml}"
+  # electron-builder 默认会漏掉 node-datachannel/build 下的原生二进制
+  - from: node_modules/node-datachannel/build/Release
+    to: node_modules/node-datachannel/build/Release
+    filter:
+      - "*.node"
+      - "*.dll"
 asarUnpack:
   - resources/**
-  - '**/*.node'
-  - '**/*.dll'
+  - "**/*.node"
+  - "**/*.dll"
   - node_modules/utp-native/**
   - node_modules/node-datachannel/**
   - node_modules/electron-mpv-video/native/mpv-addon/build/Release/**
