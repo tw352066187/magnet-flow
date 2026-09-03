@@ -41,12 +41,24 @@
     <!-- 播放失败/外部播放回退提示 -->
     <div v-if="failed" class="video_overlay" style="pointer-events: auto">
       <div class="video_overlay_center">
-        <icon-exclamation-circle-fill :style="{ fontSize: '36px', color: 'var(--danger)' }" />
-        <div style="font-size: 15px; font-weight: 600">内置播放内核起播失败</div>
-        <div style="font-size: 13px; color: var(--text-dim); line-height: 1.5">
-          {{ errorMessage || '当前格式可能需要特定解码配置，推荐使用外部专业播放器播放。' }}
+        <icon-exclamation-circle-fill
+          :style="{ fontSize: '36px', color: 'var(--danger)' }"
+        />
+        <div style="font-size: 15px; font-weight: 600">
+          内置播放内核起播失败
         </div>
-        <a-button type="primary" size="medium" style="margin-top: 6px" @click="$emit('fallback')">
+        <div style="font-size: 13px; color: var(--text-dim); line-height: 1.5">
+          {{
+            errorMessage ||
+            "当前格式可能需要特定解码配置，推荐使用外部专业播放器播放。"
+          }}
+        </div>
+        <a-button
+          type="primary"
+          size="medium"
+          style="margin-top: 6px"
+          @click="$emit('fallback')"
+        >
           <template #icon><icon-desktop /></template>
           用外部播放器打开
         </a-button>
@@ -94,7 +106,10 @@
       <div class="control_row">
         <div class="control_group_left">
           <!-- 播放 / 暂停 -->
-          <a-tooltip :content="paused ? '播放 (Space)' : '暂停 (Space)'" position="top">
+          <a-tooltip
+            :content="paused ? '播放 (Space)' : '暂停 (Space)'"
+            position="top"
+          >
             <button class="control_btn" @click="togglePlay">
               <icon-play-arrow v-if="paused" :style="{ fontSize: '20px' }" />
               <icon-pause v-else :style="{ fontSize: '20px' }" />
@@ -116,21 +131,36 @@
           </a-tooltip>
 
           <!-- 音量控制 -->
-          <div class="volume_group">
-            <a-tooltip :content="isMuted ? '取消静音 (M)' : '静音 (M)'" position="top">
+          <div class="volume_wrap" @wheel.prevent="onVolumeWheel">
+            <a-tooltip
+              :content="isMuted ? '取消静音 (M)' : '静音 (M)'"
+              position="top"
+            >
               <button class="control_btn" @click="toggleMute">
-                <icon-mute-fill v-if="isMuted || volume === 0" :style="{ fontSize: '18px' }" />
+                <icon-mute-fill
+                  v-if="isMuted || volume === 0"
+                  :style="{ fontSize: '18px' }"
+                />
                 <icon-sound-fill v-else :style="{ fontSize: '18px' }" />
               </button>
             </a-tooltip>
-            <a-slider
-              :model-value="isMuted ? 0 : volume"
-              :max="1"
-              :step="0.01"
-              :show-tooltip="false"
-              style="width: 86px"
-              @change="onVolumeChange"
-            />
+
+            <div
+              ref="volumeSliderRef"
+              class="volume_slider_box"
+              @mousedown="startVolumeSeek"
+            >
+              <div class="volume_track">
+                <span
+                  class="volume_fill"
+                  :style="{ width: `${displayVolumeRatio * 100}%` }"
+                />
+                <span
+                  class="volume_thumb"
+                  :style="{ left: `${displayVolumeRatio * 100}%` }"
+                />
+              </div>
+            </div>
           </div>
 
           <!-- 时间显示 -->
@@ -143,9 +173,15 @@
 
         <div class="control_group_right">
           <!-- 全屏切换 -->
-          <a-tooltip :content="isFullscreen ? '退出全屏 (F)' : '全屏 (F)'" position="top">
+          <a-tooltip
+            :content="isFullscreen ? '退出全屏 (F)' : '全屏 (F)'"
+            position="top"
+          >
             <button class="control_btn" @click="toggleFullscreen">
-              <icon-fullscreen-exit v-if="isFullscreen" :style="{ fontSize: '18px' }" />
+              <icon-fullscreen-exit
+                v-if="isFullscreen"
+                :style="{ fontSize: '18px' }"
+              />
               <icon-fullscreen v-else :style="{ fontSize: '18px' }" />
             </button>
           </a-tooltip>
@@ -156,8 +192,16 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { formatDuration } from '@renderer/utils/format'
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  watch,
+} from "vue";
+import { formatDuration } from "@renderer/utils/format";
 import {
   IconBackward,
   IconDesktop,
@@ -169,123 +213,133 @@ import {
   IconPause,
   IconPlayArrow,
   IconSoundFill,
-} from '@arco-design/web-vue/es/icon'
+} from "@arco-design/web-vue/es/icon";
 
 const props = defineProps({
   src: {
     type: String,
-    default: '',
+    default: "",
   },
   startTime: {
     type: Number,
     default: 0,
   },
-})
+});
 
-const emit = defineEmits(['time', 'fallback', 'duration'])
+const emit = defineEmits(["time", "fallback", "duration"]);
 
-const mpvRef = ref(null)
-const shellRef = ref(null)
-const progressAreaRef = ref(null)
+const mpvRef = ref(null);
+const shellRef = ref(null);
+const progressAreaRef = ref(null);
+const volumeSliderRef = ref(null);
 
-const paused = ref(true)
-const buffering = ref(true)
-const failed = ref(false)
-const errorMessage = ref('')
-const currentTime = ref(0)
-const duration = ref(0)
-const volume = ref(0.8)
-const isMuted = ref(false)
-const isFullscreen = ref(false)
-const controlsVisible = ref(true)
+const paused = ref(true);
+const buffering = ref(true);
+const failed = ref(false);
+const errorMessage = ref("");
+const currentTime = ref(0);
+const duration = ref(0);
+const volume = ref(0.8);
+const isMuted = ref(false);
+const isFullscreen = ref(false);
+const controlsVisible = ref(true);
+
+const displayVolumeRatio = computed(() => {
+  if (isMuted.value) {
+    return 0;
+  }
+  return Math.min(1, Math.max(0, volume.value));
+});
 
 // 进度条悬浮时间
-const hoverTime = ref(null)
-const hoverRatio = ref(0)
+const hoverTime = ref(null);
+const hoverRatio = ref(0);
 
 // 居中 HUD 反馈
-const hudActive = ref(false)
-const hudIconComponent = shallowRef(IconPlayArrow)
-const hudText = ref('')
-let hudTimer = null
+const hudActive = ref(false);
+const hudIconComponent = shallowRef(IconPlayArrow);
+const hudText = ref("");
+let hudTimer = null;
 
-let hideTimer = null
-let appliedStart = false
-let startedPlayback = false
-let renderFallbackStage = 0
-let lastNonMuteVolume = 0.8
-let isDraggingSeek = false
+let hideTimer = null;
+let appliedStart = false;
+let startedPlayback = false;
+let renderFallbackStage = 0;
+let lastNonMuteVolume = 0.8;
+let isDraggingSeek = false;
 
 const playedRatio = computed(() => {
-  return duration.value > 0 ? Math.min(1, Math.max(0, currentTime.value / duration.value)) : 0
-})
+  return duration.value > 0
+    ? Math.min(1, Math.max(0, currentTime.value / duration.value))
+    : 0;
+});
 
 function playerEl() {
-  const el = mpvRef.value
+  const el = mpvRef.value;
   if (!el) {
-    return null
+    return null;
   }
-  if (typeof el.open === 'function') {
-    return el
+  if (typeof el.open === "function") {
+    return el;
   }
-  return el.$el || null
+  return el.$el || null;
 }
 
 function showHud(iconComp, text) {
-  hudIconComponent.value = iconComp
-  hudText.value = text
-  hudActive.value = true
-  clearTimeout(hudTimer)
+  hudIconComponent.value = iconComp;
+  hudText.value = text;
+  hudActive.value = true;
+  clearTimeout(hudTimer);
   hudTimer = setTimeout(() => {
-    hudActive.value = false
-  }, 750)
+    hudActive.value = false;
+  }, 750);
 }
 
 function errorText(error) {
   if (!error) {
-    return ''
+    return "";
   }
-  if (typeof error === 'string') {
-    return error
+  if (typeof error === "string") {
+    return error;
   }
-  return error.message || error.detail || String(error)
+  return error.message || error.detail || String(error);
 }
 
 function isProbeError(error) {
-  const text = errorText(error)
-  return /shared.?texture|webgpu|GPUDevice|getContext|WebGL/i.test(text)
+  const text = errorText(error);
+  return /shared.?texture|webgpu|GPUDevice|getContext|WebGL/i.test(text);
 }
 
 async function openSource(url) {
-  await nextTick()
-  const el = playerEl()
+  await nextTick();
+  const el = playerEl();
   if (!url) {
-    return
+    return;
   }
-  if (!el || typeof el.open !== 'function') {
-    failed.value = true
-    buffering.value = false
-    errorMessage.value = '播放器元素未就绪'
-    emit('fallback')
-    return
+  if (!el || typeof el.open !== "function") {
+    failed.value = true;
+    buffering.value = false;
+    errorMessage.value = "播放器元素未就绪";
+    emit("fallback");
+    return;
   }
-  failed.value = false
-  errorMessage.value = ''
-  buffering.value = true
-  appliedStart = false
-  currentTime.value = 0
+  failed.value = false;
+  errorMessage.value = "";
+  buffering.value = true;
+  appliedStart = false;
+  currentTime.value = 0;
   try {
-    await el.open(url)
-    startedPlayback = true
-    await el.setVolume(Math.round(volume.value * 100))
-    await el.play()
-    paused.value = false
+    await el.open(url);
+    startedPlayback = true;
+    await el.setVolume(Math.round(volume.value * 100));
+    await el.play();
+    paused.value = false;
   } catch (error) {
-    console.error(error)
-    failed.value = true
-    buffering.value = false
-    errorMessage.value = errorText(error)
-    emit('fallback')
+    console.error(error);
+    failed.value = true;
+    buffering.value = false;
+    errorMessage.value = errorText(error);
+    emit("fallback");
   }
 }
 
@@ -293,254 +347,306 @@ watch(
   () => props.src,
   (url) => {
     if (url) {
-      openSource(url)
+      openSource(url);
     }
   },
-)
+);
 
 function onState(event) {
-  const state = event.detail || {}
+  const state = event.detail || {};
   if (Number.isFinite(state.time)) {
-    currentTime.value = state.time
+    currentTime.value = state.time;
   }
   if (Number.isFinite(state.duration) && state.duration > 0) {
-    duration.value = state.duration
-    emit('duration', state.duration)
+    duration.value = state.duration;
+    emit("duration", state.duration);
     if (
       !appliedStart &&
       props.startTime > 0 &&
       props.startTime < state.duration - 2
     ) {
-      appliedStart = true
-      playerEl()?.seek(props.startTime)
+      appliedStart = true;
+      playerEl()?.seek(props.startTime);
     }
   }
-  if (state.status === 'Playing') {
-    paused.value = false
-    buffering.value = false
-  } else if (state.status === 'Paused') {
-    paused.value = true
-  } else if (state.status === 'Opening' || state.status === 'Loaded') {
-    buffering.value = true
+  if (state.status === "Playing") {
+    paused.value = false;
+    buffering.value = false;
+  } else if (state.status === "Paused") {
+    paused.value = true;
+  } else if (state.status === "Opening" || state.status === "Loaded") {
+    buffering.value = true;
   }
-  emit('time', currentTime.value, duration.value)
+  emit("time", currentTime.value, duration.value);
 }
 
 async function onMpvError(event) {
-  const detail = event.detail || event
-  console.error(detail)
+  const detail = event.detail || event;
+  console.error(detail);
   if (!startedPlayback || isProbeError(detail)) {
-    return
+    return;
   }
-  const el = playerEl()
+  const el = playerEl();
   // canvas2d 每帧 8MB RGBA IPC 会把进程卡死，失败时只回退到 webgl
-  if (el && el.mode === 'shared-texture' && renderFallbackStage === 0) {
-    renderFallbackStage = 1
+  if (el && el.mode === "shared-texture" && renderFallbackStage === 0) {
+    renderFallbackStage = 1;
     try {
-      await el.setRenderMode('webgl')
+      await el.setRenderMode("webgl");
       if (props.src) {
-        await openSource(props.src)
+        await openSource(props.src);
       }
-      return
+      return;
     } catch (error) {
-      console.error(error)
+      console.error(error);
     }
   }
-  failed.value = true
-  buffering.value = false
-  errorMessage.value = errorText(detail)
-  emit('fallback')
+  failed.value = true;
+  buffering.value = false;
+  errorMessage.value = errorText(detail);
+  emit("fallback");
 }
 
 async function togglePlay() {
-  const el = playerEl()
+  const el = playerEl();
   if (!el || failed.value) {
-    return
+    return;
   }
   if (paused.value) {
-    await el.play()
-    paused.value = false
-    showHud(IconPlayArrow, '播放')
+    await el.play();
+    paused.value = false;
+    showHud(IconPlayArrow, "播放");
   } else {
-    await el.pause()
-    paused.value = true
-    showHud(IconPause, '暂停')
+    await el.pause();
+    paused.value = true;
+    showHud(IconPause, "暂停");
   }
 }
 
 function handleShellClick(event) {
   // 如果直接点击视口区域，切换播放/暂停
-  if (event.target === shellRef.value || event.target?.tagName?.toLowerCase() === 'mpv-video') {
-    togglePlay()
+  if (
+    event.target === shellRef.value ||
+    event.target?.tagName?.toLowerCase() === "mpv-video"
+  ) {
+    togglePlay();
   }
 }
 
 function seekDelta(seconds) {
-  const el = playerEl()
+  const el = playerEl();
   if (!el?.duration) {
-    return
+    return;
   }
-  const target = Math.min(el.duration, Math.max(0, currentTime.value + seconds))
-  buffering.value = true
-  el.seek(target)
-  currentTime.value = target
+  const target = Math.min(
+    el.duration,
+    Math.max(0, currentTime.value + seconds),
+  );
+  buffering.value = true;
+  el.seek(target);
+  currentTime.value = target;
   if (seconds > 0) {
-    showHud(IconForward, `+${seconds}s`)
+    showHud(IconForward, `+${seconds}s`);
   } else {
-    showHud(IconBackward, `${seconds}s`)
+    showHud(IconBackward, `${seconds}s`);
   }
 }
 
 function onProgressHover(event) {
   if (!progressAreaRef.value || !duration.value) {
-    return
+    return;
   }
-  const rect = progressAreaRef.value.getBoundingClientRect()
-  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-  hoverRatio.value = ratio
-  hoverTime.value = ratio * duration.value
+  const rect = progressAreaRef.value.getBoundingClientRect();
+  const ratio = Math.min(
+    1,
+    Math.max(0, (event.clientX - rect.left) / rect.width),
+  );
+  hoverRatio.value = ratio;
+  hoverTime.value = ratio * duration.value;
 }
 
 function startProgressSeek(event) {
-  const el = playerEl()
+  const el = playerEl();
   if (!el?.duration || !progressAreaRef.value) {
-    return
+    return;
   }
-  isDraggingSeek = true
-  const rect = progressAreaRef.value.getBoundingClientRect()
-  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
-  const targetTime = ratio * el.duration
-  buffering.value = true
-  el.seek(targetTime)
-  currentTime.value = targetTime
+  isDraggingSeek = true;
+  const rect = progressAreaRef.value.getBoundingClientRect();
+  const ratio = Math.min(
+    1,
+    Math.max(0, (event.clientX - rect.left) / rect.width),
+  );
+  const targetTime = ratio * el.duration;
+  buffering.value = true;
+  el.seek(targetTime);
+  currentTime.value = targetTime;
 
   const onMouseMove = (moveEvent) => {
     if (!isDraggingSeek) {
-      return
+      return;
     }
-    const moveRatio = Math.min(1, Math.max(0, (moveEvent.clientX - rect.left) / rect.width))
-    const moveTargetTime = moveRatio * el.duration
-    el.seek(moveTargetTime)
-    currentTime.value = moveTargetTime
-  }
+    const moveRatio = Math.min(
+      1,
+      Math.max(0, (moveEvent.clientX - rect.left) / rect.width),
+    );
+    const moveTargetTime = moveRatio * el.duration;
+    el.seek(moveTargetTime);
+    currentTime.value = moveTargetTime;
+  };
 
   const onMouseUp = () => {
-    isDraggingSeek = false
-    window.removeEventListener('mousemove', onMouseMove)
-    window.removeEventListener('mouseup', onMouseUp)
-  }
+    isDraggingSeek = false;
+    window.removeEventListener("mousemove", onMouseMove);
+    window.removeEventListener("mouseup", onMouseUp);
+  };
 
-  window.addEventListener('mousemove', onMouseMove)
-  window.addEventListener('mouseup', onMouseUp)
+  window.addEventListener("mousemove", onMouseMove);
+  window.addEventListener("mouseup", onMouseUp);
 }
 
 function onVolumeChange(val) {
-  volume.value = val
-  if (val > 0) {
-    isMuted.value = false
-    lastNonMuteVolume = val
+  const normalized = Math.min(1, Math.max(0, val));
+  volume.value = normalized;
+  if (normalized > 0) {
+    isMuted.value = false;
+    lastNonMuteVolume = normalized;
   }
-  playerEl()?.setVolume(Math.round(val * 100))
-  showHud(IconSoundFill, `音量 ${Math.round(val * 100)}%`)
+  playerEl()?.setVolume(Math.round(normalized * 100));
+  showHud(IconSoundFill, `音量 ${Math.round(normalized * 100)}%`);
+}
+
+function startVolumeSeek(event) {
+  if (!volumeSliderRef.value) {
+    return;
+  }
+  const rect = volumeSliderRef.value.getBoundingClientRect();
+  const calculateVolume = (clientX) => {
+    const ratio = (clientX - rect.left) / rect.width;
+    return Math.min(1, Math.max(0, ratio));
+  };
+
+  const initialVal = calculateVolume(event.clientX);
+  onVolumeChange(initialVal);
+
+  const onMouseMove = (moveEvent) => {
+    const nextVal = calculateVolume(moveEvent.clientX);
+    onVolumeChange(nextVal);
+  };
+
+  const onMouseUp = () => {
+    window.removeEventListener("mousemove", onMouseMove);
+    window.removeEventListener("mouseup", onMouseUp);
+  };
+
+  window.addEventListener("mousemove", onMouseMove);
+  window.addEventListener("mouseup", onMouseUp);
+}
+
+function onVolumeWheel(event) {
+  const delta = event.deltaY < 0 ? 0.05 : -0.05;
+  const nextVal = Math.min(
+    1,
+    Math.max(0, (isMuted.value ? 0 : volume.value) + delta),
+  );
+  onVolumeChange(Number(nextVal.toFixed(2)));
 }
 
 function toggleMute() {
   if (isMuted.value) {
-    isMuted.value = false
-    volume.value = lastNonMuteVolume || 0.8
-    playerEl()?.setVolume(Math.round(volume.value * 100))
-    showHud(IconSoundFill, `音量 ${Math.round(volume.value * 100)}%`)
+    isMuted.value = false;
+    volume.value = lastNonMuteVolume || 0.8;
+    playerEl()?.setVolume(Math.round(volume.value * 100));
+    showHud(IconSoundFill, `音量 ${Math.round(volume.value * 100)}%`);
   } else {
-    lastNonMuteVolume = volume.value
-    isMuted.value = true
-    playerEl()?.setVolume(0)
-    showHud(IconMuteFill, '静音')
+    lastNonMuteVolume = volume.value;
+    isMuted.value = true;
+    playerEl()?.setVolume(0);
+    showHud(IconMuteFill, "静音");
   }
 }
 
 function toggleFullscreen() {
   if (document.fullscreenElement) {
-    document.exitFullscreen()
-    isFullscreen.value = false
+    document.exitFullscreen();
+    isFullscreen.value = false;
   } else {
-    shellRef.value?.requestFullscreen?.()
-    isFullscreen.value = true
+    shellRef.value?.requestFullscreen?.();
+    isFullscreen.value = true;
   }
 }
 
 function handleFullscreenChange() {
-  isFullscreen.value = Boolean(document.fullscreenElement)
+  isFullscreen.value = Boolean(document.fullscreenElement);
 }
 
 function handleMouseMove() {
-  controlsVisible.value = true
-  clearTimeout(hideTimer)
+  controlsVisible.value = true;
+  clearTimeout(hideTimer);
   hideTimer = setTimeout(() => {
     if (!paused.value && !isDraggingSeek) {
-      controlsVisible.value = false
+      controlsVisible.value = false;
     }
-  }, 2400)
+  }, 2400);
 }
 
 function handleMouseLeave() {
   if (!paused.value && !isDraggingSeek) {
-    controlsVisible.value = false
+    controlsVisible.value = false;
   }
 }
 
 function onKeydown(event) {
   // 如果焦点在 input 或 textarea 上则不拦截快捷键
-  const tag = document.activeElement?.tagName?.toLowerCase()
-  if (tag === 'input' || tag === 'textarea') {
-    return
+  const tag = document.activeElement?.tagName?.toLowerCase();
+  if (tag === "input" || tag === "textarea") {
+    return;
   }
 
-  if (event.code === 'Space') {
-    event.preventDefault()
-    togglePlay()
-  } else if (event.code === 'ArrowLeft') {
-    event.preventDefault()
-    seekDelta(-10)
-  } else if (event.code === 'ArrowRight') {
-    event.preventDefault()
-    seekDelta(10)
-  } else if (event.code === 'ArrowUp') {
-    event.preventDefault()
-    const next = Math.min(1, volume.value + 0.05)
-    onVolumeChange(Number(next.toFixed(2)))
-  } else if (event.code === 'ArrowDown') {
-    event.preventDefault()
-    const next = Math.max(0, volume.value - 0.05)
-    onVolumeChange(Number(next.toFixed(2)))
-  } else if (event.key.toLowerCase() === 'f') {
-    event.preventDefault()
-    toggleFullscreen()
-  } else if (event.key.toLowerCase() === 'm') {
-    event.preventDefault()
-    toggleMute()
+  if (event.code === "Space") {
+    event.preventDefault();
+    togglePlay();
+  } else if (event.code === "ArrowLeft") {
+    event.preventDefault();
+    seekDelta(-10);
+  } else if (event.code === "ArrowRight") {
+    event.preventDefault();
+    seekDelta(10);
+  } else if (event.code === "ArrowUp") {
+    event.preventDefault();
+    const next = Math.min(1, volume.value + 0.05);
+    onVolumeChange(Number(next.toFixed(2)));
+  } else if (event.code === "ArrowDown") {
+    event.preventDefault();
+    const next = Math.max(0, volume.value - 0.05);
+    onVolumeChange(Number(next.toFixed(2)));
+  } else if (event.key.toLowerCase() === "f") {
+    event.preventDefault();
+    toggleFullscreen();
+  } else if (event.key.toLowerCase() === "m") {
+    event.preventDefault();
+    toggleMute();
   }
 }
 
 onMounted(() => {
-  window.addEventListener('keydown', onKeydown)
-  document.addEventListener('fullscreenchange', handleFullscreenChange)
+  window.addEventListener("keydown", onKeydown);
+  document.addEventListener("fullscreenchange", handleFullscreenChange);
   if (props.src) {
-    openSource(props.src)
+    openSource(props.src);
   }
-})
+});
 
 onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown)
-  document.removeEventListener('fullscreenchange', handleFullscreenChange)
-  clearTimeout(hideTimer)
-  clearTimeout(hudTimer)
-  playerEl()?.destroy?.()
-})
+  window.removeEventListener("keydown", onKeydown);
+  document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  clearTimeout(hideTimer);
+  clearTimeout(hudTimer);
+  playerEl()?.destroy?.();
+});
 
 defineExpose({
   getCurrentTime: () => playerEl()?.currentTime || currentTime.value || 0,
   getDuration: () => playerEl()?.duration || duration.value || 0,
-})
+});
 </script>
 
 <style scoped>

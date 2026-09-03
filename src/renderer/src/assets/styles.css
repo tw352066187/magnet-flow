@@ -708,10 +708,61 @@ body {
   color: rgba(255, 255, 255, 0.4);
 }
 
-.volume_group {
+/* 播放器音量滑块专属微交互 */
+.volume_wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
+}
+
+.volume_slider_box {
+  width: 76px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.volume_track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.22);
+  transition: height 160ms var(--ease-spring);
+}
+
+.volume_slider_box:hover .volume_track {
+  height: 6px;
+}
+
+.volume_fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--accent-gradient);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+}
+
+.volume_thumb {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  transform: translate(-50%, -50%) scale(0.85);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  transition: transform 160ms var(--ease-spring), box-shadow 160ms var(--ease-spring);
+  pointer-events: none;
+}
+
+.volume_slider_box:hover .volume_thumb {
+  transform: translate(-50%, -50%) scale(1.2);
+  box-shadow: 0 0 8px rgba(255, 152, 0, 0.7);
 }
 
 /* 空状态卡片 */
@@ -845,15 +896,6 @@ body {
 
 .arco-select-view-single:hover {
   border-color: var(--line-strong) !important;
-}
-
-.arco-slider-bar {
-  background: var(--accent-gradient) !important;
-}
-
-.arco-slider-btn {
-  border: 2px solid var(--accent) !important;
-  background: #fff !important;
 }
 
 .arco-progress-line-bar {
