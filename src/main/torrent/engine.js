@@ -156,7 +156,7 @@ function snapshotOf(record) {
   let status = record.status;
   if (record.errorMessage) {
     status = "error";
-  } else if (torrent.paused) {
+  } else if (record.userPaused || torrent.paused) {
     status = "paused";
   } else if (torrent.done) {
     status = "done";
@@ -173,7 +173,8 @@ function snapshotOf(record) {
     magnetUri: record.magnetUri,
     name: torrent.name || record.name || record.infoHash,
     progress: torrent.progress || 0,
-    downloadSpeed: torrent.downloadSpeed || 0,
+    downloadSpeed:
+      record.userPaused || torrent.paused ? 0 : torrent.downloadSpeed || 0,
     uploadSpeed: torrent.uploadSpeed || 0,
     numPeers: torrent.numPeers || 0,
     downloaded: torrent.downloaded || 0,
@@ -350,6 +351,7 @@ export async function addMagnet(
     selectedFileIndex,
     status: "metadata",
     errorMessage: "",
+    userPaused: false,
   };
   torrents.set(infoHash, record);
   torrents.set(torrent.infoHash || infoHash, record);
@@ -367,10 +369,11 @@ export async function addMagnet(
   });
 
   torrent.on("noPeers", () => {
-    if (!torrent.done) {
-      record.status = "stalled";
-      pushUpdate();
+    if (record.userPaused || torrent.paused || torrent.done) {
+      return;
     }
+    record.status = "stalled";
+    pushUpdate();
   });
 
   try {
@@ -400,8 +403,60 @@ export async function addMagnet(
   return snapshotOf(record);
 }
 
+function sameHash(left, right) {
+  return String(left || "").toLowerCase() === String(right || "").toLowerCase();
+}
+
+function findRecord(infoHash) {
+  if (!infoHash) {
+    return null;
+  }
+  return (
+    torrents.get(infoHash) ||
+    torrents.get(String(infoHash).toLowerCase()) ||
+    torrents.get(String(infoHash).toUpperCase()) ||
+    uniqueRecords().find((item) => sameHash(item.infoHash, infoHash)) ||
+    null
+  );
+}
+
+// WebTorrent 的 pause() 只阻止新连接，已有节点会继续下，必须取消选片并断开 wire
+function applyPause(record, { auto = false } = {}) {
+  stopTailPrefetch(record);
+  if (auto) {
+    autoPaused.add(record.infoHash);
+  } else {
+    record.userPaused = true;
+    autoPaused.delete(record.infoHash);
+  }
+  const torrent = record.torrent;
+  if (torrent.ready) {
+    torrent.files.forEach((file) => file.deselect());
+  }
+  torrent.pause();
+  [...(torrent.wires || [])].forEach((wire) => {
+    try {
+      wire.destroy();
+    } catch {
+      // 断开即可
+    }
+  });
+  record.status = "paused";
+}
+
+function applyResume(record) {
+  record.userPaused = false;
+  autoPaused.delete(record.infoHash);
+  record.torrent.resume();
+  if (record.torrent.ready && record.selectedFileIndex >= 0) {
+    prioritizeStreaming(record.torrent, record.selectedFileIndex);
+    startTailPrefetch(record);
+  }
+  record.status = record.torrent.done ? "done" : "downloading";
+}
+
 export function selectFile(infoHash, fileIndex) {
-  const record = torrents.get(infoHash);
+  const record = findRecord(infoHash);
   if (!record?.torrent?.ready) {
     throw new Error("任务尚未就绪");
   }
@@ -413,47 +468,37 @@ export function selectFile(infoHash, fileIndex) {
 }
 
 export function pauseTorrent(infoHash) {
-  const record = torrents.get(infoHash);
+  const record = findRecord(infoHash);
   if (!record) {
     throw new Error("任务不存在");
   }
-  autoPaused.delete(record.infoHash);
-  record.torrent.pause();
-  record.status = "paused";
+  applyPause(record, { auto: false });
   pushUpdate();
   return snapshotOf(record);
 }
 
 export function resumeTorrent(infoHash) {
-  const record = torrents.get(infoHash);
+  const record = findRecord(infoHash);
   if (!record) {
     throw new Error("任务不存在");
   }
-  autoPaused.delete(record.infoHash);
-  record.torrent.resume();
-  record.status = "downloading";
+  applyResume(record);
   pushUpdate();
   return snapshotOf(record);
-}
-
-function sameHash(left, right) {
-  return String(left || "").toLowerCase() === String(right || "").toLowerCase();
 }
 
 export function focusTorrent(infoHash) {
   uniqueRecords().forEach((record) => {
     if (sameHash(record.infoHash, infoHash)) {
-      if (record.torrent.paused) {
-        record.torrent.resume();
-        record.status = "downloading";
+      if (record.userPaused || record.torrent.paused) {
+        applyResume(record);
       }
       return;
     }
-    if (!record.torrent.paused && !record.torrent.done) {
-      record.torrent.pause();
-      record.status = "paused";
-      autoPaused.add(record.infoHash);
+    if (record.userPaused || record.torrent.done || record.errorMessage) {
+      return;
     }
+    applyPause(record, { auto: true });
   });
   pushUpdate();
   return listTasks();
@@ -461,9 +506,8 @@ export function focusTorrent(infoHash) {
 
 export function unfocusTorrents() {
   uniqueRecords().forEach((record) => {
-    if (autoPaused.has(record.infoHash) && record.torrent.paused) {
-      record.torrent.resume();
-      record.status = "downloading";
+    if (autoPaused.has(record.infoHash) && !record.userPaused) {
+      applyResume(record);
     }
   });
   autoPaused.clear();
@@ -472,7 +516,7 @@ export function unfocusTorrents() {
 }
 
 export function removeTorrent(infoHash, deleteFiles = false) {
-  const record = torrents.get(infoHash);
+  const record = findRecord(infoHash);
   if (!record) {
     return { ok: true };
   }
