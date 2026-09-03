@@ -1,63 +1,125 @@
 <template>
   <section>
-    <h1 class="page_title">设置</h1>
-    <p class="page_desc">下载位置、带宽和外部播放器都在这里。</p>
+    <header class="page_header">
+      <h1 class="page_title">
+        <icon-settings :style="{ color: 'var(--accent)' }" />
+        <span>应用设置</span>
+      </h1>
+      <p class="page_desc">
+        自定义下载存储位置、网络带宽限制以及外部播放器关联。
+      </p>
+    </header>
+
     <div class="setting_stack">
+      <!-- 存储与网络设置 -->
       <div class="setting_card">
+        <div class="setting_section_title">存储与网络</div>
+
         <div class="setting_row">
           <div>
-            <div>下载目录</div>
-            <div class="task_meta">{{ settingStore.settings.downloadPath }}</div>
+            <div class="setting_label">下载保存目录</div>
+            <div class="setting_desc">
+              {{ settingStore.settings.downloadPath || "未指定目录" }}
+            </div>
           </div>
-          <a-button @click="settingStore.selectDownloadDir()">更改</a-button>
+          <a-button size="medium" @click="settingStore.selectDownloadDir()">
+            <template #icon><icon-folder /></template>
+            更改目录
+          </a-button>
         </div>
+
         <div class="setting_row">
           <div>
-            <div>上传限速</div>
-            <div class="task_meta">避免占满上行带宽，默认 128 KB/s</div>
+            <div class="setting_label">上传速率限制</div>
+            <div class="setting_desc">
+              限制 P2P 上行带宽占用，设为 0 表示不限速（默认 128 KB/s）
+            </div>
           </div>
           <a-input-number
-            :model-value="Math.round((settingStore.settings.uploadLimit || 0) / 1024)"
+            :model-value="
+              Math.round((settingStore.settings.uploadLimit || 0) / 1024)
+            "
             :min="0"
-            :max="10240"
-            style="width: 160px"
+            :max="102400"
+            :step="64"
+            size="medium"
+            style="width: 170px"
             @change="onUploadLimit"
           >
             <template #suffix>KB/s</template>
           </a-input-number>
         </div>
+
         <div class="setting_row">
           <div>
-            <div>退出时删除临时文件</div>
-            <div class="task_meta">适合只看不留的场景</div>
+            <div class="setting_label">退出应用时清理临时缓存</div>
+            <div class="setting_desc">
+              适合仅在线观看、不需要保留已下载视频文件的场景
+            </div>
           </div>
           <a-switch
             :model-value="settingStore.settings.deleteOnExit"
+            type="round"
             @change="(value) => settingStore.update({ deleteOnExit: value })"
           />
         </div>
       </div>
 
+      <!-- 外部播放器设置 -->
       <div class="setting_card">
+        <div class="setting_section_title">外部播放器联动</div>
+
         <div class="setting_row">
           <div>
-            <div>外部播放器</div>
-            <div class="task_meta">{{ settingStore.settings.playerPath || '尚未指定' }}</div>
+            <div class="setting_label">当前外部播放器路径</div>
+            <div class="setting_desc">
+              {{
+                settingStore.settings.playerPath || "尚未指定播放器可执行文件"
+              }}
+            </div>
           </div>
-        </div>
-        <div class="task_actions" style="padding-bottom: 8px">
-          <a-button
-            v-for="player in settingStore.players"
-            :key="player.path"
-            size="small"
-            @click="settingStore.update({ playerPath: player.path })"
-          >
-            使用 {{ player.name }}
+          <a-button size="medium" @click="pickPlayer">
+            <template #icon><icon-desktop /></template>
+            手动指定路径
           </a-button>
-          <a-button size="small" @click="pickPlayer">手动指定</a-button>
         </div>
-        <div v-if="!settingStore.players.length" class="task_meta">
-          未自动探测到 PotPlayer / VLC / mpv，请手动指定可执行文件。
+
+        <div style="margin-top: 14px">
+          <div
+            style="font-size: 13px; color: var(--text-dim); margin-bottom: 8px"
+          >
+            已检测到的系统播放器：
+          </div>
+
+          <div
+            v-if="settingStore.players.length"
+            style="display: flex; gap: 10px; flex-wrap: wrap"
+          >
+            <a-button
+              v-for="player in settingStore.players"
+              :key="player.path"
+              size="medium"
+              :type="
+                settingStore.settings.playerPath === player.path
+                  ? 'primary'
+                  : 'secondary'
+              "
+              @click="settingStore.update({ playerPath: player.path })"
+            >
+              <template #icon
+                ><icon-check
+                  v-if="
+                    settingStore.settings.playerPath === player.path
+                  " /><icon-play-arrow v-else
+              /></template>
+              使用 {{ player.name }}
+            </a-button>
+          </div>
+
+          <div v-else class="setting_desc" style="color: var(--text-muted)">
+            未在常见路径自动探测到 PotPlayer / VLC /
+            mpv，您可点击上方「手动指定路径」选择 exe 程序。
+          </div>
         </div>
       </div>
     </div>
@@ -65,20 +127,20 @@
 </template>
 
 <script setup>
-import { Message } from '@arco-design/web-vue'
-import { useSettingStore } from '@renderer/stores/setting'
+import { Message } from "@arco-design/web-vue";
+import { useSettingStore } from "@renderer/stores/setting";
 
-const settingStore = useSettingStore()
+const settingStore = useSettingStore();
 
 function onUploadLimit(kb) {
-  settingStore.update({ uploadLimit: Number(kb) * 1024 })
+  settingStore.update({ uploadLimit: Number(kb) * 1024 });
 }
 
 async function pickPlayer() {
-  const next = await window.magnetAPI.selectPlayer()
-  settingStore.settings = next
+  const next = await window.magnetAPI.selectPlayer();
+  settingStore.settings = next;
   if (next.playerPath) {
-    Message.success('已指定外部播放器')
+    Message.success("已指定外部播放器");
   }
 }
 </script>

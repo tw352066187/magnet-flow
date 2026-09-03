@@ -1,18 +1,36 @@
 <template>
   <section class="player_page">
+    <!-- 顶部沉浸式工具栏 -->
     <div class="player_toolbar">
-      <div>
-        <a-button size="small" @click="router.push('/')">返回</a-button>
-        <div class="player_title">
-          {{ current?.selectedFileName || current?.name || "加载中…" }}
+      <div class="player_toolbar_left">
+        <a-button size="medium" @click="router.push('/')">
+          <template #icon><icon-arrow-left /></template>
+          返回
+        </a-button>
+
+        <div class="player_title_wrap">
+          <div class="player_title">
+            {{ current?.selectedFileName || current?.name || "加载中…" }}
+          </div>
+          <div v-if="current" class="player_stream_badge">
+            <span class="status_dot" :class="`is_${current.status}`" />
+            <span>↓ {{ formatSpeed(current.downloadSpeed) }}</span>
+            <span class="player_badge_sep">•</span>
+            <span>{{ current.numPeers || 0 }} 节点</span>
+            <span class="player_badge_sep">•</span>
+            <span>已下 {{ formatPercent(current.progress) }}</span>
+          </div>
         </div>
       </div>
+
       <div class="task_actions">
+        <!-- 多视频文件选集器 -->
         <a-select
           v-if="current?.videos?.length > 1"
           :model-value="fileIndex"
-          size="small"
-          style="width: 280px"
+          size="medium"
+          style="width: 260px"
+          placeholder="选择分集/文件"
           @change="onSelectFile"
         >
           <a-option
@@ -23,10 +41,16 @@
             {{ file.name }}
           </a-option>
         </a-select>
-        <a-button size="small" @click="openExternal">外部播放器</a-button>
+
+        <!-- 外部播放器唤起 -->
+        <a-button size="medium" @click="openExternal">
+          <template #icon><icon-desktop /></template>
+          外部播放器
+        </a-button>
       </div>
     </div>
 
+    <!-- 播放器视口 -->
     <VideoPlayer
       v-if="canStartPlayer"
       ref="playerRef"
@@ -36,7 +60,26 @@
       @fallback="onUnsupported"
       @duration="duration = $event"
     />
-    <div v-else class="video_shell video_overlay">{{ waitHint }}</div>
+
+    <!-- 片头缓冲与索引准备状态 -->
+    <div v-else class="video_shell video_overlay">
+      <div class="video_overlay_center">
+        <a-spin :size="36" />
+        <div style="font-size: 15px; font-weight: 600; margin-top: 6px">
+          {{ waitTitle }}
+        </div>
+        <div style="font-size: 13px; color: var(--text-dim); line-height: 1.5">
+          {{ waitHint }}
+        </div>
+        <div v-if="current" class="stream_loading_meta">
+          <span>当前速率: ↓ {{ formatSpeed(current.downloadSpeed) }}</span>
+          <span
+            >已缓存片头:
+            {{ formatBytes(current.selectedDownloaded || 0) }}</span
+          >
+        </div>
+      </div>
+    </div>
   </section>
 </template>
 
@@ -47,6 +90,11 @@ import { Message } from "@arco-design/web-vue";
 import VideoPlayer from "@renderer/components/VideoPlayer.vue";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { useSettingStore } from "@renderer/stores/setting";
+import {
+  formatBytes,
+  formatPercent,
+  formatSpeed,
+} from "@renderer/utils/format";
 
 const route = useRoute();
 const router = useRouter();
@@ -85,18 +133,28 @@ const canStartPlayer = computed(() => {
   return headOk;
 });
 
+const waitTitle = computed(() => {
+  if (current.value?.html5Friendly && !current.value?.tailReady) {
+    return "正在获取视频文件结构";
+  }
+  if (current.value?.streamUrl) {
+    return "正在缓冲视频片头";
+  }
+  return "正在准备流媒体服务";
+});
+
 const waitHint = computed(() => {
   if (current.value?.html5Friendly && !current.value?.tailReady) {
     const done = current.value?.lastDone || 0;
     const need = current.value?.lastNeed || 0;
     return need
-      ? `正在拉取 MP4 文件尾部索引（${done}/${need}），随后开始播放…`
-      : "正在拉取 MP4 文件尾部索引，随后开始播放…";
+      ? `正在拉取 MP4 文件尾部索引（${done}/${need}），完成后立即起播…`
+      : "正在拉取 MP4 文件尾部索引，完成后立即起播…";
   }
   if (current.value?.streamUrl) {
-    return "正在预缓冲片头，随后开始播放…";
+    return "正在预缓冲前 2MB 数据以保证流畅起播…";
   }
-  return "正在准备播放地址，请稍候…";
+  return "正在获取元数据并建立点对点连接，请稍候…";
 });
 
 watch(
@@ -194,3 +252,37 @@ onBeforeUnmount(() => {
   persistHistory(time);
 });
 </script>
+
+<style scoped>
+.player_title_wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  max-width: 500px;
+}
+
+.player_stream_badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+}
+
+.player_badge_sep {
+  color: rgba(255, 255, 255, 0.2);
+}
+
+.stream_loading_meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-sub);
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+}
+</style>

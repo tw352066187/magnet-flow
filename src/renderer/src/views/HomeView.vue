@@ -1,23 +1,49 @@
 <template>
   <section>
-    <h1 class="page_title">开始播放</h1>
-    <p class="page_desc">
-      粘贴磁力链接即可边下边播。内置 mpv 内核覆盖 MKV / HEVC 等常见格式。
-    </p>
+    <header class="page_header">
+      <h1 class="page_title">
+        <icon-play-circle-fill :style="{ color: 'var(--accent)' }" />
+        <span>磁力边下边播</span>
+      </h1>
+      <p class="page_desc">
+        粘贴磁力链接或种子特征码，内置高性能 mpv 渲染内核，支持 MKV、MP4、HEVC
+        等多格式即刻起播。
+      </p>
+    </header>
+
     <MagnetInput :adding="torrentStore.adding" @add="onAdd" />
-    <div v-if="torrentStore.tasks.length" class="task_list">
-      <TaskCard
-        v-for="task in torrentStore.tasks"
-        :key="task.infoHash"
-        :task="task"
-        @play="goPlay"
-        @pause="onPause"
-        @resume="onResume"
-        @remove="onRemove"
-      />
+
+    <div v-if="torrentStore.tasks.length" class="task_section">
+      <div class="task_section_header">
+        <span class="task_section_title">播放任务列表</span>
+        <span class="task_count_badge"
+          >{{ torrentStore.tasks.length }} 个任务</span
+        >
+      </div>
+
+      <div class="task_list">
+        <TaskCard
+          v-for="task in torrentStore.tasks"
+          :key="task.infoHash"
+          :task="task"
+          @play="goPlay"
+          @pause="onPause"
+          @resume="onResume"
+          @remove="onRemove"
+        />
+      </div>
     </div>
+
+    <!-- 暂无任务的优雅空状态 -->
     <div v-else class="empty_state magnet_box">
-      还没有任务。填入测试磁力，或使用 Sintel 样片验证边下边播。
+      <div class="empty_icon_box">
+        <icon-download />
+      </div>
+      <div class="empty_title">暂无正在进行的播放任务</div>
+      <div class="empty_desc">
+        在上方粘贴磁力链接，或点击「填入 Sintel 样片 /
+        测试磁力」即可快速体验秒级边下边播。
+      </div>
     </div>
   </section>
 </template>
@@ -75,8 +101,39 @@ async function onResume(task) {
 async function onRemove(task, deleteFiles) {
   try {
     await torrentStore.removeTorrent(task.infoHash, deleteFiles);
+    Message.success("任务已移除");
   } catch (error) {
     Modal.error({ title: "删除失败", content: error.message });
   }
 }
 </script>
+
+<style scoped>
+.task_section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.task_section_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.task_section_title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+
+.task_count_badge {
+  font-size: 12px;
+  color: var(--text-dim);
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+</style>

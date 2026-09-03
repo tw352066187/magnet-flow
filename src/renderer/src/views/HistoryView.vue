@@ -1,48 +1,130 @@
 <template>
   <section>
-    <h1 class="page_title">播放历史</h1>
-    <p class="page_desc">从上次停下的位置继续看。</p>
-    <div class="history_list">
-      <article v-for="item in settingStore.history" :key="`${item.infoHash}-${item.fileIndex}`" class="history_card">
-        <div class="task_name">{{ item.fileName || item.name }}</div>
-        <div class="task_meta">
-          <span>看到 {{ formatDuration(item.currentTime) }} / {{ formatDuration(item.duration) }}</span>
-        </div>
-        <div class="task_actions" style="margin-top: 12px">
-          <a-button type="primary" size="small" @click="resume(item)">继续播放</a-button>
+    <header
+      class="page_header"
+      style="display: flex; align-items: center; justify-content: space-between"
+    >
+      <div>
+        <h1 class="page_title">
+          <icon-history :style="{ color: 'var(--accent)' }" />
+          <span>播放历史</span>
+        </h1>
+        <p class="page_desc">记录每个视频的最后播放进度，点击即可无缝续播。</p>
+      </div>
+
+      <a-popconfirm
+        v-if="settingStore.history.length"
+        content="确定清空全部播放历史记录吗？"
+        type="warning"
+        ok-text="确认清空"
+        cancel-text="取消"
+        @ok="handleClearHistory"
+      >
+        <a-button status="danger" size="medium">
+          <template #icon><icon-delete /></template>
+          清空历史
+        </a-button>
+      </a-popconfirm>
+    </header>
+
+    <div v-if="settingStore.history.length" class="history_list">
+      <article
+        v-for="item in settingStore.history"
+        :key="`${item.infoHash}-${item.fileIndex}`"
+        class="history_card"
+      >
+        <div class="history_card_main">
+          <div class="task_main_col">
+            <div class="task_title_row">
+              <span class="task_file_badge">历史</span>
+              <span class="task_name" :title="item.fileName || item.name">
+                {{ item.fileName || item.name }}
+              </span>
+            </div>
+
+            <div class="task_progress_wrap">
+              <a-progress
+                :percent="getProgressPercent(item)"
+                :show-text="false"
+                size="small"
+              />
+            </div>
+
+            <div class="task_meta_grid">
+              <div class="task_meta_item">
+                <icon-play-circle />
+                <span
+                  >进度: {{ formatDuration(item.currentTime) }} /
+                  {{ formatDuration(item.duration) }}</span
+                >
+              </div>
+              <div
+                class="task_meta_item"
+                style="color: var(--accent); font-weight: 500"
+              >
+                <span>{{ (getProgressPercent(item) * 100).toFixed(0) }}%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="task_actions">
+            <a-button type="primary" size="medium" @click="resume(item)">
+              <template #icon><icon-play-arrow /></template>
+              继续播放
+            </a-button>
+          </div>
         </div>
       </article>
-      <div v-if="!settingStore.history.length" class="empty_state magnet_box">暂无播放记录</div>
     </div>
-    <a-button v-if="settingStore.history.length" status="danger" style="margin-top: 16px" @click="settingStore.clearHistory()">
-      清空历史
-    </a-button>
+
+    <!-- 暂无历史空状态 -->
+    <div v-else class="empty_state magnet_box">
+      <div class="empty_icon_box">
+        <icon-history />
+      </div>
+      <div class="empty_title">暂无播放历史</div>
+      <div class="empty_desc">
+        播放过的磁力视频将自动记录在此处，方便随时继续观看。
+      </div>
+    </div>
   </section>
 </template>
 
 <script setup>
-import { useRouter } from 'vue-router'
-import { Message } from '@arco-design/web-vue'
-import { useSettingStore } from '@renderer/stores/setting'
-import { useTorrentStore } from '@renderer/stores/torrent'
-import { formatDuration } from '@renderer/utils/format'
+import { useRouter } from "vue-router";
+import { Message } from "@arco-design/web-vue";
+import { useSettingStore } from "@renderer/stores/setting";
+import { useTorrentStore } from "@renderer/stores/torrent";
+import { formatDuration } from "@renderer/utils/format";
 
-const router = useRouter()
-const settingStore = useSettingStore()
-const torrentStore = useTorrentStore()
+const router = useRouter();
+const settingStore = useSettingStore();
+const torrentStore = useTorrentStore();
+
+function getProgressPercent(item) {
+  if (!item.duration || item.duration <= 0) {
+    return 0;
+  }
+  return Math.min(1, Math.max(0, (item.currentTime || 0) / item.duration));
+}
+
+async function handleClearHistory() {
+  await settingStore.clearHistory();
+  Message.success("已清空播放历史");
+}
 
 async function resume(item) {
   try {
     if (!torrentStore.getTask(item.infoHash) && item.magnetUri) {
-      await torrentStore.addMagnet(item.magnetUri)
+      await torrentStore.addMagnet(item.magnetUri);
     }
     router.push({
-      name: 'player',
+      name: "player",
       params: { infoHash: item.infoHash },
       query: { file: String(item.fileIndex || 0) },
-    })
+    });
   } catch (error) {
-    Message.error(error.message || '恢复播放失败')
+    Message.error(error.message || "恢复播放失败");
   }
 }
 </script>
