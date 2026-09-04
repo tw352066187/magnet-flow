@@ -17,12 +17,20 @@
       @mpv-error="onMpvError"
     />
 
-    <!-- 中央交互反馈 HUD 动效 -->
-    <div class="video_hud" :class="{ is_active: hudActive }">
-      <div class="video_hud_icon">
-        <component :is="hudIconComponent" />
+    <!-- 中央交互反馈 HUD 动效（暂停时常驻，其他操作反馈时临时显示） -->
+    <div
+      class="video_hud"
+      :class="{
+        is_active: isHudVisible,
+        is_paused: isPausedPermanent && !tempHudActive,
+      }"
+      @click.stop="onHudClick"
+    >
+      <div class="video_hud_halo" />
+      <div class="video_hud_icon_wrap">
+        <component :is="currentHudIcon" class="video_hud_icon" />
       </div>
-      <div class="video_hud_text">{{ hudText }}</div>
+      <div class="video_hud_text">{{ currentHudText }}</div>
     </div>
 
     <!-- 缓冲等待层 -->
@@ -281,18 +289,46 @@ const displayVolumeRatio = computed(() => {
 const hoverTime = ref(null);
 const hoverRatio = ref(0);
 
-// 居中 HUD 反馈
-const hudActive = ref(false);
-const hudIconComponent = shallowRef(IconPlayArrow);
-const hudText = ref("");
+// 居中 HUD 反馈（临时交互反馈与常驻暂停状态）
+const startedPlayback = ref(false);
+const tempHudActive = ref(false);
+const tempHudIcon = shallowRef(IconPlayArrow);
+const tempHudText = ref("");
 let hudTimer = null;
 
 let hideTimer = null;
 let appliedStart = false;
-let startedPlayback = false;
 let renderFallbackStage = 0;
 let lastNonMuteVolume = 0.8;
 let isDraggingSeek = false;
+
+// 暂停时常驻显示
+const isPausedPermanent = computed(() => {
+  return (
+    paused.value && !buffering.value && !failed.value && startedPlayback.value
+  );
+});
+
+// HUD 最终是否可见
+const isHudVisible = computed(() => {
+  return tempHudActive.value || isPausedPermanent.value;
+});
+
+// HUD 图标：若有临时提示（快进/音量等）优先显示，否则常驻显示暂停
+const currentHudIcon = computed(() => {
+  if (tempHudActive.value) {
+    return tempHudIcon.value;
+  }
+  return IconPause;
+});
+
+// HUD 文字
+const currentHudText = computed(() => {
+  if (tempHudActive.value) {
+    return tempHudText.value;
+  }
+  return "暂停";
+});
 
 const playedRatio = computed(() => {
   return duration.value > 0
@@ -311,14 +347,20 @@ function playerEl() {
   return el.$el || null;
 }
 
-function showHud(iconComp, text) {
-  hudIconComponent.value = iconComp;
-  hudText.value = text;
-  hudActive.value = true;
+function showHud(iconComp, text, duration = 750) {
+  tempHudIcon.value = iconComp;
+  tempHudText.value = text;
+  tempHudActive.value = true;
   clearTimeout(hudTimer);
   hudTimer = setTimeout(() => {
-    hudActive.value = false;
-  }, 750);
+    tempHudActive.value = false;
+  }, duration);
+}
+
+function onHudClick() {
+  if (isPausedPermanent.value) {
+    togglePlay();
+  }
 }
 
 function errorText(error) {
@@ -342,6 +384,7 @@ async function openSource(url) {
   if (!url) {
     return;
   }
+  startedPlayback.value = false;
   if (!el || typeof el.open !== "function") {
     failed.value = true;
     buffering.value = false;
@@ -357,7 +400,7 @@ async function openSource(url) {
   playbackRate.value = 1;
   try {
     await el.open(url);
-    startedPlayback = true;
+    startedPlayback.value = true;
     await el.setVolume(Math.round(volume.value * 100));
     await el.play();
     paused.value = false;
@@ -397,6 +440,7 @@ function onState(event) {
     }
   }
   if (state.status === "Playing") {
+    startedPlayback.value = true;
     paused.value = false;
     buffering.value = false;
   } else if (state.status === "Paused") {
@@ -410,7 +454,7 @@ function onState(event) {
 async function onMpvError(event) {
   const detail = event.detail || event;
   console.error(detail);
-  if (!startedPlayback || isProbeError(detail)) {
+  if (!startedPlayback.value || isProbeError(detail)) {
     return;
   }
   const el = playerEl();
@@ -441,11 +485,11 @@ async function togglePlay() {
   if (paused.value) {
     await el.play();
     paused.value = false;
-    showHud(IconPlayArrow, "播放");
+    showHud(IconPlayArrow, "播放", 650);
   } else {
     await el.pause();
     paused.value = true;
-    showHud(IconPause, "暂停");
+    tempHudActive.value = false;
   }
 }
 
