@@ -53,6 +53,20 @@ function createPlayerWindow() {
     window.show();
   });
 
+  window.on("close", (event) => {
+    if (window._mpvDetaching) {
+      return;
+    }
+    event.preventDefault();
+    window._mpvDetaching = true;
+    playerWindow = null;
+    void mpv?.detachWindow(window).finally(() => {
+      if (!window.isDestroyed()) {
+        window.destroy();
+      }
+    });
+  });
+
   window.on("closed", () => {
     playerWindow = null;
   });
@@ -82,9 +96,26 @@ export async function openPlayerWindow(infoHash, fileIndex = 0) {
   return { ok: true };
 }
 
-export function closePlayerWindow() {
-  if (playerWindow && !playerWindow.isDestroyed()) {
-    playerWindow.close();
+export async function closePlayerWindow() {
+  if (!playerWindow || playerWindow.isDestroyed()) {
+    return;
+  }
+
+  const window = playerWindow;
+  if (window._mpvDetaching) {
+    return;
+  }
+  window._mpvDetaching = true;
+  playerWindow = null;
+
+  try {
+    await mpv?.detachWindow(window);
+  } catch (error) {
+    console.error("[player] 销毁 mpv 会话失败", error);
+  }
+
+  if (!window.isDestroyed()) {
+    window.destroy();
   }
 }
 

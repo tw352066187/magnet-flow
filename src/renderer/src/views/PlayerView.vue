@@ -437,10 +437,15 @@ async function onSelectFile(index) {
   });
 }
 
+function destroyPlayer() {
+  playerRef.value?.destroy?.();
+}
+
 async function handleBack() {
   await flushHistory();
+  destroyPlayer();
   if (isPopup.value) {
-    window.magnetAPI.closePlayerWindow();
+    await window.magnetAPI.closePlayerWindow();
     return;
   }
   router.push("/");
@@ -576,6 +581,7 @@ onBeforeUnmount(() => {
   clearTimeout(waitTimer);
   clearTimeout(saveTimer);
   flushHistorySync();
+  destroyPlayer();
 });
 </script>
 

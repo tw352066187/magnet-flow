@@ -243,7 +243,7 @@ function onCopyMagnet() {
     opacity var(--transition-fast),
     transform var(--transition-fast);
   flex-shrink: 0;
-  margin-left: 2px;
+  margin-left: auto;
 }
 
 .task_card:hover .task_quick_tools {
@@ -274,12 +274,12 @@ function onCopyMagnet() {
 
 .quick_tool_btn:hover {
   background: #ffffff;
-  transform: scale(1.14);
+  transform: translateY(-1px);
   box-shadow: 1.5px 1.5px 0 var(--shadow-color);
 }
 
 .quick_tool_btn:active {
-  transform: scale(0.9);
+  transform: translateY(1px);
   box-shadow: 0 0 0 transparent;
   transition-duration: 80ms;
 }
@@ -462,12 +462,12 @@ function onCopyMagnet() {
 
 .task_btn_secondary:hover:not(:disabled) {
   background: var(--paper-warm) !important;
-  transform: scale(1.035, 1.025) !important;
+  transform: translateY(-1px) !important;
   box-shadow: var(--shadow-comic-sm) !important;
 }
 
 .task_btn_secondary:active:not(:disabled) {
-  transform: scale(0.96, 0.93) !important;
+  transform: translateY(1px) !important;
   box-shadow: var(--shadow-comic-press) !important;
   transition-duration: 80ms !important;
 }
@@ -496,12 +496,12 @@ function onCopyMagnet() {
 
 .task_btn_delete:hover {
   background: var(--paper-warm) !important;
-  transform: scale(1.08) !important;
+  transform: translateY(-1px) !important;
   box-shadow: var(--shadow-comic-sm) !important;
 }
 
 .task_btn_delete:active {
-  transform: scale(0.92) !important;
+  transform: translateY(1px) !important;
   box-shadow: var(--shadow-comic-press) !important;
   transition-duration: 80ms !important;
 }

@@ -817,13 +817,22 @@ onMounted(() => {
   }
 });
 
+function destroy() {
+  stopCachePolling();
+  clearTimeout(hideTimer);
+  clearTimeout(hudTimer);
+  const el = playerEl();
+  if (el?.destroy) {
+    void el.destroy();
+  } else if (el?.stop) {
+    void el.stop();
+  }
+}
+
 onUnmounted(() => {
   window.removeEventListener("keydown", onKeydown);
   document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  clearTimeout(hideTimer);
-  clearTimeout(hudTimer);
-  stopCachePolling();
-  playerEl()?.destroy?.();
+  destroy();
 });
 
 defineExpose({
@@ -833,6 +842,7 @@ defineExpose({
   setPlaybackRate,
   getEmbeddedSubtitleTracks,
   applySubtitleOption,
+  destroy,
 });
 </script>
 

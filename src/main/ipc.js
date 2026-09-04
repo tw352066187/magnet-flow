@@ -189,8 +189,8 @@ export function registerIpc(ipcMain) {
   ipcMain.handle("player:openWindow", async (_event, infoHash, fileIndex) => {
     return openPlayerWindow(infoHash, fileIndex);
   });
-  ipcMain.handle("player:closeWindow", () => {
-    closePlayerWindow();
+  ipcMain.handle("player:closeWindow", async () => {
+    await closePlayerWindow();
     return { ok: true };
   });
 

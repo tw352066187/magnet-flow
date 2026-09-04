@@ -231,7 +231,7 @@ body {
   border: var(--border-ink);
   color: var(--ink-black);
   box-shadow: var(--shadow-comic-xs);
-  transform: scale(1.025, 1.02);
+  transform: translateY(-1px);
 }
 
 .nav_item.router-link-active {
@@ -243,12 +243,12 @@ body {
 }
 
 .nav_item.router-link-active:hover {
-  transform: scale(1.02, 1.015);
+  transform: translateY(-1px);
 }
 
 .nav_item.router-link-active:active,
 .nav_item:active {
-  transform: scale(0.97, 0.95);
+  transform: translateY(1px);
   box-shadow: var(--shadow-comic-press);
   transition-duration: 80ms;
 }
@@ -485,6 +485,8 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  min-width: 0;
 }
 
 /* 格式标签：老式漫画印章徽章 */
@@ -503,6 +505,8 @@ body {
 }
 
 .task_name {
+  flex: 1;
+  min-width: 0;
   font-size: 15px;
   font-weight: 800;
   color: var(--ink-black);
@@ -1065,11 +1069,11 @@ body {
   color: var(--ink-black);
   border-color: var(--ink-black);
   box-shadow: 1.5px 1.5px 0 var(--shadow-color);
-  transform: scale(1.1);
+  transform: translateY(-1px);
 }
 
 .control_btn:active {
-  transform: scale(0.92);
+  transform: translateY(1px);
   box-shadow: 0 0 0 transparent;
   transition-duration: 80ms;
 }
@@ -1316,12 +1320,12 @@ body {
 .arco-btn-primary:hover {
   background: var(--ink-dark) !important;
   border-color: var(--ink-dark) !important;
-  transform: scale(1.035, 1.025) !important;
+  transform: translateY(-1px) !important;
   box-shadow: 2.5px 2.5px 0 var(--shadow-color), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
 .arco-btn-primary:active {
-  transform: scale(0.96, 0.93) !important;
+  transform: translateY(1px) !important;
   box-shadow: 1px 1px 0 var(--shadow-color), inset 0 1px 0 rgba(0, 0, 0, 0.2) !important;
   transition-duration: 80ms !important;
 }
@@ -1345,14 +1349,14 @@ body {
 .arco-btn-default:hover,
 .arco-btn-outline:hover {
   background: var(--paper-warm) !important;
-  transform: scale(1.035, 1.025) !important;
+  transform: translateY(-1px) !important;
   box-shadow: var(--shadow-comic-sm) !important;
 }
 
 .arco-btn-secondary:active,
 .arco-btn-default:active,
 .arco-btn-outline:active {
-  transform: scale(0.96, 0.93) !important;
+  transform: translateY(1px) !important;
   box-shadow: var(--shadow-comic-press) !important;
   transition-duration: 80ms !important;
 }
