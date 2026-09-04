@@ -7,6 +7,7 @@ import icon from '../../resources/icon.png?asset'
 import { loadSettings, saveSettings, loadTasks } from './store.js'
 import { initEngine, restoreTasks, destroyEngine } from './torrent/engine.js'
 import { registerIpc, setMainWindow, setSettings, getSettings, createBroadcast } from './ipc.js'
+import { closePlayerWindow, initPlayerWindow } from './player-window.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
@@ -36,7 +37,12 @@ function createWindow() {
   })
 
   setMainWindow(mainWindow)
+  initPlayerWindow(mpv)
   mpv.attachWindow(mainWindow)
+
+  mainWindow.on('closed', () => {
+    closePlayerWindow()
+  })
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()

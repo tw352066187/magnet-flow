@@ -21,6 +21,9 @@ const magnetAPI = {
   selectPlayer: () => ipcRenderer.invoke("player:select"),
   openExternalPlayer: (streamUrl, playerPath) =>
     ipcRenderer.invoke("player:open", streamUrl, playerPath),
+  openPlayerWindow: (infoHash, fileIndex) =>
+    ipcRenderer.invoke("player:openWindow", infoHash, fileIndex),
+  closePlayerWindow: () => ipcRenderer.invoke("player:closeWindow"),
   listHistory: () => ipcRenderer.invoke("history:list"),
   saveHistory: (item) => ipcRenderer.invoke("history:save", item),
   clearHistory: () => ipcRenderer.invoke("history:clear"),

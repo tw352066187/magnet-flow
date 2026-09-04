@@ -1,4 +1,4 @@
-import { dialog } from "electron";
+import { BrowserWindow, dialog } from "electron";
 import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import {
@@ -21,12 +21,21 @@ import {
   saveHistory,
 } from "./store.js";
 import { detectPlayers, openExternalPlayer } from "./player/external.js";
+import { closePlayerWindow, openPlayerWindow } from "./player-window.js";
 
 let mainWindow = null;
 let settings = null;
 
 export function setMainWindow(win) {
   mainWindow = win;
+}
+
+export function getMainWindow() {
+  return mainWindow;
+}
+
+function parentWindow(event) {
+  return BrowserWindow.fromWebContents(event.sender) ?? mainWindow;
 }
 
 export function getSettings() {
@@ -38,8 +47,10 @@ export function setSettings(next) {
 }
 
 function broadcast(channel, payload) {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send(channel, payload);
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) {
+      win.webContents.send(channel, payload);
+    }
   }
 }
 
@@ -94,8 +105,16 @@ export function registerIpc(ipcMain) {
     }
     return settings;
   });
-  ipcMain.handle("settings:selectDir", async () => {
-    const result = await dialog.showOpenDialog(mainWindow, {
+  ipcMain.handle("player:openWindow", async (_event, infoHash, fileIndex) => {
+    return openPlayerWindow(infoHash, fileIndex);
+  });
+  ipcMain.handle("player:closeWindow", () => {
+    closePlayerWindow();
+    return { ok: true };
+  });
+
+  ipcMain.handle("settings:selectDir", async (event) => {
+    const result = await dialog.showOpenDialog(parentWindow(event), {
       title: "选择下载目录",
       defaultPath: settings.downloadPath,
       properties: ["openDirectory", "createDirectory"],
@@ -109,8 +128,8 @@ export function registerIpc(ipcMain) {
   });
 
   ipcMain.handle("player:detect", () => detectPlayers());
-  ipcMain.handle("player:select", async () => {
-    const result = await dialog.showOpenDialog(mainWindow, {
+  ipcMain.handle("player:select", async (event) => {
+    const result = await dialog.showOpenDialog(parentWindow(event), {
       title: "选择外部播放器",
       filters: [{ name: "可执行文件", extensions: ["exe"] }],
       properties: ["openFile"],
@@ -155,8 +174,8 @@ export function registerIpc(ipcMain) {
     return item?.currentTime || 0;
   });
 
-  ipcMain.handle("dialog:openSubtitle", async () => {
-    const result = await dialog.showOpenDialog(mainWindow, {
+  ipcMain.handle("dialog:openSubtitle", async (event) => {
+    const result = await dialog.showOpenDialog(parentWindow(event), {
       title: "选择字幕文件",
       filters: [{ name: "字幕", extensions: ["vtt", "srt"] }],
       properties: ["openFile"],

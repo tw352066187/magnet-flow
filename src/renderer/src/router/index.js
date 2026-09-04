@@ -14,4 +14,17 @@ const router = createRouter({
   ],
 })
 
+// 主窗口内若误导航到播放页，改为打开独立播放窗
+router.beforeEach((to, _from, next) => {
+  if (to.name === 'player' && to.query.popup !== '1') {
+    window.magnetAPI?.openPlayerWindow(
+      to.params.infoHash,
+      Number(to.query.file) || 0,
+    )
+    next(false)
+    return
+  }
+  next()
+})
+
 export default router

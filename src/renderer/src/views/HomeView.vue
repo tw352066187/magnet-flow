@@ -49,13 +49,12 @@
 </template>
 
 <script setup>
-import { useRouter } from "vue-router";
 import { Message, Modal } from "@arco-design/web-vue";
 import MagnetInput from "@renderer/components/MagnetInput.vue";
 import TaskCard from "@renderer/components/TaskCard.vue";
 import { useTorrentStore } from "@renderer/stores/torrent";
+import { openPlayer } from "@renderer/utils/player";
 
-const router = useRouter();
 const torrentStore = useTorrentStore();
 
 async function onAdd(magnetUri, playNow) {
@@ -74,12 +73,12 @@ async function onAdd(magnetUri, playNow) {
   }
 }
 
-function goPlay(task) {
-  router.push({
-    name: "player",
-    params: { infoHash: task.infoHash },
-    query: { file: String(task.selectedFileIndex ?? 0) },
-  });
+async function goPlay(task) {
+  try {
+    await openPlayer(task);
+  } catch (error) {
+    Message.error(error.message || "无法打开播放窗口");
+  }
 }
 
 async function onPause(task) {

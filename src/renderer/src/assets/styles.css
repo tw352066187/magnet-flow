@@ -108,7 +108,7 @@ body {
 
 /* 侧边导航栏 */
 .side_nav {
-  width: 230px;
+  width: 236px;
   padding: 24px 16px 20px;
   border-right: 1px solid var(--line);
   background: rgba(16, 19, 28, 0.85);
@@ -118,6 +118,7 @@ body {
   justify-content: space-between;
   gap: 20px;
   z-index: 10;
+  box-sizing: border-box;
 }
 
 .brand {
@@ -202,27 +203,105 @@ body {
 }
 
 .side_footer {
-  padding: 12px;
-  background: rgba(255, 255, 255, 0.03);
+  padding: 10px;
+  background: linear-gradient(180deg, rgba(22, 26, 38, 0.75) 0%, rgba(14, 17, 26, 0.85) 100%);
   border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   gap: 8px;
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(10px);
 }
 
-.side_stat_row {
+.side_speed_grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 100%;
+}
+
+.side_speed_card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: var(--radius-md);
+  box-sizing: border-box;
+  min-width: 0;
+  transition: all var(--transition-fast);
+}
+
+.side_speed_card.is_active {
+  background: rgba(16, 185, 129, 0.06);
+  border-color: rgba(16, 185, 129, 0.2);
+}
+
+.side_speed_label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-dim);
+  line-height: 1;
+}
+
+.speed_icon {
+  font-size: 12px;
+}
+
+.speed_icon.dl {
+  color: var(--ok);
+}
+
+.speed_icon.ul {
+  color: var(--info);
+}
+
+.side_speed_val {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-sub);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.02em;
+}
+
+.side_tasks_bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border-radius: var(--radius-sm);
+  font-size: 11.5px;
   color: var(--text-dim);
 }
 
-.side_stat_val {
+.side_tasks_label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.side_tasks_val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.side_tasks_val .active_num {
   font-weight: 600;
-  color: var(--text-sub);
-  font-family: monospace;
+  color: var(--text);
+}
+
+.side_tasks_val .total_num {
+  color: var(--text-dim);
 }
 
 /* 主内容区域 */
@@ -234,6 +313,15 @@ body {
   padding: 28px 36px 40px;
   display: flex;
   flex-direction: column;
+}
+
+.page_shell_popup {
+  background: var(--bg-deep);
+}
+
+.page_main_popup {
+  padding: 16px 20px 20px;
+  overflow: hidden;
 }
 
 .page_header {
@@ -280,7 +368,7 @@ body {
 
 /* 磁力输入卡片 */
 .magnet_box {
-  padding: 20px;
+  padding: 16px 20px;
   margin-bottom: 24px;
   background: linear-gradient(180deg, rgba(24, 28, 40, 0.95) 0%, rgba(18, 22, 32, 0.95) 100%);
 }
@@ -505,8 +593,8 @@ body {
   z-index: 5;
   display: grid;
   place-items: center;
-  background: rgba(9, 11, 16, 0.75);
-  backdrop-filter: blur(8px);
+  background: rgba(9, 11, 16, 0.78);
+  backdrop-filter: blur(12px);
   color: var(--text);
   pointer-events: none;
 }
@@ -515,14 +603,210 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
-  padding: 24px 32px;
-  background: rgba(22, 26, 38, 0.85);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  gap: 16px;
+  width: 440px;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  padding: 28px 32px 24px;
+  background: linear-gradient(180deg, rgba(22, 26, 38, 0.94) 0%, rgba(14, 17, 26, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-xl);
+  box-shadow:
+    0 24px 48px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(255, 255, 255, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(20px);
   text-align: center;
-  max-width: 440px;
+  position: relative;
+  overflow: hidden;
+}
+
+.video_overlay_center::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 2px;
+  background: var(--accent-gradient);
+  filter: blur(1px);
+  opacity: 0.85;
+}
+
+/* 琥珀流光发光 Spinner */
+.glow_spinner_wrap {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 2px;
+}
+
+.glow_spinner_ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 152, 0, 0.15);
+  border-top-color: var(--accent);
+  border-right-color: var(--accent-2);
+  animation: spinner_rotate 0.9s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
+  box-shadow: 0 0 16px rgba(255, 152, 0, 0.35);
+}
+
+.glow_spinner_core {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(255, 152, 0, 0.1);
+  display: grid;
+  place-items: center;
+  animation: spinner_pulse 2s ease-in-out infinite;
+}
+
+.glow_spinner_icon {
+  font-size: 16px;
+  color: var(--accent);
+}
+
+@keyframes spinner_rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spinner_pulse {
+  0%, 100% {
+    transform: scale(0.92);
+    opacity: 0.8;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+/* 遮罩标题与描述 */
+.overlay_title_group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.overlay_title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+
+.overlay_desc {
+  font-size: 13px;
+  color: var(--text-sub);
+  line-height: 1.55;
+}
+
+/* 缓冲进度条 */
+.overlay_progress_wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.overlay_progress_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.overlay_progress_label {
+  color: var(--text-dim);
+}
+
+.overlay_progress_val {
+  color: var(--accent);
+  font-weight: 600;
+  font-family: monospace;
+}
+
+.overlay_progress_track {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  position: relative;
+}
+
+.overlay_progress_bar {
+  height: 100%;
+  background: var(--accent-gradient);
+  border-radius: var(--radius-full);
+  transition: width 240ms ease-out;
+  box-shadow: 0 0 8px rgba(255, 152, 0, 0.5);
+}
+
+/* 实时指标卡片栏 */
+.overlay_stats_grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.overlay_stat_item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 6px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: var(--radius-md);
+  box-sizing: border-box;
+}
+
+.overlay_stat_item .stat_label {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.overlay_stat_item .stat_value {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-sub);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* 外部播放快捷行 */
+.overlay_action_row {
+  margin-top: -2px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.overlay_external_btn {
+  color: var(--text-dim) !important;
+  font-size: 12px !important;
+  transition: color var(--transition-fast) !important;
+}
+
+.overlay_external_btn:hover {
+  color: var(--accent) !important;
+  background: rgba(255, 255, 255, 0.05) !important;
 }
 
 /* 居中交互 HUD 动效（音量调节、快进快退、暂停提示） */

@@ -91,13 +91,12 @@
 </template>
 
 <script setup>
-import { useRouter } from "vue-router";
 import { Message } from "@arco-design/web-vue";
 import { useSettingStore } from "@renderer/stores/setting";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { formatDuration } from "@renderer/utils/format";
+import { openPlayer } from "@renderer/utils/player";
 
-const router = useRouter();
 const settingStore = useSettingStore();
 const torrentStore = useTorrentStore();
 
@@ -118,11 +117,7 @@ async function resume(item) {
     if (!torrentStore.getTask(item.infoHash) && item.magnetUri) {
       await torrentStore.addMagnet(item.magnetUri);
     }
-    router.push({
-      name: "player",
-      params: { infoHash: item.infoHash },
-      query: { file: String(item.fileIndex || 0) },
-    });
+    await openPlayer(item.infoHash, item.fileIndex || 0);
   } catch (error) {
     Message.error(error.message || "恢复播放失败");
   }

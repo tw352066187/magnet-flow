@@ -28,12 +28,17 @@
     <!-- 缓冲等待层 -->
     <div v-if="buffering && !failed" class="video_overlay">
       <div class="video_overlay_center">
-        <a-spin :size="32" />
-        <div style="font-size: 14px; font-weight: 500; margin-top: 4px">
-          缓冲中，正在拉取数据块…
+        <div class="glow_spinner_wrap">
+          <div class="glow_spinner_ring" />
+          <div class="glow_spinner_core">
+            <icon-play-circle-fill class="glow_spinner_icon" />
+          </div>
         </div>
-        <div style="font-size: 12px; color: var(--text-dim)">
-          可按空格暂停/播放，方向键快进或调节音量
+        <div class="overlay_title_group">
+          <div class="overlay_title">缓冲中，正在拉取数据块…</div>
+          <div class="overlay_desc">
+            可按空格暂停/播放，方向键快进或调节音量
+          </div>
         </div>
       </div>
     </div>

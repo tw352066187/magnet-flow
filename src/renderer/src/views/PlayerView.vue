@@ -3,9 +3,9 @@
     <!-- 顶部沉浸式工具栏 -->
     <div class="player_toolbar">
       <div class="player_toolbar_left">
-        <a-button size="medium" @click="router.push('/')">
+        <a-button size="medium" @click="handleBack">
           <template #icon><icon-arrow-left /></template>
-          返回
+          关闭
         </a-button>
 
         <div class="player_title_wrap">
@@ -62,21 +62,89 @@
     />
 
     <!-- 片头缓冲与索引准备状态 -->
-    <div v-else class="video_shell video_overlay">
-      <div class="video_overlay_center">
-        <a-spin :size="36" />
-        <div style="font-size: 15px; font-weight: 600; margin-top: 6px">
-          {{ waitTitle }}
-        </div>
-        <div style="font-size: 13px; color: var(--text-dim); line-height: 1.5">
-          {{ waitHint }}
-        </div>
-        <div v-if="current" class="stream_loading_meta">
-          <span>当前速率: ↓ {{ formatSpeed(current.downloadSpeed) }}</span>
-          <span
-            >已缓存片头:
-            {{ formatBytes(current.selectedDownloaded || 0) }}</span
+    <div v-else class="video_shell">
+      <div class="video_overlay">
+        <div class="video_overlay_center">
+          <!-- 专属发光加载环 -->
+          <div class="glow_spinner_wrap">
+            <div class="glow_spinner_ring" />
+            <div class="glow_spinner_core">
+              <icon-play-circle-fill class="glow_spinner_icon" />
+            </div>
+          </div>
+
+          <!-- 状态标题与说明 -->
+          <div class="overlay_title_group">
+            <div class="overlay_title">{{ waitTitle }}</div>
+            <div class="overlay_desc">{{ waitHint }}</div>
+          </div>
+
+          <!-- 缓冲进度条（当有流地址或拉取索引时展示） -->
+          <div
+            v-if="
+              current?.streamUrl ||
+              (current?.html5Friendly && !current?.tailReady)
+            "
+            class="overlay_progress_wrap"
           >
+            <div class="overlay_progress_header">
+              <span class="overlay_progress_label">{{ bufferDetailText }}</span>
+              <span class="overlay_progress_val">{{
+                bufferProgressPercent
+              }}</span>
+            </div>
+            <div class="overlay_progress_track">
+              <div
+                class="overlay_progress_bar"
+                :style="{ width: `${bufferProgress * 100}%` }"
+              />
+            </div>
+          </div>
+
+          <!-- 实时指标卡片栏（速率、节点、已下载） -->
+          <div v-if="current" class="overlay_stats_grid">
+            <div class="overlay_stat_item">
+              <span class="stat_label">下载速率</span>
+              <span
+                class="stat_value"
+                :style="{
+                  color:
+                    current.downloadSpeed > 0 ? 'var(--ok)' : 'var(--text-dim)',
+                }"
+              >
+                <icon-arrow-fall v-if="current.downloadSpeed > 0" />
+                ↓ {{ formatSpeed(current.downloadSpeed) }}
+              </span>
+            </div>
+
+            <div class="overlay_stat_item">
+              <span class="stat_label">P2P 节点</span>
+              <span class="stat_value">
+                <icon-user-group />
+                {{ current.numPeers || 0 }} 节点
+              </span>
+            </div>
+
+            <div class="overlay_stat_item">
+              <span class="stat_label">已下总量</span>
+              <span class="stat_value">
+                {{ formatBytes(current.downloaded || 0) }}
+              </span>
+            </div>
+          </div>
+
+          <!-- 外部播放快捷行 -->
+          <div v-if="current?.streamUrl" class="overlay_action_row">
+            <a-button
+              size="small"
+              type="text"
+              class="overlay_external_btn"
+              @click="openExternal"
+            >
+              <template #icon><icon-desktop /></template>
+              用外部播放器打开
+            </a-button>
+          </div>
         </div>
       </div>
     </div>
@@ -112,6 +180,7 @@ let waitTimer = null;
 
 const infoHash = computed(() => String(route.params.infoHash || ""));
 const fileIndex = computed(() => Number(route.query.file || 0));
+const isPopup = computed(() => route.query.popup === "1");
 const current = computed(() => torrentStore.getTask(infoHash.value));
 
 const canStartPlayer = computed(() => {
@@ -157,6 +226,47 @@ const waitHint = computed(() => {
   return "正在获取元数据并建立点对点连接，请稍候…";
 });
 
+const bufferProgress = computed(() => {
+  const task = current.value;
+  if (!task) {
+    return 0;
+  }
+  if (task.html5Friendly && !task.tailReady) {
+    const need = task.lastNeed || 1;
+    const done = task.lastDone || 0;
+    return Math.min(1, Math.max(0, done / need));
+  }
+  if (task.streamUrl) {
+    return Math.min(
+      1,
+      Math.max(0, (task.selectedDownloaded || 0) / HEAD_BYTES),
+    );
+  }
+  return 0;
+});
+
+const bufferProgressPercent = computed(() => {
+  return `${Math.round(bufferProgress.value * 100)}%`;
+});
+
+const bufferDetailText = computed(() => {
+  const task = current.value;
+  if (!task) {
+    return "";
+  }
+  if (task.html5Friendly && !task.tailReady) {
+    const done = task.lastDone || 0;
+    const need = task.lastNeed || 0;
+    return need ? `尾部索引 ${done} / ${need} 块` : "拉取尾部索引中";
+  }
+  if (task.streamUrl) {
+    const downloaded = formatBytes(task.selectedDownloaded || 0);
+    const total = formatBytes(HEAD_BYTES);
+    return `片头缓存 ${downloaded} / ${total}`;
+  }
+  return "连接网络节点中";
+});
+
 watch(
   () => [infoHash.value, fileIndex.value],
   async () => {
@@ -189,8 +299,19 @@ async function onSelectFile(index) {
   await torrentStore.selectFile(infoHash.value, index);
   router.replace({
     params: { infoHash: infoHash.value },
-    query: { file: String(index) },
+    query: {
+      file: String(index),
+      ...(isPopup.value ? { popup: "1" } : {}),
+    },
   });
+}
+
+function handleBack() {
+  if (isPopup.value) {
+    window.magnetAPI.closePlayerWindow();
+    return;
+  }
+  router.push("/");
 }
 
 async function persistHistory(currentTime) {
@@ -236,6 +357,16 @@ async function openExternal() {
 }
 
 watch(
+  () => current.value?.selectedFileName || current.value?.name,
+  (title) => {
+    if (title && isPopup.value) {
+      document.title = `${title} - MagnetFlow`;
+    }
+  },
+  { immediate: true },
+);
+
+watch(
   () => infoHash.value,
   async (hash) => {
     if (hash) {
@@ -272,17 +403,5 @@ onBeforeUnmount(() => {
 
 .player_badge_sep {
   color: rgba(255, 255, 255, 0.2);
-}
-
-.stream_loading_meta {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  color: var(--text-sub);
-  margin-top: 4px;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.05);
 }
 </style>
