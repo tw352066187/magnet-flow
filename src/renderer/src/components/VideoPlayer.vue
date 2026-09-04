@@ -149,6 +149,20 @@
             </button>
           </a-tooltip>
 
+          <!-- 时间显示 -->
+          <div class="control_time">
+            <span class="control_time_current">{{
+              formatDuration(currentTime)
+            }}</span>
+            <span class="control_time_sep">/</span>
+            <span class="control_time_total">{{
+              formatDuration(duration)
+            }}</span>
+          </div>
+
+          <!-- 分隔线 -->
+          <div class="control_divider" />
+
           <!-- 音量控制 -->
           <div class="volume_wrap" @wheel.prevent="onVolumeWheel">
             <a-tooltip
@@ -180,13 +194,6 @@
                 />
               </div>
             </div>
-          </div>
-
-          <!-- 时间显示 -->
-          <div class="control_time">
-            <span>{{ formatDuration(currentTime) }}</span>
-            <span class="control_time_sep">/</span>
-            <span>{{ formatDuration(duration) }}</span>
           </div>
         </div>
 
