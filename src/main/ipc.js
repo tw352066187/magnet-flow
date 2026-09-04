@@ -186,6 +186,7 @@ export function registerIpc(ipcMain) {
     const filePath = result.filePaths[0];
     return {
       name: basename(filePath),
+      path: filePath,
       content: readFileSync(filePath, "utf8"),
     };
   });

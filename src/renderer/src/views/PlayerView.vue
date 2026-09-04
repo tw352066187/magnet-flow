@@ -42,6 +42,24 @@
           </a-option>
         </a-select>
 
+        <!-- 字幕选择 -->
+        <a-select
+          v-if="canStartPlayer"
+          :model-value="selectedSubtitle"
+          size="medium"
+          style="width: 220px"
+          placeholder="字幕"
+          @change="onSelectSubtitle"
+        >
+          <a-option
+            v-for="item in subtitleOptions"
+            :key="item.id"
+            :value="item.id"
+          >
+            {{ item.label }}
+          </a-option>
+        </a-select>
+
         <!-- 外部播放器唤起 -->
         <a-button size="medium" @click="openExternal">
           <template #icon><icon-desktop /></template>
@@ -152,7 +170,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Message } from "@arco-design/web-vue";
 import VideoPlayer from "@renderer/components/VideoPlayer.vue";
@@ -163,6 +181,7 @@ import {
   formatPercent,
   formatSpeed,
 } from "@renderer/utils/format";
+import { buildExternalSubtitleOptions } from "@renderer/utils/subtitle";
 
 const route = useRoute();
 const router = useRouter();
@@ -175,6 +194,9 @@ const playerRef = ref(null);
 const startTime = ref(0);
 const duration = ref(0);
 const waitedOut = ref(false);
+const selectedSubtitle = ref("off");
+const embeddedTracks = ref([]);
+const localSubtitleOptions = ref([]);
 let saveTimer = null;
 let waitTimer = null;
 
@@ -266,6 +288,87 @@ const bufferDetailText = computed(() => {
   }
   return "连接网络节点中";
 });
+
+const subtitleOptions = computed(() => {
+  const options = [{ id: "off", label: "关闭字幕", source: "off" }];
+  options.push(...embeddedTracks.value);
+  options.push(...buildExternalSubtitleOptions(current.value?.subtitles || []));
+  options.push(...localSubtitleOptions.value);
+  options.push({ id: "load-local", label: "加载本地字幕…", source: "action" });
+  return options;
+});
+
+const subtitleOptionMap = computed(() => {
+  const map = new Map();
+  for (const item of subtitleOptions.value) {
+    map.set(item.id, item);
+  }
+  return map;
+});
+
+async function refreshEmbeddedTracks() {
+  if (!canStartPlayer.value) {
+    embeddedTracks.value = [];
+    return;
+  }
+  await nextTick();
+  try {
+    embeddedTracks.value =
+      (await playerRef.value?.getEmbeddedSubtitleTracks()) || [];
+  } catch {
+    embeddedTracks.value = [];
+  }
+}
+
+async function onSelectSubtitle(id) {
+  if (id === "load-local") {
+    const previous = selectedSubtitle.value;
+    try {
+      const file = await window.magnetAPI.openSubtitle();
+      if (!file?.path) {
+        selectedSubtitle.value = previous;
+        return;
+      }
+      const localId = `local:${file.path}`;
+      localSubtitleOptions.value = [
+        {
+          id: localId,
+          label: file.name,
+          source: "local",
+          filePath: file.path,
+        },
+      ];
+      selectedSubtitle.value = localId;
+      await playerRef.value?.applySubtitleOption(
+        subtitleOptionMap.value.get(localId),
+      );
+    } catch (error) {
+      selectedSubtitle.value = previous;
+      Message.error(error.message || "加载字幕失败");
+    }
+    return;
+  }
+
+  selectedSubtitle.value = id;
+  try {
+    await playerRef.value?.applySubtitleOption(subtitleOptionMap.value.get(id));
+  } catch (error) {
+    Message.error(error.message || "切换字幕失败");
+  }
+}
+
+watch(
+  () => canStartPlayer.value,
+  async (ready) => {
+    if (!ready) {
+      embeddedTracks.value = [];
+      localSubtitleOptions.value = [];
+      selectedSubtitle.value = "off";
+      return;
+    }
+    await refreshEmbeddedTracks();
+  },
+);
 
 watch(
   () => [infoHash.value, fileIndex.value],

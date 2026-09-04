@@ -186,7 +186,14 @@ function snapshotOf(record) {
     ready: Boolean(torrent.ready),
     files: classified.all,
     videos: classified.videos,
-    subtitles: classified.subtitles,
+    subtitles: classified.subtitles.map((item) => {
+      const file = torrent.files[item.index];
+      return {
+        ...item,
+        streamUrl:
+          file && serverPort ? buildStreamUrl(serverPort, file) : "",
+      };
+    }),
     selectedFileIndex: selected
       ? torrent.files.indexOf(selected)
       : record.selectedFileIndex,

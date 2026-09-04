@@ -177,6 +177,23 @@
         </div>
 
         <div class="control_group_right">
+          <!-- 播放倍速 -->
+          <a-dropdown trigger="click" @select="setPlaybackRate">
+            <button class="control_btn speed_btn" type="button">
+              {{ playbackRate }}x
+            </button>
+            <template #content>
+              <a-doption
+                v-for="rate in SPEED_OPTIONS"
+                :key="rate"
+                :value="rate"
+                :class="{ is_active_rate: rate === playbackRate }"
+              >
+                {{ rate }}x
+              </a-doption>
+            </template>
+          </a-dropdown>
+
           <!-- 全屏切换 -->
           <a-tooltip
             :content="isFullscreen ? '退出全屏 (F)' : '全屏 (F)'"
@@ -207,6 +224,7 @@ import {
   watch,
 } from "vue";
 import { formatDuration } from "@renderer/utils/format";
+import { parseEmbeddedSubtitleTracks } from "@renderer/utils/subtitle";
 import {
   IconBackward,
   IconDesktop,
@@ -233,6 +251,8 @@ const props = defineProps({
 
 const emit = defineEmits(["time", "fallback", "duration"]);
 
+const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+
 const mpvRef = ref(null);
 const shellRef = ref(null);
 const progressAreaRef = ref(null);
@@ -245,6 +265,7 @@ const errorMessage = ref("");
 const currentTime = ref(0);
 const duration = ref(0);
 const volume = ref(0.8);
+const playbackRate = ref(1);
 const isMuted = ref(false);
 const isFullscreen = ref(false);
 const controlsVisible = ref(true);
@@ -333,6 +354,7 @@ async function openSource(url) {
   buffering.value = true;
   appliedStart = false;
   currentTime.value = 0;
+  playbackRate.value = 1;
   try {
     await el.open(url);
     startedPlayback = true;
@@ -569,6 +591,57 @@ function toggleMute() {
   }
 }
 
+async function setPlaybackRate(rate) {
+  const next = Number(rate);
+  if (!SPEED_OPTIONS.includes(next)) {
+    return;
+  }
+  const el = playerEl();
+  if (!el?.setSpeed) {
+    return;
+  }
+  await el.setSpeed(next);
+  playbackRate.value = next;
+  showHud(IconForward, `倍速 ${next}x`);
+}
+
+async function getEmbeddedSubtitleTracks() {
+  const el = playerEl();
+  if (!el?.getProperty) {
+    return [];
+  }
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const raw = await el.getProperty("track-list");
+    const tracks = parseEmbeddedSubtitleTracks(raw);
+    if (tracks.length || attempt >= 5) {
+      return tracks;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+  return [];
+}
+
+async function applySubtitleOption(option) {
+  const el = playerEl();
+  if (!el?.runCommand) {
+    return;
+  }
+  if (!option || option.source === "off") {
+    await el.runCommand(["set", "sid", "no"]);
+    return;
+  }
+  if (option.source === "embedded") {
+    await el.runCommand(["set", "sid", String(option.trackId)]);
+    return;
+  }
+  const source = option.streamUrl || option.filePath;
+  if (!source) {
+    return;
+  }
+  await el.runCommand(["set", "sid", "no"]);
+  await el.runCommand(["sub-add", source]);
+}
+
 function toggleFullscreen() {
   if (document.fullscreenElement) {
     document.exitFullscreen();
@@ -651,11 +724,26 @@ onUnmounted(() => {
 defineExpose({
   getCurrentTime: () => playerEl()?.currentTime || currentTime.value || 0,
   getDuration: () => playerEl()?.duration || duration.value || 0,
+  setPlaybackRate,
+  getEmbeddedSubtitleTracks,
+  applySubtitleOption,
 });
 </script>
 
 <style scoped>
 .video_shell.is_cursor_hidden {
   cursor: none;
+}
+
+.speed_btn {
+  min-width: 44px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+:deep(.is_active_rate) {
+  color: var(--accent);
+  font-weight: 600;
 }
 </style>
