@@ -94,6 +94,7 @@ const route = useRoute();
 const torrentStore = useTorrentStore();
 const settingStore = useSettingStore();
 let stopListen = null;
+let stopHistoryListen = null;
 
 const isPlayerPopup = computed(
   () => route.name === "player" && route.query.popup === "1",
@@ -124,10 +125,14 @@ onMounted(async () => {
   stopListen = window.magnetAPI.onTaskUpdate((tasks) => {
     torrentStore.setTasks(tasks);
   });
+  stopHistoryListen = window.magnetAPI.onHistoryUpdate((history) => {
+    settingStore.setHistory(history);
+  });
 });
 
 onUnmounted(() => {
   stopListen?.();
+  stopHistoryListen?.();
 });
 </script>
 

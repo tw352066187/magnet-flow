@@ -91,6 +91,7 @@
 </template>
 
 <script setup>
+import { onMounted } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { useSettingStore } from "@renderer/stores/setting";
 import { useTorrentStore } from "@renderer/stores/torrent";
@@ -99,6 +100,10 @@ import { openPlayer } from "@renderer/utils/player";
 
 const settingStore = useSettingStore();
 const torrentStore = useTorrentStore();
+
+onMounted(async () => {
+  await settingStore.refreshHistory();
+});
 
 function getProgressPercent(item) {
   if (!item.duration || item.duration <= 0) {

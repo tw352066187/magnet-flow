@@ -27,6 +27,7 @@ const magnetAPI = {
   closePlayerWindow: () => ipcRenderer.invoke("player:closeWindow"),
   listHistory: () => ipcRenderer.invoke("history:list"),
   saveHistory: (item) => ipcRenderer.invoke("history:save", item),
+  saveHistorySync: (item) => ipcRenderer.sendSync("history:saveSync", item),
   clearHistory: () => ipcRenderer.invoke("history:clear"),
   getPosition: (infoHash, fileIndex) =>
     ipcRenderer.invoke("history:getPosition", infoHash, fileIndex),
@@ -35,6 +36,11 @@ const magnetAPI = {
     const listener = (_event, tasks) => callback(tasks);
     ipcRenderer.on("torrent:update", listener);
     return () => ipcRenderer.removeListener("torrent:update", listener);
+  },
+  onHistoryUpdate: (callback) => {
+    const listener = (_event, history) => callback(history);
+    ipcRenderer.on("history:update", listener);
+    return () => ipcRenderer.removeListener("history:update", listener);
   },
 };
 

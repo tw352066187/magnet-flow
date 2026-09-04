@@ -170,7 +170,14 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { Message } from "@arco-design/web-vue";
 import VideoPlayer from "@renderer/components/VideoPlayer.vue";
@@ -197,8 +204,10 @@ const waitedOut = ref(false);
 const selectedSubtitle = ref("off");
 const embeddedTracks = ref([]);
 const localSubtitleOptions = ref([]);
+const lastPlaybackTime = ref(0);
 let saveTimer = null;
 let waitTimer = null;
+let stopBeforeUnload = null;
 
 const infoHash = computed(() => String(route.params.infoHash || ""));
 const fileIndex = computed(() => Number(route.query.file || 0));
@@ -376,10 +385,13 @@ watch(
     if (!infoHash.value) {
       return;
     }
+    lastPlaybackTime.value = 0;
+    duration.value = 0;
     startTime.value = await window.magnetAPI.getPosition(
       infoHash.value,
       fileIndex.value,
     );
+    lastPlaybackTime.value = startTime.value;
   },
   { immediate: true },
 );
@@ -409,7 +421,8 @@ async function onSelectFile(index) {
   });
 }
 
-function handleBack() {
+async function handleBack() {
+  await flushHistory();
   if (isPopup.value) {
     window.magnetAPI.closePlayerWindow();
     return;
@@ -417,26 +430,82 @@ function handleBack() {
   router.push("/");
 }
 
-async function persistHistory(currentTime) {
+function buildHistoryPayload() {
   const task = current.value;
-  if (!task) {
-    return;
+  if (!task || !canStartPlayer.value) {
+    return null;
   }
-  await settingStore.saveHistory({
+
+  const totalDuration = Math.max(
+    duration.value,
+    playerRef.value?.getDuration() || 0,
+  );
+  let currentTime = Math.max(
+    lastPlaybackTime.value,
+    playerRef.value?.getCurrentTime() || 0,
+  );
+
+  if (currentTime < 1 && startTime.value > 0) {
+    currentTime = startTime.value;
+  }
+
+  // 从未真正起播时不写入历史
+  if (currentTime < 1 && startTime.value < 1) {
+    return null;
+  }
+
+  // 临近片尾视为已看完，下次从头播放
+  if (totalDuration > 0 && currentTime >= totalDuration - 5) {
+    currentTime = 0;
+  }
+
+  return {
     infoHash: task.infoHash,
     magnetUri: task.magnetUri,
     name: task.name,
     fileIndex: task.selectedFileIndex,
     fileName: task.selectedFileName,
     currentTime,
-    duration: duration.value,
-  });
+    duration: totalDuration,
+  };
+}
+
+async function persistHistory(currentTime) {
+  lastPlaybackTime.value = Math.max(lastPlaybackTime.value, currentTime || 0);
+  const payload = buildHistoryPayload();
+  if (!payload) {
+    return;
+  }
+  await settingStore.saveHistory(payload);
+}
+
+function flushHistorySync() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  const payload = buildHistoryPayload();
+  if (!payload) {
+    return;
+  }
+  window.magnetAPI.saveHistorySync(payload);
+}
+
+async function flushHistory() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  const payload = buildHistoryPayload();
+  if (!payload) {
+    return;
+  }
+  await settingStore.saveHistory(payload);
 }
 
 function onTime(currentTime, total) {
-  duration.value = total;
+  lastPlaybackTime.value = Math.max(lastPlaybackTime.value, currentTime || 0);
+  if (total > 0) {
+    duration.value = total;
+  }
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => persistHistory(currentTime), 1200);
+  saveTimer = setTimeout(() => persistHistory(currentTime), 800);
 }
 
 async function onUnsupported() {
@@ -479,11 +548,17 @@ watch(
   { immediate: true },
 );
 
+onMounted(() => {
+  stopBeforeUnload = () => flushHistorySync();
+  window.addEventListener("beforeunload", stopBeforeUnload);
+});
+
 onBeforeUnmount(() => {
+  window.removeEventListener("beforeunload", stopBeforeUnload);
   torrentStore.unfocusTorrents();
   clearTimeout(waitTimer);
-  const time = playerRef.value?.getCurrentTime() || 0;
-  persistHistory(time);
+  clearTimeout(saveTimer);
+  flushHistorySync();
 });
 </script>
 

@@ -27,6 +27,54 @@ import { closePlayerWindow, openPlayerWindow } from "./player-window.js";
 let mainWindow = null;
 let settings = null;
 
+function normalizeHistoryItem(item) {
+  return {
+    ...item,
+    infoHash: String(item.infoHash || "").toLowerCase(),
+    fileIndex: Number(item.fileIndex) || 0,
+    currentTime: Math.max(0, Number(item.currentTime) || 0),
+    duration: Math.max(0, Number(item.duration) || 0),
+  };
+}
+
+function isSameHistoryEntry(entry, infoHash, fileIndex) {
+  return (
+    String(entry.infoHash || "").toLowerCase() ===
+      String(infoHash || "").toLowerCase() &&
+    Number(entry.fileIndex) === Number(fileIndex)
+  );
+}
+
+function findHistoryEntry(infoHash, fileIndex) {
+  return loadHistory().find((entry) =>
+    isSameHistoryEntry(entry, infoHash, fileIndex),
+  );
+}
+
+function broadcastHistoryUpdate(history) {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) {
+      window.webContents.send("history:update", history);
+    }
+  }
+}
+
+function upsertHistoryItem(item) {
+  const normalized = normalizeHistoryItem(item);
+  if (!normalized.infoHash) {
+    return loadHistory();
+  }
+  const history = loadHistory().filter(
+    (entry) =>
+      !isSameHistoryEntry(entry, normalized.infoHash, normalized.fileIndex),
+  );
+  history.unshift({ ...normalized, updatedAt: Date.now() });
+  const next = history.slice(0, 50);
+  saveHistory(next);
+  broadcastHistoryUpdate(next);
+  return next;
+}
+
 export function setMainWindow(win) {
   mainWindow = win;
 }
@@ -170,24 +218,18 @@ export function registerIpc(ipcMain) {
 
   ipcMain.handle("history:list", () => loadHistory());
   ipcMain.handle("history:save", (_event, item) => {
-    const history = loadHistory().filter(
-      (entry) =>
-        !(
-          entry.infoHash === item.infoHash && entry.fileIndex === item.fileIndex
-        ),
-    );
-    history.unshift({ ...item, updatedAt: Date.now() });
-    saveHistory(history.slice(0, 50));
-    return history.slice(0, 50);
+    return upsertHistoryItem(item);
+  });
+  ipcMain.on("history:saveSync", (event, item) => {
+    event.returnValue = upsertHistoryItem(item);
   });
   ipcMain.handle("history:clear", () => {
     saveHistory([]);
+    broadcastHistoryUpdate([]);
     return [];
   });
   ipcMain.handle("history:getPosition", (_event, infoHash, fileIndex) => {
-    const item = loadHistory().find(
-      (entry) => entry.infoHash === infoHash && entry.fileIndex === fileIndex,
-    );
+    const item = findHistoryEntry(infoHash, fileIndex);
     return item?.currentTime || 0;
   });
 

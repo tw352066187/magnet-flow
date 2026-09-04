@@ -782,8 +782,8 @@ onUnmounted(() => {
 });
 
 defineExpose({
-  getCurrentTime: () => playerEl()?.currentTime || currentTime.value || 0,
-  getDuration: () => playerEl()?.duration || duration.value || 0,
+  getCurrentTime: () => currentTime.value || playerEl()?.currentTime || 0,
+  getDuration: () => duration.value || playerEl()?.duration || 0,
   setPlaybackRate,
   getEmbeddedSubtitleTracks,
   applySubtitleOption,
