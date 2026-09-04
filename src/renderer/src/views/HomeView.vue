@@ -11,7 +11,11 @@
       </p>
     </header>
 
-    <MagnetInput :adding="torrentStore.adding" @add="onAdd" />
+    <MagnetInput
+      ref="magnetInputRef"
+      :adding="torrentStore.adding"
+      @add="onAdd"
+    />
 
     <div v-if="torrentStore.tasks.length" class="task_section">
       <div class="task_section_header">
@@ -49,6 +53,7 @@
 </template>
 
 <script setup>
+import { ref } from "vue";
 import { Message, Modal } from "@arco-design/web-vue";
 import MagnetInput from "@renderer/components/MagnetInput.vue";
 import TaskCard from "@renderer/components/TaskCard.vue";
@@ -56,10 +61,12 @@ import { useTorrentStore } from "@renderer/stores/torrent";
 import { openPlayer } from "@renderer/utils/player";
 
 const torrentStore = useTorrentStore();
+const magnetInputRef = ref(null);
 
 async function onAdd(magnetUri, playNow) {
   try {
     const task = await torrentStore.addMagnet(magnetUri);
+    magnetInputRef.value?.clearDraft();
     if (playNow && task.infoHash) {
       goPlay(task);
       if (!task.streamUrl) {

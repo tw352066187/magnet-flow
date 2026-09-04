@@ -100,4 +100,10 @@ function emitAdd(playNow) {
   }
   emit("add", value, playNow);
 }
+
+function clearDraft() {
+  draft.value = "";
+}
+
+defineExpose({ clearDraft });
 </script>
