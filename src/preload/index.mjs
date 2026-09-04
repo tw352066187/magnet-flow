@@ -21,8 +21,8 @@ const magnetAPI = {
   selectDownloadDir: () => ipcRenderer.invoke("settings:selectDir"),
   detectPlayers: () => ipcRenderer.invoke("player:detect"),
   selectPlayer: () => ipcRenderer.invoke("player:select"),
-  openExternalPlayer: (streamUrl, playerPath) =>
-    ipcRenderer.invoke("player:open", streamUrl, playerPath),
+  openExternalPlayer: (streamUrl, playerPath, infoHash) =>
+    ipcRenderer.invoke("player:open", streamUrl, playerPath, infoHash),
   openPlayerWindow: (infoHash, fileIndex) =>
     ipcRenderer.invoke("player:openWindow", infoHash, fileIndex),
   closePlayerWindow: () => ipcRenderer.invoke("player:closeWindow"),

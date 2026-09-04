@@ -216,11 +216,41 @@ export function registerIpc(ipcMain) {
     saveSettings(settings);
     return settings;
   });
-  ipcMain.handle("player:open", (_event, streamUrl, playerPath) => {
-    const path = playerPath || settings.playerPath;
-    const detected = detectPlayers();
-    return openExternalPlayer(path || detected[0]?.path, streamUrl);
-  });
+  ipcMain.handle(
+    "player:open",
+    async (_event, streamUrl, playerPath, infoHash) => {
+      const path = playerPath || settings.playerPath;
+      const detected = detectPlayers();
+      const chosenPlayer = path || detected[0]?.path;
+      let target = streamUrl;
+
+      if (infoHash) {
+        const loc = getTorrentLocation(infoHash);
+        if (loc?.type === "file" && loc.path && existsSync(loc.path)) {
+          target = loc.path;
+        }
+      }
+
+      if (chosenPlayer) {
+        return openExternalPlayer(chosenPlayer, target);
+      }
+
+      if (
+        target &&
+        !target.startsWith("http://") &&
+        !target.startsWith("https://") &&
+        existsSync(target)
+      ) {
+        const errMsg = await shell.openPath(target);
+        if (errMsg) {
+          throw new Error(`打开文件失败: ${errMsg}`);
+        }
+        return { ok: true };
+      }
+
+      throw new Error("未找到外部播放器，请在设置中指定路径");
+    },
+  );
 
   ipcMain.handle("history:list", () => loadHistory());
   ipcMain.handle("history:save", (_event, item) => {

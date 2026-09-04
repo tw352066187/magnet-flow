@@ -108,6 +108,12 @@
         </div>
 
         <div class="progress_track">
+          <!-- 已缓冲 / 可播放进度（边下边播） -->
+          <span
+            v-if="bufferedRatio > 0"
+            class="progress_buffer"
+            :style="{ width: `${bufferedRatio * 100}%` }"
+          />
           <!-- 已播放进度 -->
           <span
             class="progress_played"
@@ -265,6 +271,11 @@ const props = defineProps({
     default: "",
   },
   startTime: {
+    type: Number,
+    default: 0,
+  },
+  // 已下载可播放比例（0~1），用于进度条灰白缓冲层
+  bufferedRatio: {
     type: Number,
     default: 0,
   },

@@ -36,6 +36,7 @@
           @remove="onRemove"
           @open-folder="onOpenFolder"
           @retry="onRetry"
+          @open-external="onOpenExternal"
         />
       </div>
     </div>
@@ -60,7 +61,7 @@ import { Message, Modal } from "@arco-design/web-vue";
 import MagnetInput from "@renderer/components/MagnetInput.vue";
 import TaskCard from "@renderer/components/TaskCard.vue";
 import { useTorrentStore } from "@renderer/stores/torrent";
-import { openPlayer } from "@renderer/utils/player";
+import { openExternal, openPlayer } from "@renderer/utils/player";
 
 const torrentStore = useTorrentStore();
 const magnetInputRef = ref(null);
@@ -120,6 +121,15 @@ async function onOpenFolder(task) {
     await window.magnetAPI?.openFolder(task.infoHash);
   } catch (error) {
     Message.error(error.message || "打开目录失败");
+  }
+}
+
+async function onOpenExternal(task) {
+  try {
+    await openExternal(task);
+    Message.success("已调起外部播放器");
+  } catch (error) {
+    Message.error(error.message || "无法打开外部播放器，请在设置中指定路径");
   }
 }
 

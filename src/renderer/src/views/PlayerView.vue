@@ -74,6 +74,7 @@
       ref="playerRef"
       :src="current.streamUrl"
       :start-time="startTime"
+      :buffered-ratio="playableRatio"
       @time="onTime"
       @fallback="onUnsupported"
       @duration="duration = $event"
@@ -213,6 +214,22 @@ const infoHash = computed(() => String(route.params.infoHash || ""));
 const fileIndex = computed(() => Number(route.query.file || 0));
 const isPopup = computed(() => route.query.popup === "1");
 const current = computed(() => torrentStore.getTask(infoHash.value));
+
+// 当前选中文件已下载比例，映射到进度条可播放灰条
+const playableRatio = computed(() => {
+  const task = current.value;
+  if (!task) {
+    return 0;
+  }
+  if (task.status === "done" || task.progress >= 1) {
+    return 1;
+  }
+  const length = task.selectedLength || 0;
+  if (!length) {
+    return 0;
+  }
+  return Math.min(1, Math.max(0, (task.selectedDownloaded || 0) / length));
+});
 
 const canStartPlayer = computed(() => {
   const task = current.value;

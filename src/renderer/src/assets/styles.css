@@ -414,7 +414,7 @@ body {
 .task_card {
   padding: 16px 20px;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) 212px;
   gap: 14px 20px;
   align-items: center;
 }
@@ -477,8 +477,11 @@ body {
 .task_actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  width: 212px;
   flex-shrink: 0;
+  flex-wrap: nowrap;
 }
 
 /* 状态圆点与发光 */
@@ -986,9 +989,11 @@ body {
   top: 0;
   bottom: 0;
   left: 0;
-  background: rgba(255, 255, 255, 0.35);
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.38);
   border-radius: var(--radius-full);
   pointer-events: none;
+  transition: width 400ms ease;
 }
 
 .progress_played {
@@ -996,6 +1001,7 @@ body {
   top: 0;
   bottom: 0;
   left: 0;
+  z-index: 2;
   background: var(--accent-gradient);
   border-radius: var(--radius-full);
   pointer-events: none;
@@ -1004,6 +1010,7 @@ body {
 .progress_thumb {
   position: absolute;
   top: 50%;
+  z-index: 3;
   width: 12px;
   height: 12px;
   border-radius: 50%;

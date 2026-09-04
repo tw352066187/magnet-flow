@@ -1,13 +1,35 @@
 <template>
   <article class="task_card">
     <div class="task_main_col">
+      <!-- 任务标题行：格式标签 + 文件名 + 快捷工具 -->
       <div class="task_title_row">
         <span class="task_file_badge">{{ fileExt }}</span>
-        <span class="task_name" :title="task.name">{{
-          task.name || "正在解析磁力元数据…"
-        }}</span>
+        <span class="task_name">{{ task.name || "正在解析磁力元数据…" }}</span>
+
+        <div class="task_quick_tools">
+          <a-tooltip content="打开所在目录" mini>
+            <button
+              type="button"
+              class="quick_tool_btn"
+              @click.stop="$emit('open-folder', task)"
+            >
+              <icon-folder />
+            </button>
+          </a-tooltip>
+
+          <a-tooltip content="复制特征码 / 磁力链" mini>
+            <button
+              type="button"
+              class="quick_tool_btn"
+              @click.stop="onCopyMagnet"
+            >
+              <icon-copy />
+            </button>
+          </a-tooltip>
+        </div>
       </div>
 
+      <!-- 进度条 -->
       <div class="task_progress_wrap">
         <a-progress
           :percent="Math.min(1, Math.max(0, Number(task.progress || 0)))"
@@ -17,7 +39,7 @@
         />
       </div>
 
-      <!-- 重新排版：两端自适应元数据栏（左侧稳定属性，右侧动态流速与进度，彻底消除抖动） -->
+      <!-- 两端自适应元数据栏（左侧基础状态/容量，右侧流速与进度） -->
       <div class="task_meta_bar">
         <!-- 左侧：基础状态与容量信息（自然左对齐，完全不受流速波动影响） -->
         <div class="task_meta_left">
@@ -34,21 +56,20 @@
             <span class="tabular_num">{{ formatBytes(task.length) }}</span>
           </div>
 
-          <span class="task_meta_dot" />
+          <span v-if="task.status !== 'done'" class="task_meta_dot" />
 
-          <div class="task_peers_box">
+          <div v-if="task.status !== 'done'" class="task_peers_box">
             <icon-user-group class="meta_icon" />
             <span class="tabular_num">{{ task.numPeers || 0 }}</span>
             <span>节点</span>
           </div>
         </div>
 
-        <!-- 右侧：实时网络流速与完成进度（右对齐自适应胶囊，向左弹性伸缩） -->
-        <div class="task_meta_right">
+        <!-- 右侧：实时网络流速与完成进度（已完成任务不显示） -->
+        <div v-if="task.status !== 'done'" class="task_meta_right">
           <div
             class="speed_pill dl"
             :class="{ is_active: task.downloadSpeed > 0 }"
-            title="实时下载速率"
           >
             <icon-arrow-fall class="pill_icon" />
             <span class="tabular_num">{{
@@ -59,18 +80,18 @@
           <div
             class="speed_pill ul"
             :class="{ is_active: task.uploadSpeed > 0 }"
-            title="实时上传速率"
           >
             <icon-arrow-rise class="pill_icon" />
             <span class="tabular_num">{{ formatSpeed(task.uploadSpeed) }}</span>
           </div>
 
-          <div class="progress_pill" title="下载完成度">
+          <div class="progress_pill">
             <span class="tabular_num">{{ formatPercent(task.progress) }}</span>
           </div>
         </div>
       </div>
 
+      <!-- 错误警告提示条 -->
       <div v-if="task.errorMessage" class="task_error_alert">
         <icon-exclamation-circle-fill />
         <span>{{ task.errorMessage }}</span>
@@ -85,10 +106,13 @@
       </div>
     </div>
 
+    <!-- 右侧操作栏：严格固定宽度 212px，3 槽位标准对齐，无论任何状态均严整一致 -->
     <div class="task_actions">
+      <!-- 槽位 1：主行动按钮（固定 80px） -->
       <a-button
         type="primary"
         size="medium"
+        class="task_btn_play"
         :disabled="!task.ready"
         @click="$emit('play', task)"
       >
@@ -96,31 +120,45 @@
         播放
       </a-button>
 
-      <!-- 已完成状态：无缝替换为打开目录，实用且彻底消除布局抖动 -->
+      <!-- 槽位 2：状态核心操作（固定 80px，严格统一为 1个图标 + 2个中文字符） -->
+      <!-- 已完成状态：打开外部播放器播放 -->
       <a-button
         v-if="task.status === 'done'"
         size="medium"
-        title="在资源管理器中打开所在目录"
-        @click="$emit('open-folder', task)"
+        class="task_btn_secondary"
+        @click="$emit('open-external', task)"
       >
-        <template #icon><icon-folder /></template>
-        打开目录
+        <template #icon><icon-desktop /></template>
+        打开
       </a-button>
 
-      <!-- 已暂停状态：显示继续 -->
+      <!-- 已暂停状态：继续任务 -->
       <a-button
         v-else-if="task.status === 'paused'"
         size="medium"
+        class="task_btn_secondary"
         @click="$emit('resume', task)"
       >
         <template #icon><icon-play-arrow /></template>
         继续
       </a-button>
 
-      <!-- 下载中/元数据阶段：显示暂停 -->
+      <!-- 错误状态：重新尝试 -->
+      <a-button
+        v-else-if="task.status === 'error'"
+        size="medium"
+        class="task_btn_secondary"
+        @click="$emit('retry', task)"
+      >
+        <template #icon><icon-refresh /></template>
+        重试
+      </a-button>
+
+      <!-- 下载中/元数据阶段：暂停任务 -->
       <a-button
         v-else
         size="medium"
+        class="task_btn_secondary"
         :disabled="!task.ready"
         @click="$emit('pause', task)"
       >
@@ -128,6 +166,7 @@
         暂停
       </a-button>
 
+      <!-- 槽位 3：任务管理操作（固定 36px 方形危险删除按钮） -->
       <a-popconfirm
         content="确定删除此任务并清除已下载的临时文件吗？"
         ok-text="确认删除"
@@ -135,7 +174,7 @@
         type="warning"
         @ok="$emit('remove', task, true)"
       >
-        <a-button size="medium" status="danger">
+        <a-button size="medium" status="danger" class="task_btn_delete">
           <template #icon><icon-delete /></template>
         </a-button>
       </a-popconfirm>
@@ -145,6 +184,7 @@
 
 <script setup>
 import { computed } from "vue";
+import { Message } from "@arco-design/web-vue";
 import {
   formatBytes,
   formatPercent,
@@ -159,7 +199,15 @@ const props = defineProps({
   },
 });
 
-defineEmits(["play", "pause", "resume", "remove", "open-folder", "retry"]);
+defineEmits([
+  "play",
+  "pause",
+  "resume",
+  "remove",
+  "open-folder",
+  "retry",
+  "open-external",
+]);
 
 const statusText = computed(
   () => STATUS_TEXT[props.task.status] || props.task.status,
@@ -173,9 +221,64 @@ const fileExt = computed(() => {
   }
   return "VIDEO";
 });
+
+function onCopyMagnet() {
+  const text =
+    props.task.magnetUri ||
+    (props.task.infoHash ? `magnet:?xt=urn:btih:${props.task.infoHash}` : "");
+  if (text) {
+    navigator.clipboard?.writeText(text);
+    Message.success("已复制磁力链接至剪贴板");
+  } else {
+    Message.warning("暂无可用磁力链接");
+  }
+}
 </script>
 
 <style scoped>
+/* 标题行快捷工具 */
+.task_quick_tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  transform: translateX(-4px);
+  transition:
+    opacity var(--transition-fast),
+    transform var(--transition-fast);
+  flex-shrink: 0;
+  margin-left: 2px;
+}
+
+.task_card:hover .task_quick_tools {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.quick_tool_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.quick_tool_btn:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+/* 元数据与流速栏 */
 .task_meta_bar {
   display: flex;
   align-items: center;
@@ -183,7 +286,7 @@ const fileExt = computed(() => {
   gap: 12px;
   font-size: 12px;
   color: var(--text-dim);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   width: 100%;
 }
 
@@ -243,11 +346,12 @@ const fileExt = computed(() => {
   flex-shrink: 0;
 }
 
-/* 自适应精致指标徽章 */
+/* 自适应精致指标徽章（增加最小宽度约束，保证流速变动时卡片内与跨卡片完全对齐） */
 .speed_pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-width: 76px;
   padding: 2px 7px;
   border-radius: var(--radius-sm);
   background: rgba(255, 255, 255, 0.035);
@@ -277,6 +381,8 @@ const fileExt = computed(() => {
 .progress_pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 56px;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   background: rgba(255, 125, 0, 0.08);
@@ -309,5 +415,49 @@ const fileExt = computed(() => {
 .task_retry_btn {
   margin-left: auto;
   flex-shrink: 0;
+}
+
+/* 按钮尺寸严格锁定与统一 */
+.task_btn_play {
+  width: 80px;
+  min-width: 80px;
+  max-width: 80px;
+  flex-shrink: 0;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.task_btn_secondary {
+  width: 80px;
+  min-width: 80px;
+  max-width: 80px;
+  flex-shrink: 0;
+  font-weight: 500;
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  color: var(--text-sub);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+}
+
+.task_btn_secondary:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.task_btn_delete {
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  padding: 0;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>
