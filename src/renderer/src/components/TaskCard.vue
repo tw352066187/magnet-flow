@@ -29,7 +29,7 @@
         </div>
       </div>
 
-      <!-- 进度条 -->
+      <!-- 进度条（黑白墨水胶卷轨） -->
       <div class="task_progress_wrap">
         <a-progress
           :percent="Math.min(1, Math.max(0, Number(task.progress || 0)))"
@@ -39,9 +39,9 @@
         />
       </div>
 
-      <!-- 两端自适应元数据栏（左侧基础状态/容量，右侧流速与进度） -->
+      <!-- 两端自适应元数据栏 -->
       <div class="task_meta_bar">
-        <!-- 左侧：基础状态与容量信息（自然左对齐，完全不受流速波动影响） -->
+        <!-- 左侧：基础状态与容量信息 -->
         <div class="task_meta_left">
           <div class="task_status_box">
             <i class="status_dot" :class="`is_${task.status}`" />
@@ -65,7 +65,7 @@
           </div>
         </div>
 
-        <!-- 右侧：实时网络流速与完成进度（已完成任务不显示） -->
+        <!-- 右侧：实时网络流速与完成进度 -->
         <div v-if="task.status !== 'done'" class="task_meta_right">
           <div
             class="speed_pill dl"
@@ -106,7 +106,7 @@
       </div>
     </div>
 
-    <!-- 右侧操作栏：严格固定宽度 212px，3 槽位标准对齐，无论任何状态均严整一致 -->
+    <!-- 右侧操作栏：严格固定宽度 212px，3 槽位标准对齐 -->
     <div class="task_actions">
       <!-- 槽位 1：主行动按钮（固定 80px） -->
       <a-button
@@ -120,8 +120,7 @@
         播放
       </a-button>
 
-      <!-- 槽位 2：状态核心操作（固定 80px，严格统一为 1个图标 + 2个中文字符） -->
-      <!-- 已完成状态：打开外部播放器播放 -->
+      <!-- 槽位 2：状态核心操作（固定 80px） -->
       <a-button
         v-if="task.status === 'done'"
         size="medium"
@@ -132,7 +131,6 @@
         打开
       </a-button>
 
-      <!-- 已暂停状态：继续任务 -->
       <a-button
         v-else-if="task.status === 'paused'"
         size="medium"
@@ -143,7 +141,6 @@
         继续
       </a-button>
 
-      <!-- 错误状态：重新尝试 -->
       <a-button
         v-else-if="task.status === 'error'"
         size="medium"
@@ -154,7 +151,6 @@
         重试
       </a-button>
 
-      <!-- 下载中/元数据阶段：暂停任务 -->
       <a-button
         v-else
         size="medium"
@@ -240,7 +236,7 @@ function onCopyMagnet() {
 .task_quick_tools {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
   opacity: 0;
   transform: translateX(-4px);
   transition:
@@ -259,23 +255,28 @@ function onCopyMagnet() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: none;
-  background: transparent;
-  color: var(--text-dim);
+  border: 1.5px solid var(--ink-black);
+  background: var(--paper-warm);
+  color: var(--ink-black);
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 13px;
-  transition:
-    color var(--transition-fast),
-    background var(--transition-fast);
+  box-shadow: 1px 1px 0 var(--ink-black);
+  transition: all var(--transition-fast);
 }
 
 .quick_tool_btn:hover {
-  color: var(--text);
-  background: var(--bg-hover);
+  background: #ffffff;
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 var(--ink-black);
+}
+
+.quick_tool_btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 0 0 0 var(--ink-black);
 }
 
 /* 元数据与流速栏 */
@@ -284,8 +285,8 @@ function onCopyMagnet() {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12px;
-  color: var(--text-dim);
+  font-size: 12.5px;
+  color: var(--ink-medium);
   flex-wrap: nowrap;
   width: 100%;
 }
@@ -302,16 +303,15 @@ function onCopyMagnet() {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--text-sub);
-  font-weight: 500;
+  color: var(--ink-black);
+  font-weight: 700;
 }
 
 .task_meta_dot {
-  width: 3px;
-  height: 3px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: var(--line);
-  opacity: 0.8;
+  background: var(--ink-black);
   flex-shrink: 0;
 }
 
@@ -319,11 +319,12 @@ function onCopyMagnet() {
   display: flex;
   align-items: center;
   gap: 3px;
-  color: var(--text-dim);
+  color: var(--ink-medium);
+  font-weight: 600;
 }
 
 .size_sep {
-  opacity: 0.4;
+  opacity: 0.5;
   margin: 0 1px;
 }
 
@@ -331,11 +332,12 @@ function onCopyMagnet() {
   display: flex;
   align-items: center;
   gap: 4px;
+  font-weight: 600;
 }
 
 .task_peers_box .meta_icon {
   font-size: 12px;
-  opacity: 0.8;
+  color: var(--ink-black);
 }
 
 .task_meta_right {
@@ -346,53 +348,52 @@ function onCopyMagnet() {
   flex-shrink: 0;
 }
 
-/* 自适应精致指标徽章（增加最小宽度约束，保证流速变动时卡片内与跨卡片完全对齐） */
+/* 橡皮管风格流速药丸与进度标签 */
 .speed_pill {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-width: 76px;
-  padding: 2px 7px;
+  min-width: 78px;
+  padding: 2px 8px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  color: var(--text-dim);
+  background: var(--paper-warm);
+  border: 1.5px solid var(--ink-black);
+  box-shadow: 1.5px 1.5px 0 var(--ink-black);
+  color: var(--ink-medium);
   font-size: 11.5px;
+  font-weight: 700;
   transition: all var(--transition-fast);
 }
 
-.speed_pill.dl.is_active {
-  background: rgba(16, 185, 129, 0.08);
-  border-color: rgba(16, 185, 129, 0.22);
-  color: var(--ok);
-}
-
+.speed_pill.dl.is_active,
 .speed_pill.ul.is_active {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: var(--text-sub);
+  background: #ffffff;
+  color: var(--ink-black);
+  box-shadow: 2px 2px 0 var(--ink-black);
 }
 
 .pill_icon {
   font-size: 11px;
   flex-shrink: 0;
+  color: var(--ink-black);
 }
 
 .progress_pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 56px;
+  min-width: 58px;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
-  background: rgba(255, 125, 0, 0.08);
-  border: 1px solid rgba(255, 125, 0, 0.2);
-  color: var(--accent);
-  font-weight: 600;
+  background: var(--ink-black);
+  border: 1.5px solid var(--ink-black);
+  color: #ffffff;
+  font-weight: 800;
   font-size: 11.5px;
+  box-shadow: 1.5px 1.5px 0 var(--ink-medium);
 }
 
-/* 等宽数字排版，防字符宽度抖动 */
+/* 等宽数字排版 */
 .tabular_num {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
@@ -400,16 +401,19 @@ function onCopyMagnet() {
   white-space: nowrap;
 }
 
+/* 漫画对话框感错误提示 */
 .task_error_alert {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 12px;
-  color: var(--danger);
-  background: var(--danger-bg);
-  padding: 6px 10px;
+  font-weight: 700;
+  color: var(--ink-black);
+  background: var(--paper-warm);
+  padding: 6px 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(239, 68, 68, 0.2);
+  border: 2px solid var(--ink-black);
+  box-shadow: 2px 2px 0 var(--ink-black);
 }
 
 .task_retry_btn {
@@ -417,13 +421,13 @@ function onCopyMagnet() {
   flex-shrink: 0;
 }
 
-/* 按钮尺寸严格锁定与统一 */
+/* 按钮尺寸严格锁定与统一（带经典漫画硬阴影与下沉触感） */
 .task_btn_play {
   width: 80px;
   min-width: 80px;
   max-width: 80px;
   flex-shrink: 0;
-  font-weight: 500;
+  font-weight: 800 !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -434,20 +438,26 @@ function onCopyMagnet() {
   min-width: 80px;
   max-width: 80px;
   flex-shrink: 0;
-  font-weight: 500;
-  background: var(--bg-elevated);
-  border: 1px solid var(--line);
-  color: var(--text-sub);
+  font-weight: 800 !important;
+  background: #ffffff !important;
+  border: 2px solid var(--ink-black) !important;
+  box-shadow: var(--shadow-comic-xs) !important;
+  color: var(--ink-black) !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--transition-fast);
+  transition: all var(--transition-fast) !important;
 }
 
 .task_btn_secondary:hover:not(:disabled) {
-  border-color: var(--line-strong);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
+  background: var(--paper-warm) !important;
+  transform: translate(-1px, -1px) !important;
+  box-shadow: var(--shadow-comic-sm) !important;
+}
+
+.task_btn_secondary:active:not(:disabled) {
+  transform: translate(1px, 1px) !important;
+  box-shadow: var(--shadow-comic-press) !important;
 }
 
 .task_btn_delete {
@@ -459,5 +469,22 @@ function onCopyMagnet() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  background: #ffffff !important;
+  border: 2px solid var(--ink-black) !important;
+  box-shadow: var(--shadow-comic-xs) !important;
+  color: var(--ink-black) !important;
+  font-size: 15px !important;
+  transition: all var(--transition-fast) !important;
+}
+
+.task_btn_delete:hover {
+  background: var(--paper-warm) !important;
+  transform: translate(-1px, -1px) !important;
+  box-shadow: var(--shadow-comic-sm) !important;
+}
+
+.task_btn_delete:active {
+  transform: translate(1px, 1px) !important;
+  box-shadow: var(--shadow-comic-press) !important;
 }
 </style>

@@ -1,12 +1,9 @@
 <template>
   <section>
-    <header
-      class="page_header"
-      style="display: flex; align-items: center; justify-content: space-between"
-    >
+    <header class="page_header history_header">
       <div>
         <h1 class="page_title">
-          <icon-history :style="{ color: 'var(--accent)' }" />
+          <icon-history class="page_title_icon" />
           <span>播放历史</span>
         </h1>
         <p class="page_desc">记录每个视频的最后播放进度，点击即可无缝续播。</p>
@@ -20,7 +17,7 @@
         cancel-text="取消"
         @ok="handleClearHistory"
       >
-        <a-button status="danger" size="medium">
+        <a-button status="danger" size="medium" class="history_clear_btn">
           <template #icon><icon-delete /></template>
           清空历史
         </a-button>
@@ -58,17 +55,19 @@
                   {{ formatDuration(item.duration) }}</span
                 >
               </div>
-              <div
-                class="task_meta_item"
-                style="color: var(--accent); font-weight: 500"
-              >
+              <div class="task_meta_item history_percent">
                 <span>{{ (getProgressPercent(item) * 100).toFixed(0) }}%</span>
               </div>
             </div>
           </div>
 
           <div class="task_actions">
-            <a-button type="primary" size="medium" @click="resume(item)">
+            <a-button
+              type="primary"
+              size="medium"
+              class="task_btn_play"
+              @click="resume(item)"
+            >
               <template #icon><icon-play-arrow /></template>
               继续播放
             </a-button>
@@ -128,3 +127,25 @@ async function resume(item) {
   }
 }
 </script>
+
+<style scoped>
+.history_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.page_title_icon {
+  color: var(--ink-black);
+}
+
+.history_clear_btn {
+  font-weight: 800 !important;
+}
+
+.history_percent {
+  color: var(--ink-black);
+  font-weight: 800;
+  font-family: monospace;
+}
+</style>

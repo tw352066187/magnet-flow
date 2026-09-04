@@ -1,25 +1,28 @@
 <template>
   <div class="magnet_box">
     <div class="magnet_input_header">
-      <div
-        style="display: flex; align-items: center; gap: 6px; font-weight: 500"
-      >
-        <icon-link :style="{ color: 'var(--accent)' }" />
+      <div class="magnet_title_box">
+        <icon-link class="magnet_icon" />
         <span>输入磁力链接 / InfoHash</span>
       </div>
 
       <div class="magnet_quick_tags">
-        <a-button size="mini" @click="handlePaste">
+        <a-button size="mini" class="tag_btn" @click="handlePaste">
           <template #icon><icon-copy /></template>
           从剪贴板粘贴
         </a-button>
-        <a-button size="mini" @click="draft = testMagnet">
+        <a-button size="mini" class="tag_btn" @click="draft = testMagnet">
           填入测试磁力
         </a-button>
-        <a-button size="mini" @click="draft = sampleMagnet">
+        <a-button size="mini" class="tag_btn" @click="draft = sampleMagnet">
           填入 Sintel 样片
         </a-button>
-        <a-button v-if="draft" size="mini" status="danger" @click="draft = ''">
+        <a-button
+          v-if="draft"
+          size="mini"
+          class="tag_btn tag_btn_clear"
+          @click="draft = ''"
+        >
           <template #icon><icon-close /></template>
           清空
         </a-button>
@@ -35,17 +38,23 @@
     />
 
     <div class="magnet_actions">
-      <div style="font-size: 12px; color: var(--text-dim)">
-        支持 MKV / MP4 / AVI / HEVC 等格式，解析元数据后即刻起播
+      <div class="magnet_hint">
+        🎬 支持 MKV / MP4 / AVI / HEVC 等格式，解析元数据后即刻起播
       </div>
       <div class="magnet_btn_group">
-        <a-button size="medium" :loading="adding" @click="emitAdd(false)">
+        <a-button
+          size="medium"
+          class="action_btn_sub"
+          :loading="adding"
+          @click="emitAdd(false)"
+        >
           <template #icon><icon-download /></template>
           加入下载
         </a-button>
         <a-button
           type="primary"
           size="medium"
+          class="action_btn_main"
           :loading="adding"
           @click="emitAdd(true)"
         >
@@ -107,3 +116,44 @@ function clearDraft() {
 
 defineExpose({ clearDraft });
 </script>
+
+<style scoped>
+.magnet_title_box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 14.5px;
+  color: var(--ink-black);
+}
+
+.magnet_icon {
+  font-size: 16px;
+  color: var(--ink-black);
+}
+
+.tag_btn {
+  font-weight: 700 !important;
+  border-radius: var(--radius-sm) !important;
+}
+
+.tag_btn_clear {
+  border-style: dashed !important;
+}
+
+.magnet_hint {
+  font-size: 12.5px;
+  color: var(--ink-medium);
+  font-weight: 600;
+}
+
+.action_btn_main {
+  padding: 0 18px !important;
+  font-size: 14px !important;
+}
+
+.action_btn_sub {
+  padding: 0 16px !important;
+  font-size: 14px !important;
+}
+</style>

@@ -591,12 +591,19 @@ onBeforeUnmount(() => {
 .player_stream_badge {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 11.5px;
-  color: var(--text-dim);
+  font-weight: 700;
+  color: var(--ink-medium);
+  background: #ffffff;
+  border: 1.5px solid var(--ink-black);
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  box-shadow: 1.5px 1.5px 0 var(--ink-black);
 }
 
 .player_badge_sep {
-  color: rgba(255, 255, 255, 0.2);
+  color: var(--ink-faint);
+  font-weight: 800;
 }
 </style>

@@ -3,10 +3,12 @@
     <aside v-if="!isPlayerPopup" class="side_nav">
       <div class="side_top">
         <div class="brand">
-          <div class="brand_mark">M</div>
+          <div class="brand_mark">
+            <span class="brand_mark_char">M</span>
+          </div>
           <div>
             <div class="brand_name">MagnetFlow</div>
-            <div class="brand_sub">磁力边下边播</div>
+            <div class="brand_sub">1930s 边下边播</div>
           </div>
         </div>
 
@@ -26,7 +28,7 @@
         </nav>
       </div>
 
-      <!-- 侧边栏底部实时速率与状态卡片 -->
+      <!-- 侧边栏底部实时速率与状态卡片（老式机械仪表盒） -->
       <div class="side_footer">
         <div class="side_speed_grid">
           <div
@@ -37,12 +39,7 @@
               <icon-arrow-fall class="speed_icon dl" />
               <span>下载</span>
             </div>
-            <div
-              class="side_speed_val"
-              :style="{
-                color: totalDownloadSpeed > 0 ? 'var(--ok)' : 'var(--text-dim)',
-              }"
-            >
+            <div class="side_speed_val">
               {{ formatSpeed(totalDownloadSpeed) }}
             </div>
           </div>
@@ -141,5 +138,12 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.brand_mark_char {
+  display: inline-block;
+  font-family: "Arial Black", Impact, sans-serif;
+  text-shadow: 1.5px 1.5px 0 #ffffff;
+  color: #16161a;
 }
 </style>

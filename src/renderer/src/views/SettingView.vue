@@ -2,7 +2,7 @@
   <section>
     <header class="page_header">
       <h1 class="page_title">
-        <icon-settings :style="{ color: 'var(--accent)' }" />
+        <icon-settings class="page_title_icon" />
         <span>应用设置</span>
       </h1>
       <p class="page_desc">
@@ -13,7 +13,10 @@
     <div class="setting_stack">
       <!-- 存储与网络设置 -->
       <div class="setting_card">
-        <div class="setting_section_title">存储与网络</div>
+        <div class="setting_section_title">
+          <icon-storage />
+          <span>存储与网络</span>
+        </div>
 
         <div class="setting_row">
           <div>
@@ -43,7 +46,7 @@
             :max="102400"
             :step="64"
             size="medium"
-            style="width: 170px"
+            class="setting_number_input"
             @change="onUploadLimit"
           >
             <template #suffix>KB/s</template>
@@ -67,7 +70,10 @@
 
       <!-- 外部播放器设置 -->
       <div class="setting_card">
-        <div class="setting_section_title">外部播放器联动</div>
+        <div class="setting_section_title">
+          <icon-desktop />
+          <span>外部播放器联动</span>
+        </div>
 
         <div class="setting_row">
           <div>
@@ -84,17 +90,10 @@
           </a-button>
         </div>
 
-        <div style="margin-top: 14px">
-          <div
-            style="font-size: 13px; color: var(--text-dim); margin-bottom: 8px"
-          >
-            已检测到的系统播放器：
-          </div>
+        <div class="setting_players_area">
+          <div class="setting_players_title">已检测到的系统播放器：</div>
 
-          <div
-            v-if="settingStore.players.length"
-            style="display: flex; gap: 10px; flex-wrap: wrap"
-          >
+          <div v-if="settingStore.players.length" class="setting_players_list">
             <a-button
               v-for="player in settingStore.players"
               :key="player.path"
@@ -104,19 +103,20 @@
                   ? 'primary'
                   : 'secondary'
               "
+              class="setting_player_btn"
               @click="settingStore.update({ playerPath: player.path })"
             >
-              <template #icon
-                ><icon-check
-                  v-if="
-                    settingStore.settings.playerPath === player.path
-                  " /><icon-play-arrow v-else
-              /></template>
+              <template #icon>
+                <icon-check
+                  v-if="settingStore.settings.playerPath === player.path"
+                />
+                <icon-play-arrow v-else />
+              </template>
               使用 {{ player.name }}
             </a-button>
           </div>
 
-          <div v-else class="setting_desc" style="color: var(--text-muted)">
+          <div v-else class="setting_desc setting_empty_hint">
             未在常见路径自动探测到 PotPlayer / VLC /
             mpv，您可点击上方「手动指定路径」选择 exe 程序。
           </div>
@@ -144,3 +144,38 @@ async function pickPlayer() {
   }
 }
 </script>
+
+<style scoped>
+.page_title_icon {
+  color: var(--ink-black);
+}
+
+.setting_number_input {
+  width: 170px;
+}
+
+.setting_players_area {
+  margin-top: 16px;
+}
+
+.setting_players_title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink-medium);
+  margin-bottom: 10px;
+}
+
+.setting_players_list {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.setting_player_btn {
+  font-weight: 700 !important;
+}
+
+.setting_empty_hint {
+  color: var(--ink-muted);
+}
+</style>

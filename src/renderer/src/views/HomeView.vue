@@ -2,7 +2,7 @@
   <section>
     <header class="page_header">
       <h1 class="page_title">
-        <icon-play-circle-fill :style="{ color: 'var(--accent)' }" />
+        <icon-play-circle-fill class="page_title_icon" />
         <span>磁力边下边播</span>
       </h1>
       <p class="page_desc">
@@ -41,7 +41,7 @@
       </div>
     </div>
 
-    <!-- 暂无任务的优雅空状态 -->
+    <!-- 暂无任务的优雅复古空状态 -->
     <div v-else class="empty_state magnet_box">
       <div class="empty_icon_box">
         <icon-download />
@@ -147,7 +147,7 @@ async function onRemove(task, deleteFiles) {
 .task_section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .task_section_header {
@@ -158,17 +158,26 @@ async function onRemove(task, deleteFiles) {
 }
 
 .task_section_title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-sub);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--ink-black);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 .task_count_badge {
   font-size: 12px;
-  color: var(--text-dim);
-  background: var(--bg-card);
-  border: 1px solid var(--line);
-  padding: 2px 8px;
+  font-weight: 800;
+  color: var(--ink-black);
+  background: #ffffff;
+  border: 1.5px solid var(--ink-black);
+  box-shadow: 2px 2px 0 var(--ink-black);
+  padding: 2px 10px;
   border-radius: var(--radius-full);
+}
+
+.page_title_icon {
+  color: var(--ink-black);
+  filter: drop-shadow(2px 2px 0 var(--paper-warm));
 }
 </style>
