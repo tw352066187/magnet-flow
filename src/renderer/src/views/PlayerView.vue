@@ -596,10 +596,10 @@ onBeforeUnmount(() => {
   font-weight: 700;
   color: var(--ink-medium);
   background: #ffffff;
-  border: 1.5px solid var(--ink-black);
+  border: 1px solid var(--ink-black);
   padding: 2px 10px;
   border-radius: var(--radius-full);
-  box-shadow: 1.5px 1.5px 0 var(--ink-black);
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
 }
 
 .player_badge_sep {

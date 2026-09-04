@@ -143,7 +143,7 @@ onUnmounted(() => {
 .brand_mark_char {
   display: inline-block;
   font-family: "Arial Black", Impact, sans-serif;
-  text-shadow: 1.5px 1.5px 0 #ffffff;
-  color: #16161a;
+  text-shadow: 1px 1px 0 #ffffff;
+  color: var(--ink-black);
 }
 </style>

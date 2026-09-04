@@ -1,24 +1,25 @@
 /* ==========================================================================
    橡皮管动画灰白复古手绘设计系统 (Vintage Rubber Hose Ink & Paper Design System)
    Inspired by 1930s Animation: Cuphead, Steamboat Willie, Fleischer Studios
+   Softened & Refined Edition: 温润画纸底色、石墨炭墨边框与半透明胶片阴影
    ========================================================================== */
 
 :root {
-  /* 基础纸张与墨水调色盘 (Grayscale & Warm Newsprint Paper) */
-  --ink-black: #16161a;
-  --ink-dark: #2a2a30;
-  --ink-medium: #54545e;
-  --ink-dim: #767682;
-  --ink-muted: #9e9ea8;
-  --ink-faint: #d4d0c7;
+  /* 基础纸张与墨水调色盘 (Mellow Charcoal & Warm Newsprint Paper) */
+  --ink-black: #252830;       /* 沉稳温润的石墨炭墨色，取代刺眼死黑 */
+  --ink-dark: #3a3e4a;        /* 深炭灰 */
+  --ink-medium: #5c6270;      /* 中阶铅印灰 */
+  --ink-dim: #848a97;         /* 浅灰 */
+  --ink-muted: #abb1be;       /* 弱化灰 */
+  --ink-faint: #dcd8cf;       /* 做旧浅米线 */
 
-  /* 复古画纸层级底色 */
-  --paper-base: #f5f2eb;      /* 主窗口做旧米灰画纸底色 */
-  --paper-warm: #ece7dc;      /* 次级区域/侧边栏画纸底色 */
+  /* 复古画纸层级底色 (更柔和的微暖高级绘图纸) */
+  --paper-base: #f6f4ee;      /* 主窗口做旧米灰画纸底色 */
+  --paper-warm: #ede9df;      /* 次级区域/侧边栏画纸底色 */
   --paper-card: #ffffff;      /* 主卡片高光画纸白 */
-  --paper-card-hover: #faf8f4;
-  --paper-elevated: #e3dccd;  /* 凹陷槽位/复古徽章底色 */
-  --paper-overlay: rgba(245, 242, 235, 0.92);
+  --paper-card-hover: #fbf9f4;
+  --paper-elevated: #e2dcce;  /* 凹陷槽位/复古徽章底色 */
+  --paper-overlay: rgba(246, 244, 238, 0.94);
 
   /* 语义化映射 */
   --bg-deep: var(--paper-base);
@@ -26,16 +27,16 @@
   --bg-card: var(--paper-card);
   --bg-card-hover: var(--paper-card-hover);
   --bg-elevated: var(--paper-elevated);
-  --bg-hover: rgba(22, 22, 26, 0.06);
-  --bg-active: rgba(22, 22, 26, 0.12);
+  --bg-hover: rgba(37, 40, 48, 0.05);
+  --bg-active: rgba(37, 40, 48, 0.1);
 
-  /* 墨水线条系统 (粗饱满的实线墨迹) */
+  /* 墨水线条系统 (精炼适度的实线墨迹，不再过粗过黑) */
   --line: var(--ink-black);
   --line-strong: var(--ink-black);
-  --line-light: rgba(22, 22, 26, 0.18);
-  --border-ink: 2px solid var(--ink-black);
-  --border-ink-thick: 3px solid var(--ink-black);
-  --border-ink-thin: 1.5px solid var(--ink-black);
+  --line-light: rgba(37, 40, 48, 0.14);
+  --border-ink: 1.5px solid var(--ink-black);
+  --border-ink-thick: 2px solid var(--ink-black);
+  --border-ink-thin: 1px solid var(--ink-black);
 
   /* 墨水文字层级 */
   --text: var(--ink-black);
@@ -43,42 +44,44 @@
   --text-dim: var(--ink-medium);
   --text-muted: var(--ink-dim);
 
-  /* 橡皮管单色反相强调色 (黑白极致对比) */
+  /* 橡皮管单色反相强调色 */
   --accent: var(--ink-black);
   --accent-contrast: #ffffff;
-  --accent-hover: #2a2a30;
-  --accent-subtle: rgba(22, 22, 26, 0.08);
+  --accent-hover: #3a3e4a;
+  --accent-subtle: rgba(37, 40, 48, 0.08);
 
-  /* 复古墨水印章状态色 (黑灰纯色与复古墨水灰度) */
+  /* 复古墨水印章状态色 */
   --ok: var(--ink-black);
-  --ok-bg: rgba(22, 22, 26, 0.08);
-  --warn: #4a4a54;
-  --warn-bg: rgba(74, 74, 84, 0.1);
-  --danger: var(--ink-black);
-  --danger-bg: rgba(22, 22, 26, 0.08);
+  --ok-bg: rgba(37, 40, 48, 0.06);
+  --warn: #525764;
+  --warn-bg: rgba(82, 87, 100, 0.08);
+  --danger: #3a3e4a;
+  --danger-bg: rgba(37, 40, 48, 0.06);
   --info: var(--ink-dark);
-  --info-bg: rgba(42, 42, 48, 0.08);
+  --info-bg: rgba(58, 62, 74, 0.06);
 
-  /* 橡皮管圆角体系 (经典大头皮鞋与白手套圆润曲线) */
+  /* 橡皮管圆角体系 */
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-md: 9px;
+  --radius-lg: 13px;
+  --radius-xl: 16px;
   --radius-full: 9999px;
 
-  /* 漫画硬阴影体系 (Offset Comic Drop Shadow) */
-  --shadow-comic-xs: 1.5px 1.5px 0 var(--ink-black);
-  --shadow-comic-sm: 2.5px 2.5px 0 var(--ink-black);
-  --shadow-comic: 4px 4px 0 var(--ink-black);
-  --shadow-comic-lg: 6px 6px 0 var(--ink-black);
-  --shadow-comic-hover: 5px 5px 0 var(--ink-black);
-  --shadow-comic-press: 1px 1px 0 var(--ink-black);
+  /* 柔和漫画立体投影 (半透明石墨墨水投影，消除黑色按钮黑块畸变) */
+  --shadow-color: rgba(37, 40, 48, 0.22);
+  --shadow-color-subtle: rgba(37, 40, 48, 0.14);
+  --shadow-comic-xs: 1.5px 1.5px 0 var(--shadow-color);
+  --shadow-comic-sm: 2.5px 2.5px 0 var(--shadow-color);
+  --shadow-comic: 3.5px 3.5px 0 var(--shadow-color);
+  --shadow-comic-lg: 5px 5px 0 var(--shadow-color);
+  --shadow-comic-hover: 4px 4px 0 var(--shadow-color);
+  --shadow-comic-press: 1px 1px 0 var(--shadow-color);
 
-  /* 经典弹性动画曲线 (Rubber Bounce Easing) */
+  /* 经典弹性动画曲线 */
   --ease-rubber: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ease-mechanical: cubic-bezier(0.2, 0.8, 0.2, 1);
   --transition-fast: 120ms ease;
-  --transition-normal: 200ms var(--ease-mechanical);
+  --transition-normal: 180ms var(--ease-mechanical);
 }
 
 * {
@@ -103,40 +106,40 @@ body {
   user-select: none;
 }
 
-/* 复古老报纸印刷半色调网点纹理 (Halftone Dots Texture) */
+/* 复古老报纸半色调细腻网点 (降低不透明度，温和不刺眼) */
 .page_shell {
   display: flex;
   height: 100%;
   background-color: var(--paper-base);
-  background-image: radial-gradient(rgba(22, 22, 26, 0.065) 1.2px, transparent 1.2px);
+  background-image: radial-gradient(rgba(37, 40, 48, 0.04) 1px, transparent 1px);
   background-size: 16px 16px;
   color: var(--text);
 }
 
 /* 滚动条：复古墨水轨道 */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
   background: var(--paper-warm);
-  border-left: 1.5px solid var(--line-light);
+  border-left: 1px solid var(--line-light);
 }
 
 ::-webkit-scrollbar-thumb {
   background: var(--ink-dim);
-  border: 1.5px solid var(--ink-black);
+  border: 1px solid var(--ink-black);
   border-radius: var(--radius-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--ink-black);
+  background: var(--ink-dark);
 }
 
 /* 侧边导航栏：老式胶卷放映操作台 */
 .side_nav {
-  width: 244px;
+  width: 240px;
   padding: 22px 16px 18px;
   border-right: var(--border-ink-thick);
   background: var(--paper-warm);
@@ -146,7 +149,6 @@ body {
   gap: 18px;
   z-index: 10;
   box-sizing: border-box;
-  box-shadow: 2px 0 0 rgba(22, 22, 26, 0.05);
 }
 
 .brand {
@@ -159,16 +161,16 @@ body {
 
 /* 品牌标志：复古卡通大徽章 */
 .brand_mark {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-md);
   background: var(--ink-black);
   color: #ffffff;
   display: grid;
   place-items: center;
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 900;
-  border: 2px solid var(--ink-black);
+  border: 1.5px solid var(--ink-black);
   box-shadow: var(--shadow-comic-sm);
   flex-shrink: 0;
   letter-spacing: -0.05em;
@@ -177,11 +179,11 @@ body {
 }
 
 .brand:hover .brand_mark {
-  transform: rotate(0deg) scale(1.05);
+  transform: rotate(0deg) scale(1.04);
 }
 
 .brand_name {
-  font-size: 18px;
+  font-size: 17.5px;
   font-weight: 900;
   letter-spacing: 0.02em;
   color: var(--ink-black);
@@ -206,7 +208,7 @@ body {
 
 /* 导航项：复古票券/漫画按钮风格 */
 .nav_item {
-  height: 44px;
+  height: 42px;
   border-radius: var(--radius-md);
   padding: 0 14px;
   display: flex;
@@ -217,7 +219,7 @@ body {
   font-size: 14px;
   font-weight: 700;
   background: transparent;
-  border: 2px solid transparent;
+  border: 1.5px solid transparent;
   transition: all var(--transition-fast);
   position: relative;
 }
@@ -235,11 +237,11 @@ body {
   color: #ffffff;
   border: var(--border-ink);
   box-shadow: var(--shadow-comic-sm);
-  transform: translate(-1.5px, -1.5px);
+  transform: translate(-1px, -1px);
 }
 
 .nav_item.router-link-active:hover {
-  transform: translate(-1.5px, -1.5px);
+  transform: translate(-1px, -1px);
 }
 
 .nav_item.router-link-active:active,
@@ -256,7 +258,7 @@ body {
   border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   box-shadow: var(--shadow-comic-sm);
 }
 
@@ -270,8 +272,8 @@ body {
 .side_speed_card {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 8px;
+  gap: 3px;
+  padding: 7px 8px;
   background: var(--paper-warm);
   border: var(--border-ink-thin);
   border-radius: var(--radius-sm);
@@ -377,7 +379,7 @@ body {
 
 .page_title {
   margin: 0 0 6px;
-  font-size: 27px;
+  font-size: 26px;
   font-weight: 900;
   letter-spacing: -0.01em;
   color: var(--ink-black);
@@ -395,7 +397,7 @@ body {
   font-weight: 500;
 }
 
-/* 统一漫画卡片基类 (Bold Ink Border & Drop Shadow) */
+/* 统一漫画卡片基类 (柔和石墨边框 & 半透明胶片阴影) */
 .magnet_box,
 .task_card,
 .setting_card,
@@ -412,7 +414,7 @@ body {
 .task_card:hover,
 .setting_card:hover,
 .history_card:hover {
-  transform: translate(-1.5px, -1.5px);
+  transform: translate(-1px, -1px);
   box-shadow: var(--shadow-comic-hover);
 }
 
@@ -490,9 +492,9 @@ body {
   border-radius: var(--radius-sm);
   background: var(--ink-black);
   color: #ffffff;
-  border: 1.5px solid var(--ink-black);
+  border: 1px solid var(--ink-black);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   flex-shrink: 0;
   box-shadow: var(--shadow-comic-xs);
 }
@@ -612,7 +614,7 @@ body {
   white-space: nowrap;
 }
 
-/* 播放器视口外框：复古黑白显像管电视机 (Retro CRT Monitor) */
+/* 播放器视口外框：复古黑白显像管电视机 */
 .video_shell {
   position: relative;
   flex: 1;
@@ -651,7 +653,7 @@ body {
   z-index: 5;
   display: grid;
   place-items: center;
-  background: rgba(245, 242, 235, 0.94);
+  background: rgba(246, 244, 238, 0.94);
   color: var(--ink-black);
   pointer-events: none;
 }
@@ -674,7 +676,7 @@ body {
   overflow: hidden;
 }
 
-/* 复古橡皮管加载转盘 (Black & White Steamboat Wheel) */
+/* 复古橡皮管加载转盘 */
 .glow_spinner_wrap {
   position: relative;
   width: 54px;
@@ -688,7 +690,7 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 4px solid var(--paper-warm);
+  border: 3.5px solid var(--paper-warm);
   border-top-color: var(--ink-black);
   border-right-color: var(--ink-black);
   animation: spinner_rotate 0.8s cubic-bezier(0.5, 0.1, 0.5, 0.9) infinite;
@@ -741,7 +743,7 @@ body {
   font-weight: 500;
 }
 
-/* 缓冲进度条：胶卷齿孔黑白轨 */
+/* 缓冲进度条 */
 .overlay_progress_wrap {
   display: flex;
   flex-direction: column;
@@ -831,7 +833,7 @@ body {
   pointer-events: auto;
 }
 
-/* 居中交互 HUD：复古漫画对话框/提示卡 */
+/* 居中交互 HUD */
 .video_hud {
   position: absolute;
   top: 50%;
@@ -869,8 +871,8 @@ body {
 }
 
 .video_hud.is_paused:hover {
-  transform: translate(-50%, -50%) scale(1.06);
-  box-shadow: 7px 7px 0 var(--ink-black);
+  transform: translate(-50%, -50%) scale(1.05);
+  box-shadow: 6px 6px 0 var(--shadow-color);
 }
 
 .video_hud.is_paused:active {
@@ -887,7 +889,7 @@ body {
   justify-content: center;
   background: var(--ink-black);
   color: #ffffff;
-  border: 2px solid var(--ink-black);
+  border: 1.5px solid var(--ink-black);
   box-shadow: var(--shadow-comic-xs);
   position: relative;
   z-index: 1;
@@ -917,7 +919,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* 底部控制栏：黑白老电影放映操控台 */
+/* 底部控制栏 */
 .video_controls_container {
   position: absolute;
   left: 0;
@@ -925,7 +927,7 @@ body {
   bottom: 0;
   z-index: 10;
   padding: 38px 20px 16px;
-  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.6) 30%, rgba(0, 0, 0, 0.95) 100%);
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.5) 30%, rgba(0, 0, 0, 0.9) 100%);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -939,7 +941,7 @@ body {
   pointer-events: none;
 }
 
-/* 交互进度条：复古胶卷白芯黑底 */
+/* 交互进度条 */
 .progress_area {
   position: relative;
   height: 18px;
@@ -993,9 +995,9 @@ body {
   height: 14px;
   border-radius: 50%;
   background: #ffffff;
-  border: 2.5px solid #000000;
+  border: 2px solid var(--ink-black);
   transform: translate(-50%, -50%) scale(0);
-  box-shadow: 2px 2px 0 #000000;
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
   transition: transform 160ms var(--ease-rubber);
   pointer-events: none;
 }
@@ -1009,8 +1011,8 @@ body {
   bottom: 24px;
   transform: translateX(-50%);
   background: #ffffff;
-  border: 2px solid #000000;
-  color: #000000;
+  border: 1.5px solid var(--ink-black);
+  color: var(--ink-black);
   font-size: 11px;
   font-weight: 800;
   padding: 3px 8px;
@@ -1018,7 +1020,7 @@ body {
   pointer-events: none;
   white-space: nowrap;
   font-family: monospace;
-  box-shadow: 2px 2px 0 #000000;
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
 }
 
 /* 控制栏操作行 */
@@ -1053,15 +1055,15 @@ body {
 
 .control_btn:hover {
   background: #ffffff;
-  color: #000000;
-  border-color: #000000;
-  box-shadow: 2px 2px 0 #000000;
+  color: var(--ink-black);
+  border-color: var(--ink-black);
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
   transform: translate(-1px, -1px);
 }
 
 .control_btn:active {
   transform: translate(1px, 1px);
-  box-shadow: 0 0 0 #000000;
+  box-shadow: 0 0 0 transparent;
 }
 
 .control_time {
@@ -1143,9 +1145,9 @@ body {
   height: 12px;
   border-radius: 50%;
   background: #ffffff;
-  border: 2px solid #000000;
+  border: 1.5px solid var(--ink-black);
   transform: translate(-50%, -50%) scale(0.9);
-  box-shadow: 1.5px 1.5px 0 #000000;
+  box-shadow: 1px 1px 0 var(--shadow-color);
   transition: transform 140ms ease;
   pointer-events: none;
 }
@@ -1154,9 +1156,9 @@ body {
   transform: translate(-50%, -50%) scale(1.2);
 }
 
-/* 空状态卡片：复古漫画插画占位感 */
+/* 空状态卡片 */
 .empty_state {
-  padding: 52px 24px;
+  padding: 50px 24px;
   text-align: center;
   color: var(--ink-medium);
   display: flex;
@@ -1167,15 +1169,15 @@ body {
 }
 
 .empty_icon_box {
-  width: 60px;
-  height: 60px;
+  width: 58px;
+  height: 58px;
   border-radius: var(--radius-lg);
   background: var(--paper-warm);
   border: var(--border-ink-thick);
   box-shadow: var(--shadow-comic-sm);
   display: grid;
   place-items: center;
-  font-size: 26px;
+  font-size: 25px;
   color: var(--ink-black);
   margin-bottom: 4px;
   transform: rotate(-3deg);
@@ -1259,37 +1261,40 @@ body {
 }
 
 /* ==========================================================================
-   ArcoVue 控件深度复古化 (Rubber Hose Inked Component Overrides)
+   ArcoVue 控件深度复古化 (温和石墨边框 + 柔和半透明胶片阴影)
    ========================================================================== */
 
-/* 主要按钮：纯黑墨水底 + 纯白字 + 强硬阴影 + 机械按压 */
+/* 主要行动按钮（如播放）：
+   背景为石墨炭墨色，搭配微光上沿内线与半透明柔和硬阴影，彻底告别“同色死黑肉瘤”现象！ */
 .arco-btn-primary {
   background: var(--ink-black) !important;
-  border: 2px solid var(--ink-black) !important;
+  border: 1.5px solid var(--ink-black) !important;
   color: #ffffff !important;
   font-weight: 800 !important;
   border-radius: var(--radius-md) !important;
-  box-shadow: var(--shadow-comic-sm) !important;
+  box-shadow: 2px 2px 0 var(--shadow-color), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
   transition: all var(--transition-fast) !important;
 }
 
 .arco-btn-primary:hover {
   background: var(--ink-dark) !important;
+  border-color: var(--ink-dark) !important;
   transform: translate(-1px, -1px) !important;
-  box-shadow: var(--shadow-comic) !important;
+  box-shadow: 3px 3px 0 var(--shadow-color), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
 .arco-btn-primary:active {
-  transform: translate(1.5px, 1.5px) !important;
-  box-shadow: var(--shadow-comic-press) !important;
+  transform: translate(1px, 1px) !important;
+  box-shadow: 0.5px 0.5px 0 var(--shadow-color), inset 0 1px 0 rgba(0, 0, 0, 0.2) !important;
 }
 
-/* 次要/默认按钮：纯白底 + 粗墨水边框 + 黑字 + 硬阴影 */
+/* 次要/默认/轮廓按钮（如暂停、从剪贴板粘贴）：
+   纯白底 + 1.5px 细炭墨线 + 柔和半透明阴影，层次清爽利落 */
 .arco-btn-secondary,
 .arco-btn-default,
 .arco-btn-outline {
   background: #ffffff !important;
-  border: 2px solid var(--ink-black) !important;
+  border: 1.5px solid var(--ink-black) !important;
   color: var(--ink-black) !important;
   font-weight: 800 !important;
   border-radius: var(--radius-md) !important;
@@ -1312,10 +1317,10 @@ body {
   box-shadow: var(--shadow-comic-press) !important;
 }
 
-/* 危险状态按钮 */
+/* 危险状态按钮（如删除） */
 .arco-btn-status-danger {
   background: #ffffff !important;
-  border: 2px solid var(--ink-black) !important;
+  border: 1.5px solid var(--ink-black) !important;
   color: var(--ink-black) !important;
 }
 
@@ -1327,7 +1332,7 @@ body {
 .arco-textarea-wrapper,
 .arco-input-wrapper {
   background: #ffffff !important;
-  border: 2px solid var(--ink-black) !important;
+  border: 1.5px solid var(--ink-black) !important;
   border-radius: var(--radius-md) !important;
   box-shadow: var(--shadow-comic-xs) !important;
   transition: all var(--transition-fast) !important;
@@ -1366,7 +1371,7 @@ body {
 /* 下拉选择器 */
 .arco-select-view-single {
   background: #ffffff !important;
-  border: 2px solid var(--ink-black) !important;
+  border: 1.5px solid var(--ink-black) !important;
   border-radius: var(--radius-md) !important;
   color: var(--ink-black) !important;
   font-weight: 700 !important;
@@ -1380,7 +1385,7 @@ body {
 /* 下拉浮层弹窗 */
 .arco-select-dropdown {
   background: #ffffff !important;
-  border: 2px solid var(--ink-black) !important;
+  border: 1.5px solid var(--ink-black) !important;
   border-radius: var(--radius-md) !important;
   box-shadow: var(--shadow-comic) !important;
   padding: 6px !important;
@@ -1402,9 +1407,9 @@ body {
   color: #ffffff !important;
 }
 
-/* 进度条：黑白墨水高反差胶卷填充 */
+/* 进度条：黑白墨水胶卷填充 */
 .arco-progress-line-wrapper {
-  border: 1.5px solid var(--ink-black) !important;
+  border: 1px solid var(--ink-black) !important;
   border-radius: var(--radius-full) !important;
   background: var(--paper-warm) !important;
   overflow: hidden !important;
@@ -1416,10 +1421,10 @@ body {
   border-radius: var(--radius-full) !important;
 }
 
-/* 开关 Switch：老式机械开关 */
+/* 开关 Switch */
 .arco-switch {
   background: var(--paper-warm) !important;
-  border: 2px solid var(--ink-black) !important;
+  border: 1.5px solid var(--ink-black) !important;
 }
 
 .arco-switch-checked {
@@ -1428,7 +1433,7 @@ body {
 
 .arco-switch-dot {
   background: #ffffff !important;
-  border: 1.5px solid var(--ink-black) !important;
+  border: 1px solid var(--ink-black) !important;
 }
 
 /* 弹窗 Modal & Popconfirm */
@@ -1442,7 +1447,7 @@ body {
 
 .arco-popconfirm-popup-content {
   background: #ffffff !important;
-  border: 2px solid var(--ink-black) !important;
+  border: 1.5px solid var(--ink-black) !important;
   border-radius: var(--radius-md) !important;
   box-shadow: var(--shadow-comic) !important;
   color: var(--ink-black) !important;
@@ -1454,6 +1459,6 @@ body {
   color: #ffffff !important;
   font-weight: 700 !important;
   border-radius: var(--radius-sm) !important;
-  border: 1.5px solid var(--ink-black) !important;
+  border: 1px solid var(--ink-black) !important;
   box-shadow: var(--shadow-comic-xs) !important;
 }

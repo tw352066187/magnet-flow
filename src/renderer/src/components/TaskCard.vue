@@ -258,25 +258,25 @@ function onCopyMagnet() {
   width: 24px;
   height: 24px;
   padding: 0;
-  border: 1.5px solid var(--ink-black);
+  border: 1px solid var(--ink-black);
   background: var(--paper-warm);
   color: var(--ink-black);
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 13px;
-  box-shadow: 1px 1px 0 var(--ink-black);
+  box-shadow: 1px 1px 0 var(--shadow-color);
   transition: all var(--transition-fast);
 }
 
 .quick_tool_btn:hover {
   background: #ffffff;
   transform: translate(-1px, -1px);
-  box-shadow: 2px 2px 0 var(--ink-black);
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
 }
 
 .quick_tool_btn:active {
   transform: translate(1px, 1px);
-  box-shadow: 0 0 0 var(--ink-black);
+  box-shadow: 0 0 0 transparent;
 }
 
 /* 元数据与流速栏 */
@@ -357,8 +357,8 @@ function onCopyMagnet() {
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   background: var(--paper-warm);
-  border: 1.5px solid var(--ink-black);
-  box-shadow: 1.5px 1.5px 0 var(--ink-black);
+  border: 1px solid var(--ink-black);
+  box-shadow: 1px 1px 0 var(--shadow-color);
   color: var(--ink-medium);
   font-size: 11.5px;
   font-weight: 700;
@@ -369,7 +369,8 @@ function onCopyMagnet() {
 .speed_pill.ul.is_active {
   background: #ffffff;
   color: var(--ink-black);
-  box-shadow: 2px 2px 0 var(--ink-black);
+  border-color: var(--ink-black);
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
 }
 
 .pill_icon {
@@ -386,11 +387,11 @@ function onCopyMagnet() {
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   background: var(--ink-black);
-  border: 1.5px solid var(--ink-black);
+  border: 1px solid var(--ink-black);
   color: #ffffff;
   font-weight: 800;
   font-size: 11.5px;
-  box-shadow: 1.5px 1.5px 0 var(--ink-medium);
+  box-shadow: 1px 1px 0 var(--shadow-color);
 }
 
 /* 等宽数字排版 */
@@ -412,8 +413,8 @@ function onCopyMagnet() {
   background: var(--paper-warm);
   padding: 6px 12px;
   border-radius: var(--radius-sm);
-  border: 2px solid var(--ink-black);
-  box-shadow: 2px 2px 0 var(--ink-black);
+  border: 1.5px solid var(--ink-black);
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
 }
 
 .task_retry_btn {
@@ -421,7 +422,7 @@ function onCopyMagnet() {
   flex-shrink: 0;
 }
 
-/* 按钮尺寸严格锁定与统一（带经典漫画硬阴影与下沉触感） */
+/* 按钮尺寸严格锁定与统一（柔和立体质感，消除死黑块） */
 .task_btn_play {
   width: 80px;
   min-width: 80px;
@@ -440,7 +441,7 @@ function onCopyMagnet() {
   flex-shrink: 0;
   font-weight: 800 !important;
   background: #ffffff !important;
-  border: 2px solid var(--ink-black) !important;
+  border: 1.5px solid var(--ink-black) !important;
   box-shadow: var(--shadow-comic-xs) !important;
   color: var(--ink-black) !important;
   display: inline-flex;
@@ -470,7 +471,7 @@ function onCopyMagnet() {
   align-items: center;
   justify-content: center;
   background: #ffffff !important;
-  border: 2px solid var(--ink-black) !important;
+  border: 1.5px solid var(--ink-black) !important;
   box-shadow: var(--shadow-comic-xs) !important;
   color: var(--ink-black) !important;
   font-size: 15px !important;

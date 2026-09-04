@@ -170,8 +170,8 @@ async function onRemove(task, deleteFiles) {
   font-weight: 800;
   color: var(--ink-black);
   background: #ffffff;
-  border: 1.5px solid var(--ink-black);
-  box-shadow: 2px 2px 0 var(--ink-black);
+  border: 1px solid var(--ink-black);
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
   padding: 2px 10px;
   border-radius: var(--radius-full);
 }
