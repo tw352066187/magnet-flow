@@ -9,8 +9,8 @@ export default defineConfig({
         output: {
           format: 'es',
         },
-        // webtorrent 含原生模块，禁止打进产物以免绝对路径写死
-        external: ['webtorrent', 'electron-mpv-video', 'electron-mpv-video/main'],
+        // electron-mpv-video 含原生模块，禁止打进产物以免绝对路径写死
+        external: ['electron-mpv-video', 'electron-mpv-video/main'],
       },
     },
   },

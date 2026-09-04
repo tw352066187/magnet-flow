@@ -1,51 +1,78 @@
-import { readFileSync } from 'node:fs'
-import WebTorrent from 'webtorrent'
+import { readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const magnet = process.argv[2]?.startsWith('magnet:')
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const rqbit = join(root, "resources", "bin", "rqbit.exe");
+const magnet = process.argv[2]?.startsWith("magnet:")
   ? process.argv[2]
-  : readFileSync(new URL('./test.magnet', import.meta.url), 'utf8').trim()
+  : readFileSync(new URL("./test.magnet", import.meta.url), "utf8").trim();
 
-const extraTrackers = [
-  'udp://tracker.opentrackr.org:1337/announce',
-  'udp://open.stealth.si:80/announce',
-  'udp://tracker.torrent.eu.org:451/announce',
-  'wss://tracker.openwebtorrent.com',
-]
-const enriched = extraTrackers.reduce((uri, tracker) => {
-  const encoded = encodeURIComponent(tracker)
-  return uri.includes(encoded) || uri.includes(tracker) ? uri : `${uri}&tr=${encoded}`
-}, magnet)
+const apiPort = 18031;
+const outputDir = join(root, ".rqbit-probe");
+const sessionDir = join(root, ".rqbit-probe-session");
 
-const client = new WebTorrent({ uploadLimit: 128 * 1024 })
-const torrent = client.add(enriched, { strategy: 'sequential', deselect: true })
+const proc = spawn(
+  rqbit,
+  [
+    "--http-api-listen-addr",
+    `127.0.0.1:${apiPort}`,
+    "server",
+    "start",
+    "--persistence-location",
+    sessionDir,
+    outputDir,
+  ],
+  { stdio: "ignore", windowsHide: true },
+);
 
-console.log('开始获取元数据…')
-
-torrent.on('infoHash', () => {
-  console.log('infoHash', torrent.infoHash)
-})
-
-const timer = setTimeout(() => {
-  console.error('元数据超时')
-  client.destroy(() => process.exit(2))
-}, 80_000)
-
-torrent.on('ready', () => {
-  clearTimeout(timer)
-  console.log('name', torrent.name)
-  console.log('files')
-  for (const file of torrent.files) {
-    console.log(`- ${file.name} (${file.length})`)
+async function waitHealth() {
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${apiPort}/`);
+      if (response.ok) {
+        return;
+      }
+    } catch {
+      // retry
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  client.destroy(() => process.exit(0))
-})
+  throw new Error("rqbit 启动超时");
+}
 
-torrent.on('warning', (warning) => {
-  console.log('warning', warning.message || warning)
-})
+async function main() {
+  await waitHealth();
+  console.log("开始获取元数据…");
+  const response = await fetch(
+    `http://127.0.0.1:${apiPort}/torrents?list_only=true`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "text/plain" },
+      body: magnet,
+    },
+  );
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.human_readable || `HTTP ${response.status}`);
+  }
+  const details = result.details || result;
+  console.log("infoHash", details.info_hash);
+  console.log("name", details.name);
+  console.log("files");
+  for (const file of details.files || []) {
+    console.log(`- ${file.name} (${file.length})`);
+  }
+}
 
-torrent.on('error', (error) => {
-  clearTimeout(timer)
-  console.error('error', error)
-  client.destroy(() => process.exit(1))
-})
+main()
+  .then(() => process.exit(0))
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  })
+  .finally(() => {
+    proc.kill();
+  });

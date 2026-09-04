@@ -10,7 +10,10 @@ const FILE_NAMES = {
 
 const DEFAULT_SETTINGS = {
   downloadPath: '',
-  uploadLimit: 128 * 1024,
+  uploadLimit: 1024 * 1024,
+  downloadLimit: -1,
+  listenPort: 4240,
+  socksProxy: '',
   deleteOnExit: false,
   playerPath: '',
 }

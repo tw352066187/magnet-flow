@@ -35,7 +35,7 @@
           <div>
             <div class="setting_label">上传速率限制</div>
             <div class="setting_desc">
-              限制 P2P 上行带宽占用，设为 0 表示不限速（默认 128 KB/s）
+              限制 P2P 上行带宽占用，设为 0 表示不限速（默认 1 MB/s）
             </div>
           </div>
           <a-input-number
@@ -51,6 +51,65 @@
           >
             <template #suffix>KB/s</template>
           </a-input-number>
+        </div>
+
+        <div class="setting_row">
+          <div>
+            <div class="setting_label">下载速率限制</div>
+            <div class="setting_desc">
+              限制 P2P 下行带宽占用，设为 0 表示不限速
+            </div>
+          </div>
+          <a-input-number
+            :model-value="
+              settingStore.settings.downloadLimit > 0
+                ? Math.round(settingStore.settings.downloadLimit / 1024)
+                : 0
+            "
+            :min="0"
+            :max="102400"
+            :step="64"
+            size="medium"
+            class="setting_number_input"
+            @change="onDownloadLimit"
+          >
+            <template #suffix>KB/s</template>
+          </a-input-number>
+        </div>
+
+        <div class="setting_row">
+          <div>
+            <div class="setting_label">BT 监听端口</div>
+            <div class="setting_desc">
+              固定端口有助于 UPnP 映射与被动入站连接（默认 4240）
+            </div>
+          </div>
+          <a-input-number
+            :model-value="settingStore.settings.listenPort || 4240"
+            :min="1024"
+            :max="65535"
+            :step="1"
+            size="medium"
+            class="setting_number_input"
+            @change="onListenPort"
+          />
+        </div>
+
+        <div class="setting_row">
+          <div>
+            <div class="setting_label">SOCKS5 代理</div>
+            <div class="setting_desc">
+              留空则自动检测 Clash / 系统代理；手动填写可覆盖自动检测
+            </div>
+          </div>
+          <a-input
+            :model-value="settingStore.settings.socksProxy || ''"
+            placeholder="留空自动检测"
+            allow-clear
+            size="medium"
+            class="setting_proxy_input"
+            @change="onSocksProxy"
+          />
         </div>
 
         <div class="setting_row">
@@ -136,6 +195,19 @@ function onUploadLimit(kb) {
   settingStore.update({ uploadLimit: Number(kb) * 1024 });
 }
 
+function onDownloadLimit(kb) {
+  const value = Number(kb);
+  settingStore.update({ downloadLimit: value > 0 ? value * 1024 : -1 });
+}
+
+function onListenPort(port) {
+  settingStore.update({ listenPort: Number(port) || 4240 });
+}
+
+function onSocksProxy(value) {
+  settingStore.update({ socksProxy: String(value || "").trim() });
+}
+
 async function pickPlayer() {
   const next = await window.magnetAPI.selectPlayer();
   settingStore.settings = next;
@@ -152,6 +224,10 @@ async function pickPlayer() {
 
 .setting_number_input {
   width: 170px;
+}
+
+.setting_proxy_input {
+  width: 280px;
 }
 
 .setting_players_area {

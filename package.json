@@ -8,11 +8,11 @@
   "homepage": "https://electron-vite.org",
   "scripts": {
     "start": "electron-vite preview",
-    "dev": "node scripts/ensure-mpv.mjs && electron-vite dev -- --no-sandbox --disable-gpu-sandbox",
+    "dev": "node scripts/ensure-mpv.mjs && node scripts/ensure-rqbit.mjs && electron-vite dev -- --no-sandbox --disable-gpu-sandbox",
     "setup:libmpv": "powershell -ExecutionPolicy Bypass -File scripts/setup-libmpv.ps1",
     "rebuild:mpv": "powershell -ExecutionPolicy Bypass -File scripts/rebuild-mpv.ps1",
     "build": "electron-vite build",
-    "postinstall": "electron-builder install-app-deps && node scripts/ensure-mpv.mjs",
+    "postinstall": "electron-builder install-app-deps && node scripts/ensure-mpv.mjs && node scripts/ensure-rqbit.mjs",
     "build:unpack": "pnpm build && electron-builder --dir",
     "build:win": "pnpm build && electron-builder --win"
   },
@@ -23,8 +23,7 @@
     "electron-mpv-video": "^0.1.1",
     "pinia": "^3.0.3",
     "vue": "^3.5.25",
-    "vue-router": "^4.5.1",
-    "webtorrent": "^2.8.4"
+    "vue-router": "^4.5.1"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.2",

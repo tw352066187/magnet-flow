@@ -80,6 +80,9 @@ app.whenReady().then(async () => {
   await initEngine({
     downloadPath: settings.downloadPath,
     uploadLimit: settings.uploadLimit,
+    downloadLimit: settings.downloadLimit,
+    listenPort: settings.listenPort,
+    socksProxy: settings.socksProxy,
     onBroadcast: createBroadcast(),
   });
 

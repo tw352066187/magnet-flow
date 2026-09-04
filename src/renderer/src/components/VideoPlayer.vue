@@ -281,7 +281,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["time", "fallback", "duration"]);
+const emit = defineEmits(["time", "fallback", "duration", "cache-duration"]);
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
@@ -323,6 +323,7 @@ const isHudPausedPermanent = ref(false);
 let hudTimer = null;
 
 let hideTimer = null;
+let cacheTimer = null;
 let appliedStart = false;
 let renderFallbackStage = 0;
 let lastNonMuteVolume = 0.8;
@@ -343,6 +344,33 @@ function playerEl() {
     return el;
   }
   return el.$el || null;
+}
+
+async function readCacheDuration() {
+  const el = playerEl();
+  if (!el?.getProperty) {
+    return 0;
+  }
+  try {
+    const raw = await el.getProperty("demuxer-cache-duration");
+    const value = Number(raw);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function startCachePolling() {
+  clearInterval(cacheTimer);
+  cacheTimer = setInterval(async () => {
+    const seconds = await readCacheDuration();
+    emit("cache-duration", seconds);
+  }, 500);
+}
+
+function stopCachePolling() {
+  clearInterval(cacheTimer);
+  cacheTimer = null;
 }
 
 function showHud(iconComp, text, duration = 650) {
@@ -423,6 +451,7 @@ async function openSource(url) {
     await el.open(url);
     startedPlayback.value = true;
     await el.setVolume(Math.round(volume.value * 100));
+    startCachePolling();
     await el.play();
     paused.value = false;
     hudVisible.value = false;
@@ -466,6 +495,7 @@ function onState(event) {
     startedPlayback.value = true;
     paused.value = false;
     buffering.value = false;
+    readCacheDuration().then((seconds) => emit("cache-duration", seconds));
   } else if (state.status === "Paused") {
     paused.value = true;
     if (!buffering.value && !failed.value && startedPlayback.value) {
@@ -792,12 +822,14 @@ onUnmounted(() => {
   document.removeEventListener("fullscreenchange", handleFullscreenChange);
   clearTimeout(hideTimer);
   clearTimeout(hudTimer);
+  stopCachePolling();
   playerEl()?.destroy?.();
 });
 
 defineExpose({
   getCurrentTime: () => currentTime.value || playerEl()?.currentTime || 0,
   getDuration: () => duration.value || playerEl()?.duration || 0,
+  getCacheDuration: readCacheDuration,
   setPlaybackRate,
   getEmbeddedSubtitleTracks,
   applySubtitleOption,

@@ -11,10 +11,10 @@ function extOf(name) {
 
 export function classifyFiles(files) {
   const mapped = files.map((file, index) => ({
-    index,
+    index: file.index ?? index,
     name: file.name,
-    path: file.path,
-    length: file.length,
+    path: file.path || file.name,
+    length: file.length || 0,
     ext: extOf(file.name),
   }))
 
@@ -30,11 +30,9 @@ export function pickDefaultVideo(files) {
   return videos[0] || null
 }
 
-export function buildStreamUrl(port, file) {
-  const raw = file.streamURL || `/webtorrent/${file._torrent.infoHash}/${String(file.path).replace(/\\/g, '/')}`
-  // webtorrent 服务端用 decodeURI，不能 encodeURIComponent（& 会变成 %26 导致 404）
-  const encoded = raw.split('/').map((part, index) => (index <= 2 ? part : encodeURI(part))).join('/')
-  return `http://127.0.0.1:${port}${encoded}`
+export function buildStreamUrl(apiPort, infoHash, fileIndex, fileName = '') {
+  const encodedName = fileName ? `/${encodeURIComponent(fileName)}` : ''
+  return `http://127.0.0.1:${apiPort}/torrents/${infoHash}/stream/${fileIndex}${encodedName}`
 }
 
 export function isHtml5Friendly(fileName = '') {

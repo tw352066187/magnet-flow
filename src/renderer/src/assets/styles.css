@@ -1485,11 +1485,21 @@ body {
   color: var(--ink-black) !important;
 }
 
+.arco-modal-title,
+.arco-modal-body {
+  color: var(--ink-black) !important;
+}
+
 .arco-popconfirm-popup-content {
   background: #ffffff !important;
   border: 1.5px solid var(--ink-black) !important;
   border-radius: var(--radius-md) !important;
   box-shadow: var(--shadow-comic) !important;
+  color: var(--ink-black) !important;
+}
+
+.arco-popconfirm-popup-content .arco-popconfirm-body,
+.arco-popconfirm-popup-content .arco-popconfirm-content {
   color: var(--ink-black) !important;
 }
 

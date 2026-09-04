@@ -24,7 +24,7 @@ diff --git a/native/mpv-addon/src/mpv_addon.cc b/native/mpv-addon/src/mpv_addon.
 index 46deaa65e65a7fc0f9ef4b5d7242b3998f479cb4..2a62cb6ea558b9f30d645450e38aa6a060d7f92e 100644
 --- a/native/mpv-addon/src/mpv_addon.cc
 +++ b/native/mpv-addon/src/mpv_addon.cc
-@@ -165,9 +165,24 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
+@@ -165,9 +165,25 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
      set_option("audio-display", "no");
      set_option("pause", "yes");
      set_option("keep-open", "yes");
@@ -36,7 +36,8 @@ index 46deaa65e65a7fc0f9ef4b5d7242b3998f479cb4..2a62cb6ea558b9f30d645450e38aa6a0
 +    set_option("user-agent", "MagnetFlow/1.0");
 +    set_option("cache-pause", "yes");
 +    set_option("cache-pause-initial", "yes");
-+    set_option("cache-pause-wait", "6");
++    set_option("cache-pause-wait", "1.5");
++    set_option("demuxer-max-back-bytes", "100MiB");
      const char* hwdec = std::getenv("MPV_HWDEC");
  #ifdef _WIN32
 -    set_option("hwdec", hwdec && hwdec[0] ? hwdec : "no");

@@ -202,7 +202,7 @@ const route = useRoute();
 const router = useRouter();
 const torrentStore = useTorrentStore();
 const settingStore = useSettingStore();
-const HEAD_BYTES = 2 * 1024 * 1024;
+const MIN_HEAD_BYTES = 256 * 1024;
 const HEAD_WAIT_MS = 20000;
 
 const playerRef = ref(null);
@@ -246,13 +246,12 @@ const canStartPlayer = computed(() => {
   if (task.status === "done") {
     return true;
   }
-  const headOk = (task.selectedDownloaded || 0) >= HEAD_BYTES;
-  // MP4 的 moov 在文件尾，片头够了也起不来，必须等尾部索引
+  const headOk = (task.selectedDownloaded || 0) >= MIN_HEAD_BYTES;
   if (task.html5Friendly) {
     return headOk && Boolean(task.tailReady);
   }
   if (waitedOut.value) {
-    return true;
+    return headOk;
   }
   return headOk;
 });
@@ -269,14 +268,10 @@ const waitTitle = computed(() => {
 
 const waitHint = computed(() => {
   if (current.value?.html5Friendly && !current.value?.tailReady) {
-    const done = current.value?.lastDone || 0;
-    const need = current.value?.lastNeed || 0;
-    return need
-      ? `正在拉取 MP4 文件尾部索引（${done}/${need}），完成后立即起播…`
-      : "正在拉取 MP4 文件尾部索引，完成后立即起播…";
+    return "正在拉取视频文件尾部索引，完成后即可解析时长与进度…";
   }
   if (current.value?.streamUrl) {
-    return "正在预缓冲前 2MB 数据以保证流畅起播…";
+    return "正在预缓冲视频数据，起播后由播放器继续积累缓存…";
   }
   return "正在获取元数据并建立点对点连接，请稍候…";
 });
@@ -294,7 +289,7 @@ const bufferProgress = computed(() => {
   if (task.streamUrl) {
     return Math.min(
       1,
-      Math.max(0, (task.selectedDownloaded || 0) / HEAD_BYTES),
+      Math.max(0, (task.selectedDownloaded || 0) / MIN_HEAD_BYTES),
     );
   }
   return 0;
@@ -310,14 +305,12 @@ const bufferDetailText = computed(() => {
     return "";
   }
   if (task.html5Friendly && !task.tailReady) {
-    const done = task.lastDone || 0;
-    const need = task.lastNeed || 0;
-    return need ? `尾部索引 ${done} / ${need} 块` : "拉取尾部索引中";
+    return "拉取尾部索引中";
   }
   if (task.streamUrl) {
     const downloaded = formatBytes(task.selectedDownloaded || 0);
-    const total = formatBytes(HEAD_BYTES);
-    return `片头缓存 ${downloaded} / ${total}`;
+    const total = formatBytes(MIN_HEAD_BYTES);
+    return `预缓冲 ${downloaded} / ${total}`;
   }
   return "连接网络节点中";
 });

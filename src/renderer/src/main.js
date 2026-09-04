@@ -10,7 +10,6 @@ import "@arco-design/web-vue/dist/arco.css";
 import "./assets/styles.css";
 
 defineMpvVideoElement();
-document.body.setAttribute("arco-theme", "dark");
 
 const app = createApp(App);
 app.use(ArcoVue);

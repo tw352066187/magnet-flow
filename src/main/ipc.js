@@ -10,6 +10,8 @@ import {
   listTasks,
   persistableTasks,
   applyUploadLimit,
+  applyDownloadLimit,
+  applySocksProxy,
   focusTorrent,
   unfocusTorrents,
   getTorrentLocation,
@@ -173,6 +175,14 @@ export function registerIpc(ipcMain) {
     saveSettings(settings);
     if (patch.uploadLimit != null) {
       applyUploadLimit(settings.uploadLimit);
+    }
+    if (patch.downloadLimit != null) {
+      applyDownloadLimit(settings.downloadLimit);
+    }
+    if (patch.socksProxy != null) {
+      applySocksProxy(settings.socksProxy).catch((error) => {
+        console.error("应用 SOCKS 代理失败", error);
+      });
     }
     return settings;
   });
