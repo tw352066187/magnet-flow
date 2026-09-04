@@ -314,7 +314,41 @@ export async function initEngine({ downloadPath, uploadLimit, onBroadcast }) {
   statsTimer = setInterval(pushUpdate, STATS_INTERVAL);
 }
 
-export async function addMagnet(
+// 后台等待元数据并选片，不阻塞 addMagnet 返回
+async function prepareTorrent(record, selectedFileIndex = -1) {
+  if (record._preparing) {
+    return;
+  }
+  record._preparing = true;
+  const torrent = record.torrent;
+
+  try {
+    await waitForReady(torrent, METADATA_TIMEOUT);
+  } catch (error) {
+    record.errorMessage = error.message;
+    pushUpdate();
+    return;
+  }
+
+  const defaultVideo = pickDefaultVideo(torrent.files);
+  if (!defaultVideo) {
+    record.errorMessage = "种子中没有可识别的视频文件";
+    record.status = "error";
+    pushUpdate();
+    return;
+  }
+
+  const fileIndex =
+    selectedFileIndex >= 0 ? selectedFileIndex : defaultVideo.index;
+  record.selectedFileIndex = fileIndex;
+  record.errorMessage = "";
+  prioritizeStreaming(torrent, fileIndex);
+  startTailPrefetch(record);
+  record.name = torrent.name;
+  pushUpdate();
+}
+
+export function addMagnet(
   magnetUri,
   { downloadPath, selectedFileIndex = -1 } = {},
 ) {
@@ -376,30 +410,7 @@ export async function addMagnet(
     pushUpdate();
   });
 
-  try {
-    await waitForReady(torrent, METADATA_TIMEOUT);
-  } catch (error) {
-    record.errorMessage = error.message;
-    pushUpdate();
-    return snapshotOf(record);
-  }
-
-  const defaultVideo = pickDefaultVideo(torrent.files);
-  if (!defaultVideo) {
-    record.errorMessage = "种子中没有可识别的视频文件";
-    record.status = "error";
-    pushUpdate();
-    return snapshotOf(record);
-  }
-
-  const fileIndex =
-    selectedFileIndex >= 0 ? selectedFileIndex : defaultVideo.index;
-  record.selectedFileIndex = fileIndex;
-  record.errorMessage = "";
-  prioritizeStreaming(torrent, fileIndex);
-  startTailPrefetch(record);
-  record.name = torrent.name;
-  pushUpdate();
+  prepareTorrent(record, selectedFileIndex);
   return snapshotOf(record);
 }
 

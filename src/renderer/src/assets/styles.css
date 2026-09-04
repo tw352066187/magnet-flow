@@ -875,17 +875,29 @@ body {
   filter: brightness(1.08);
 }
 
-.arco-textarea {
+.arco-textarea-wrapper {
   background: rgba(14, 17, 24, 0.8) !important;
   border: 1px solid var(--line) !important;
   border-radius: var(--radius-md) !important;
-  color: var(--text) !important;
   transition: all var(--transition-fast) !important;
 }
 
-.arco-textarea:focus-within {
+.arco-textarea-wrapper:hover {
+  border-color: var(--line-strong) !important;
+}
+
+.arco-textarea-wrapper.arco-textarea-focus,
+.arco-textarea-wrapper:focus-within {
   border-color: var(--accent) !important;
   box-shadow: 0 0 0 2px var(--accent-subtle) !important;
+}
+
+.arco-textarea {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  color: var(--text) !important;
 }
 
 .arco-select-view-single {
