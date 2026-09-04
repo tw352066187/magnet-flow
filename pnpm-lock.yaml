@@ -8,7 +8,7 @@ overrides:
   '@electron/get': 5.1.0
 
 patchedDependencies:
-  electron-mpv-video@0.1.1: f624c7b0ebeac07708b9ecfa39ac0c4115d904a527b1254a7a498ff1f15dd901
+  electron-mpv-video@0.1.1: de37c4cc9cc6ec05361cacce8b2b93a4ff8392dcf8410efa382ebe84d2942479
 
 importers:
 
@@ -25,7 +25,7 @@ importers:
         version: 4.0.0(electron@40.10.6)
       electron-mpv-video:
         specifier: ^0.1.1
-        version: 0.1.1(patch_hash=f624c7b0ebeac07708b9ecfa39ac0c4115d904a527b1254a7a498ff1f15dd901)
+        version: 0.1.1(patch_hash=de37c4cc9cc6ec05361cacce8b2b93a4ff8392dcf8410efa382ebe84d2942479)
       pinia:
         specifier: ^3.0.3
         version: 3.0.3(vue@3.5.42)
@@ -3053,7 +3053,7 @@ snapshots:
       - electron-builder-squirrel-windows
       - supports-color
 
-  electron-mpv-video@0.1.1(patch_hash=f624c7b0ebeac07708b9ecfa39ac0c4115d904a527b1254a7a498ff1f15dd901):
+  electron-mpv-video@0.1.1(patch_hash=de37c4cc9cc6ec05361cacce8b2b93a4ff8392dcf8410efa382ebe84d2942479):
     dependencies:
       node-addon-api: 8.9.2
       node-gyp: 11.0.0

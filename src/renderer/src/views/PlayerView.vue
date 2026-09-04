@@ -216,6 +216,7 @@ const lastPlaybackTime = ref(0);
 let saveTimer = null;
 let waitTimer = null;
 let stopBeforeUnload = null;
+let handleVisibilityChange = null;
 
 const infoHash = computed(() => String(route.params.infoHash || ""));
 const fileIndex = computed(() => Number(route.query.file || 0));
@@ -384,12 +385,26 @@ async function onSelectSubtitle(id) {
 }
 
 watch(
+  () => current.value?.streamUrl,
+  async (url) => {
+    waitedOut.value = false;
+    clearTimeout(waitTimer);
+    selectedSubtitle.value = "off";
+    localSubtitleOptions.value = [];
+    embeddedTracks.value = [];
+    if (url) {
+      waitTimer = setTimeout(() => {
+        waitedOut.value = true;
+      }, HEAD_WAIT_MS);
+    }
+  },
+  { immediate: true },
+);
+
+watch(
   () => canStartPlayer.value,
   async (ready) => {
     if (!ready) {
-      embeddedTracks.value = [];
-      localSubtitleOptions.value = [];
-      selectedSubtitle.value = "off";
       return;
     }
     await refreshEmbeddedTracks();
@@ -408,20 +423,6 @@ watch(
       infoHash.value,
       fileIndex.value,
     );
-  },
-  { immediate: true },
-);
-
-watch(
-  () => current.value?.streamUrl,
-  (url) => {
-    waitedOut.value = false;
-    clearTimeout(waitTimer);
-    if (url) {
-      waitTimer = setTimeout(() => {
-        waitedOut.value = true;
-      }, HEAD_WAIT_MS);
-    }
   },
   { immediate: true },
 );
@@ -527,7 +528,11 @@ function onTime(currentTime, total) {
     duration.value = total;
   }
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => persistHistory(), 800);
+  saveTimer = setTimeout(() => persistHistory(), 400);
+}
+
+function handlePageHide() {
+  flushHistorySync();
 }
 
 async function onUnsupported() {
@@ -571,12 +576,25 @@ watch(
 );
 
 onMounted(() => {
+  window.__flushPlayerHistory = flushHistorySync;
   stopBeforeUnload = () => flushHistorySync();
+  handleVisibilityChange = () => {
+    if (document.visibilityState === "hidden") {
+      flushHistorySync();
+    }
+  };
   window.addEventListener("beforeunload", stopBeforeUnload);
+  window.addEventListener("pagehide", handlePageHide);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
 });
 
 onBeforeUnmount(() => {
+  delete window.__flushPlayerHistory;
   window.removeEventListener("beforeunload", stopBeforeUnload);
+  window.removeEventListener("pagehide", handlePageHide);
+  if (handleVisibilityChange) {
+    document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }
   torrentStore.unfocusTorrents();
   clearTimeout(waitTimer);
   clearTimeout(saveTimer);
@@ -622,7 +640,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  line-height: 1.25;
   letter-spacing: 0.01em;
   width: 100%;
 }
@@ -633,7 +650,7 @@ onBeforeUnmount(() => {
   align-self: flex-start;
   width: fit-content;
   gap: 7px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink-medium);
   background: #ffffff;

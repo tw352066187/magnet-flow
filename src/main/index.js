@@ -25,6 +25,21 @@ app.commandLine.appendSwitch("ignore-gpu-blocklist");
 const mpv = createMpvMain();
 let isQuitting = false;
 
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    const mainWindow = BrowserWindow.getAllWindows()[0];
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) {
+        mainWindow.restore();
+      }
+      mainWindow.focus();
+    }
+  });
+}
+
 function createWindow() {
   const mainWindow = new BrowserWindow({
     width: 1280,
@@ -67,6 +82,10 @@ function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) {
+    return;
+  }
+
   electronApp.setAppUserModelId("com.magnetflow.app");
 
   app.on("browser-window-created", (_, window) => {
@@ -77,14 +96,18 @@ app.whenReady().then(async () => {
   saveSettings(settings);
   setSettings(settings);
 
-  await initEngine({
-    downloadPath: settings.downloadPath,
-    uploadLimit: settings.uploadLimit,
-    downloadLimit: settings.downloadLimit,
-    listenPort: settings.listenPort,
-    socksProxy: settings.socksProxy,
-    onBroadcast: createBroadcast(),
-  });
+  try {
+    await initEngine({
+      downloadPath: settings.downloadPath,
+      uploadLimit: settings.uploadLimit,
+      downloadLimit: settings.downloadLimit,
+      listenPort: settings.listenPort,
+      socksProxy: settings.socksProxy,
+      onBroadcast: createBroadcast(),
+    });
+  } catch (error) {
+    console.error("[engine] 初始化失败", error);
+  }
 
   registerIpc(ipcMain);
   createWindow();

@@ -1,6 +1,7 @@
-import { spawn } from "node:child_process";
+import { spawn, execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
+import { createSocket } from "node:dgram";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { RqbitClient } from "./rqbit-client.js";
@@ -70,6 +71,56 @@ async function pickFreePort(preferred = 0) {
       server.close(() => resolve(port));
     });
   });
+}
+
+function canBindUdpPort(port) {
+  return new Promise((resolve) => {
+    const socket = createSocket("udp4");
+    socket.once("error", () => {
+      socket.close();
+      resolve(false);
+    });
+    socket.bind(port, "0.0.0.0", () => {
+      socket.close(() => resolve(true));
+    });
+  });
+}
+
+async function pickFreeUdpPort(preferred = 4240) {
+  if (await canBindUdpPort(preferred)) {
+    return preferred;
+  }
+  for (let offset = 1; offset <= 50; offset += 1) {
+    const candidate = preferred + offset;
+    if (candidate > 65530) {
+      break;
+    }
+    if (await canBindUdpPort(candidate)) {
+      return candidate;
+    }
+  }
+  throw new Error(`无法找到可用 BitTorrent 端口（${preferred} 起）`);
+}
+
+function killStaleRqbitProcesses() {
+  if (process.platform !== "win32") {
+    return;
+  }
+  try {
+    execSync("taskkill /F /IM rqbit.exe /T", { stdio: "ignore" });
+    console.warn("[rqbit] 已结束残留的 rqbit 进程");
+  } catch {
+    // 没有残留进程
+  }
+}
+
+async function ensureListenPort() {
+  const preferred = listenPort || 4240;
+  const available = await pickFreeUdpPort(preferred);
+  if (available !== preferred) {
+    console.warn(`[rqbit] 端口 ${preferred} 被占用，改用 ${available}`);
+  }
+  listenPort = available;
 }
 
 function buildArgs({
@@ -178,6 +229,15 @@ function scheduleRestart() {
 }
 
 async function startProcess() {
+  if (child && !child.killed) {
+    await stopRqbit();
+    shuttingDown = false;
+  }
+
+  killStaleRqbitProcesses();
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await ensureListenPort();
+
   const binary = resolveRqbitBinary();
   apiPort = await pickFreePort();
   resolvedSocksProxy = await resolveSocksProxy(socksProxyManual);

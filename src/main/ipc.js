@@ -78,6 +78,16 @@ function upsertHistoryItem(item) {
   return next;
 }
 
+function removeHistoryByInfoHash(infoHash) {
+  const hash = String(infoHash || "").toLowerCase();
+  const next = loadHistory().filter(
+    (entry) => String(entry.infoHash || "").toLowerCase() !== hash,
+  );
+  saveHistory(next);
+  broadcastHistoryUpdate(next);
+  return next;
+}
+
 export function setMainWindow(win) {
   mainWindow = win;
 }
@@ -143,6 +153,7 @@ export function registerIpc(ipcMain) {
   ipcMain.handle("torrent:unfocus", () => unfocusTorrents());
   ipcMain.handle("torrent:remove", async (_event, infoHash, deleteFiles) => {
     const result = await removeTorrent(infoHash, deleteFiles);
+    removeHistoryByInfoHash(infoHash);
     persistTasks();
     return result;
   });

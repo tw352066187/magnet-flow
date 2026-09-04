@@ -328,6 +328,8 @@ let appliedStart = false;
 let renderFallbackStage = 0;
 let lastNonMuteVolume = 0.8;
 let isDraggingSeek = false;
+let sourceToken = 0;
+let lastPlaybackTime = 0;
 
 const playedRatio = computed(() => {
   return duration.value > 0
@@ -428,12 +430,14 @@ function isProbeError(error) {
 }
 
 async function openSource(url) {
+  const token = ++sourceToken;
   await nextTick();
   const el = playerEl();
   if (!url) {
     return;
   }
   startedPlayback.value = false;
+  lastPlaybackTime = 0;
   if (!el || typeof el.open !== "function") {
     failed.value = true;
     buffering.value = false;
@@ -449,14 +453,24 @@ async function openSource(url) {
   playbackRate.value = 1;
   try {
     await el.open(url);
+    if (token !== sourceToken) {
+      return;
+    }
     startedPlayback.value = true;
     await el.setVolume(Math.round(volume.value * 100));
     startCachePolling();
     await el.play();
+    if (token !== sourceToken) {
+      return;
+    }
     paused.value = false;
+    buffering.value = false;
     hudVisible.value = false;
     isHudPausedPermanent.value = false;
   } catch (error) {
+    if (token !== sourceToken) {
+      return;
+    }
     console.error(error);
     failed.value = true;
     buffering.value = false;
@@ -478,6 +492,15 @@ function onState(event) {
   const state = event.detail || {};
   if (Number.isFinite(state.time)) {
     currentTime.value = state.time;
+    if (
+      state.time > 0 &&
+      state.time > lastPlaybackTime + 0.01 &&
+      !paused.value &&
+      startedPlayback.value
+    ) {
+      buffering.value = false;
+    }
+    lastPlaybackTime = state.time;
   }
   if (Number.isFinite(state.duration) && state.duration > 0) {
     duration.value = state.duration;
@@ -503,7 +526,7 @@ function onState(event) {
         showHud(IconPause, "暂停", 0);
       }
     }
-  } else if (state.status === "Opening" || state.status === "Loaded") {
+  } else if (state.status === "Opening") {
     buffering.value = true;
   }
   emit("time", currentTime.value, duration.value);
@@ -736,6 +759,7 @@ async function applySubtitleOption(option) {
   }
   if (option.source === "embedded") {
     await el.runCommand(["set", "sid", String(option.trackId)]);
+    await el.runCommand(["set", "sub-visibility", "yes"]);
     return;
   }
   const source = option.streamUrl || option.filePath;
@@ -743,7 +767,8 @@ async function applySubtitleOption(option) {
     return;
   }
   await el.runCommand(["set", "sid", "no"]);
-  await el.runCommand(["sub-add", source]);
+  await el.runCommand(["sub-add", source, "select"]);
+  await el.runCommand(["set", "sub-visibility", "yes"]);
 }
 
 function toggleFullscreen() {

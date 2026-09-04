@@ -3,7 +3,6 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { is } from "@electron-toolkit/utils";
 import icon from "../../resources/icon.png?asset";
-import { getMainWindow } from "./ipc.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const preloadPath = fileURLToPath(
@@ -13,11 +12,51 @@ const preloadPath = fileURLToPath(
 let playerWindow = null;
 let mpv = null;
 
+async function flushPlayerHistory(window) {
+  if (!window || window.isDestroyed() || window.webContents.isDestroyed()) {
+    return;
+  }
+  try {
+    await window.webContents.executeJavaScript(
+      'typeof window.__flushPlayerHistory === "function" && window.__flushPlayerHistory()',
+      true,
+    );
+  } catch {
+    // 页面可能正在卸载
+  }
+}
+
+async function destroyPlayerWindow(window) {
+  if (!window || window.isDestroyed()) {
+    return;
+  }
+  if (window._mpvDetaching) {
+    return;
+  }
+  window._mpvDetaching = true;
+  if (playerWindow === window) {
+    playerWindow = null;
+  }
+
+  await flushPlayerHistory(window);
+
+  try {
+    await mpv?.detachWindow(window);
+  } catch (error) {
+    console.error("[player] 销毁 mpv 会话失败", error);
+  }
+
+  if (!window.isDestroyed()) {
+    window.destroy();
+  }
+}
+
 function buildPlayerRoute(infoHash, fileIndex) {
   return `/player/${infoHash}?file=${fileIndex}&popup=1`;
 }
 
 async function loadPlayerRoute(window, infoHash, fileIndex) {
+  await flushPlayerHistory(window);
   const route = buildPlayerRoute(infoHash, fileIndex);
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
     await window.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${route}`);
@@ -29,7 +68,6 @@ async function loadPlayerRoute(window, infoHash, fileIndex) {
 }
 
 function createPlayerWindow() {
-  const mainWindow = getMainWindow();
   const window = new BrowserWindow({
     width: 1100,
     height: 720,
@@ -38,7 +76,6 @@ function createPlayerWindow() {
     show: false,
     autoHideMenuBar: true,
     title: "MagnetFlow 播放",
-    parent: mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined,
     icon,
     webPreferences: {
       preload: preloadPath,
@@ -58,13 +95,7 @@ function createPlayerWindow() {
       return;
     }
     event.preventDefault();
-    window._mpvDetaching = true;
-    playerWindow = null;
-    void mpv?.detachWindow(window).finally(() => {
-      if (!window.isDestroyed()) {
-        window.destroy();
-      }
-    });
+    void destroyPlayerWindow(window);
   });
 
   window.on("closed", () => {
@@ -100,23 +131,7 @@ export async function closePlayerWindow() {
   if (!playerWindow || playerWindow.isDestroyed()) {
     return;
   }
-
-  const window = playerWindow;
-  if (window._mpvDetaching) {
-    return;
-  }
-  window._mpvDetaching = true;
-  playerWindow = null;
-
-  try {
-    await mpv?.detachWindow(window);
-  } catch (error) {
-    console.error("[player] 销毁 mpv 会话失败", error);
-  }
-
-  if (!window.isDestroyed()) {
-    window.destroy();
-  }
+  await destroyPlayerWindow(playerWindow);
 }
 
 export function getPlayerWindow() {

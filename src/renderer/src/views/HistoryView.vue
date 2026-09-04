@@ -28,50 +28,48 @@
       <article
         v-for="item in settingStore.history"
         :key="`${item.infoHash}-${item.fileIndex}`"
-        class="history_card"
+        class="history_card task_card"
       >
-        <div class="history_card_main">
-          <div class="task_main_col">
-            <div class="task_title_row">
-              <span class="task_file_badge">历史</span>
-              <span class="task_name" :title="item.fileName || item.name">
-                {{ item.fileName || item.name }}
-              </span>
-            </div>
-
-            <div class="task_progress_wrap">
-              <a-progress
-                :percent="getProgressPercent(item)"
-                :show-text="false"
-                size="small"
-              />
-            </div>
-
-            <div class="task_meta_grid">
-              <div class="task_meta_item">
-                <icon-play-circle />
-                <span
-                  >进度: {{ formatDuration(item.currentTime) }} /
-                  {{ formatDuration(item.duration) }}</span
-                >
-              </div>
-              <div class="task_meta_item history_percent">
-                <span>{{ (getProgressPercent(item) * 100).toFixed(0) }}%</span>
-              </div>
-            </div>
+        <div class="task_main_col">
+          <div class="task_title_row">
+            <span class="task_file_badge">历史</span>
+            <span class="task_name" :title="item.fileName || item.name">
+              {{ item.fileName || item.name }}
+            </span>
           </div>
 
-          <div class="task_actions">
-            <a-button
-              type="primary"
-              size="medium"
-              class="task_btn_play"
-              @click="resume(item)"
-            >
-              <template #icon><icon-play-arrow /></template>
-              继续播放
-            </a-button>
+          <div class="task_progress_wrap">
+            <a-progress
+              :percent="getProgressPercent(item)"
+              :show-text="false"
+              size="small"
+            />
           </div>
+
+          <div class="task_meta_grid">
+            <div class="task_meta_item">
+              <icon-play-circle />
+              <span
+                >进度: {{ formatDuration(item.currentTime) }} /
+                {{ formatDuration(item.duration) }}</span
+              >
+            </div>
+            <div class="task_meta_item history_percent">
+              <span>{{ (getProgressPercent(item) * 100).toFixed(0) }}%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="task_actions history_actions">
+          <a-button
+            type="primary"
+            size="medium"
+            class="history_resume_btn"
+            @click="resume(item)"
+          >
+            <template #icon><icon-play-arrow /></template>
+            继续播放
+          </a-button>
         </div>
       </article>
     </div>
@@ -147,5 +145,15 @@ async function resume(item) {
   color: var(--ink-black);
   font-weight: 800;
   font-family: monospace;
+}
+
+.history_actions {
+  width: auto !important;
+  min-width: 112px;
+}
+
+.history_resume_btn {
+  min-width: 112px;
+  font-weight: 800 !important;
 }
 </style>

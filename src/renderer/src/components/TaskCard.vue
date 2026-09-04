@@ -238,17 +238,17 @@ function onCopyMagnet() {
   align-items: center;
   gap: 4px;
   opacity: 0;
-  transform: translateX(-4px);
-  transition:
-    opacity var(--transition-fast),
-    transform var(--transition-fast);
+  transform: translateY(4px);
   flex-shrink: 0;
   margin-left: auto;
+  transition:
+    opacity var(--anim-pop-duration) var(--ease-pop),
+    transform var(--anim-pop-duration) var(--ease-pop);
 }
 
 .task_card:hover .task_quick_tools {
   opacity: 1;
-  transform: translateX(0);
+  transform: translateY(0);
 }
 
 .quick_tool_btn {
@@ -265,23 +265,19 @@ function onCopyMagnet() {
   cursor: pointer;
   font-size: 13px;
   box-shadow: 1px 1px 0 var(--shadow-color);
-  transform-origin: center center;
   transition:
-    transform var(--transition-rubber),
-    background var(--transition-fast),
-    box-shadow var(--transition-rubber);
+    box-shadow var(--anim-pop-duration) var(--ease-pop),
+    background var(--transition-fast);
 }
 
 .quick_tool_btn:hover {
   background: #ffffff;
-  transform: translateY(-1px);
-  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
+  box-shadow: 2px 2px 0 var(--shadow-color);
 }
 
 .quick_tool_btn:active {
-  transform: translateY(1px);
   box-shadow: 0 0 0 transparent;
-  transition-duration: 80ms;
+  transition-duration: 0.12s;
 }
 
 /* 元数据与流速栏 */
@@ -452,24 +448,20 @@ function onCopyMagnet() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transform-origin: center center;
   transition:
-    transform var(--transition-rubber),
+    box-shadow var(--anim-pop-duration) var(--ease-pop),
     background 120ms ease,
-    border-color 120ms ease,
-    box-shadow var(--transition-rubber) !important;
+    border-color 120ms ease !important;
 }
 
 .task_btn_secondary:hover:not(:disabled) {
   background: var(--paper-warm) !important;
-  transform: translateY(-1px) !important;
-  box-shadow: var(--shadow-comic-sm) !important;
+  box-shadow: var(--shadow-comic) !important;
 }
 
 .task_btn_secondary:active:not(:disabled) {
-  transform: translateY(1px) !important;
   box-shadow: var(--shadow-comic-press) !important;
-  transition-duration: 80ms !important;
+  transition-duration: 0.12s !important;
 }
 
 .task_btn_delete {
@@ -486,23 +478,19 @@ function onCopyMagnet() {
   box-shadow: var(--shadow-comic-xs) !important;
   color: var(--ink-black) !important;
   font-size: 15px !important;
-  transform-origin: center center;
   transition:
-    transform var(--transition-rubber),
+    box-shadow var(--anim-pop-duration) var(--ease-pop),
     background 120ms ease,
-    border-color 120ms ease,
-    box-shadow var(--transition-rubber) !important;
+    border-color 120ms ease !important;
 }
 
 .task_btn_delete:hover {
   background: var(--paper-warm) !important;
-  transform: translateY(-1px) !important;
-  box-shadow: var(--shadow-comic-sm) !important;
+  box-shadow: var(--shadow-comic) !important;
 }
 
 .task_btn_delete:active {
-  transform: translateY(1px) !important;
   box-shadow: var(--shadow-comic-press) !important;
-  transition-duration: 80ms !important;
+  transition-duration: 0.12s !important;
 }
 </style>

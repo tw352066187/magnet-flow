@@ -1,8 +1,79 @@
+diff --git a/dist/main/mpv-service.js b/dist/main/mpv-service.js
+index 7b27f7f325d3428734ca4ce202743497b37531e7..f02daabbee911140706b8193d7a82cf31d445043 100644
+--- a/dist/main/mpv-service.js
++++ b/dist/main/mpv-service.js
+@@ -14,6 +14,8 @@ const IPC_CHANNELS = [
+     'player:set-volume',
+     'player:set-render-size',
+     'player:set-render-pipeline',
++    'player:run-command',
++    'player:get-property',
+     'player:destroy',
+ ];
+ const require = createRequire(import.meta.url);
+@@ -139,6 +141,20 @@ class PlayerSession {
+         this.renderSize = size;
+         this.queueFrame();
+     }
++    runCommand(args) {
++        this.assertAlive();
++        if (!Array.isArray(args)) {
++            throw new TypeError('args must be an array');
++        }
++        this.player.runCommand(args);
++    }
++    getProperty(name) {
++        this.assertAlive();
++        if (typeof name !== 'string' || name.length === 0) {
++            throw new TypeError('name must be a non-empty string');
++        }
++        return this.player.getProperty(name);
++    }
+     async setRenderPipeline(nextPipeline) {
+         this.assertAlive();
+         if (nextPipeline === 'shared-texture' && !supportsSharedTexturePipeline()) {
+@@ -465,6 +481,8 @@ class MpvMainService {
+         electron.ipcMain.handle(channel('player:set-volume'), async (event, id, value) => this.getOwnedSession(event, id).setVolume(finiteNumber(value, 'volume')));
+         electron.ipcMain.handle(channel('player:set-render-size'), async (event, id, size) => this.getOwnedSession(event, id).setRenderSize(normalizeRenderSize(size)));
+         electron.ipcMain.handle(channel('player:set-render-pipeline'), async (event, id, pipeline) => this.getOwnedSession(event, id).setRenderPipeline(normalizePipeline(pipeline)));
++        electron.ipcMain.handle(channel('player:run-command'), async (event, id, args) => this.getOwnedSession(event, id).runCommand(args));
++        electron.ipcMain.handle(channel('player:get-property'), async (event, id, name) => this.getOwnedSession(event, id).getProperty(name));
+         electron.ipcMain.handle(channel('player:destroy'), async (event, id) => this.getOwnedSession(event, id).destroy());
+     }
+ }
+diff --git a/dist/preload/index.cjs b/dist/preload/index.cjs
+index d1d823b479b636be4f5e8ab1a673ec0843df4473..6f20eaa70bad8bfa0b244f6e17431b40b84f00a0 100644
+--- a/dist/preload/index.cjs
++++ b/dist/preload/index.cjs
+@@ -86,6 +86,8 @@ function createPlayerSession(id) {
+         setVolume: (value) => electron.ipcRenderer.invoke(channel('player:set-volume'), id, value),
+         setRenderSize: (width, height) => electron.ipcRenderer.invoke(channel('player:set-render-size'), id, { width, height }),
+         setRenderMode: (mode) => electron.ipcRenderer.invoke(channel('player:set-render-pipeline'), id, pipelineForRenderMode(mode)),
++        runCommand: (args) => electron.ipcRenderer.invoke(channel('player:run-command'), id, args),
++        getProperty: (name) => electron.ipcRenderer.invoke(channel('player:get-property'), id, name),
+         destroy: async () => {
+             if (destroyed)
+                 return;
 diff --git a/dist/renderer/mpv-video.js b/dist/renderer/mpv-video.js
-index 355f95b63213e4dd54b38ed060c4a5170aef7245..fd2fba26b278b73c31edf110e4038f7f87f18f24 100644
+index 355f95b63213e4dd54b38ed060c4a5170aef7245..4ae0ec6b547a6e4c082f7f4def87d73d11f90c6b 100644
 --- a/dist/renderer/mpv-video.js
 +++ b/dist/renderer/mpv-video.js
-@@ -567,8 +567,15 @@ export class MpvVideoElement extends HTMLElement {
+@@ -401,6 +401,14 @@ export class MpvVideoElement extends HTMLElement {
+         await this.ensureReady();
+         await this.player?.seek(seconds);
+     }
++    async runCommand(args) {
++        await this.ensureReady();
++        await this.player?.runCommand(args);
++    }
++    async getProperty(name) {
++        await this.ensureReady();
++        return await this.player?.getProperty(name);
++    }
+     async setVolume(value) {
+         await this.ensureReady();
+         const volume = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 80;
+@@ -567,8 +575,15 @@ export class MpvVideoElement extends HTMLElement {
      updateRenderSize() {
          const rect = this.getBoundingClientRect();
          const ratio = window.devicePixelRatio || 1;
@@ -21,10 +92,27 @@ index 355f95b63213e4dd54b38ed060c4a5170aef7245..fd2fba26b278b73c31edf110e4038f7f
          this.webglRenderer?.resize(width, height);
          this.sharedRenderer?.resize(width, height);
 diff --git a/native/mpv-addon/src/mpv_addon.cc b/native/mpv-addon/src/mpv_addon.cc
-index 46deaa65e65a7fc0f9ef4b5d7242b3998f479cb4..2a62cb6ea558b9f30d645450e38aa6a060d7f92e 100644
+index 46deaa65e65a7fc0f9ef4b5d7242b3998f479cb4..ce2470871914d64a7f8d605ac5a5bd3fd507f05b 100644
 --- a/native/mpv-addon/src/mpv_addon.cc
 +++ b/native/mpv-addon/src/mpv_addon.cc
-@@ -165,9 +165,25 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
+@@ -23,6 +23,7 @@
+ #include <atomic>
+ #include <cstdlib>
+ #include <cstring>
++#include <iomanip>
+ #include <mutex>
+ #include <sstream>
+ #include <string>
+@@ -137,6 +138,8 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
+       InstanceMethod("renderFrame", &MpvPlayer::RenderFrame),
+       InstanceMethod("renderSharedTexture", &MpvPlayer::RenderSharedTexture),
+       InstanceMethod("pollEvents", &MpvPlayer::PollEvents),
++      InstanceMethod("runCommand", &MpvPlayer::RunCommand),
++      InstanceMethod("getProperty", &MpvPlayer::GetProperty),
+       InstanceMethod("destroy", &MpvPlayer::Destroy),
+     });
+     exports.Set("MpvPlayer", ctor);
+@@ -165,9 +168,25 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
      set_option("audio-display", "no");
      set_option("pause", "yes");
      set_option("keep-open", "yes");
@@ -51,6 +139,118 @@ index 46deaa65e65a7fc0f9ef4b5d7242b3998f479cb4..2a62cb6ea558b9f30d645450e38aa6a0
  #else
      set_option("hwdec", hwdec && hwdec[0] ? hwdec : "auto-safe");
  #endif
+@@ -359,6 +378,111 @@ class MpvPlayer : public Napi::ObjectWrap<MpvPlayer> {
+     return env.Undefined();
+   }
+ 
++  Napi::Value RunCommand(const Napi::CallbackInfo& info) {
++    Napi::Env env = info.Env();
++    if (info.Length() < 1 || !info[0].IsArray()) {
++      Napi::TypeError::New(env, "runCommand(args) requires a string array").ThrowAsJavaScriptException();
++      return env.Undefined();
++    }
++    Napi::Array arr = info[0].As<Napi::Array>();
++    std::vector<std::string> args;
++    args.reserve(arr.Length());
++    for (uint32_t i = 0; i < arr.Length(); i++) {
++      Napi::Value item = arr.Get(i);
++      if (!item.IsString()) {
++        Napi::TypeError::New(env, "runCommand args must be strings").ThrowAsJavaScriptException();
++        return env.Undefined();
++      }
++      args.push_back(item.As<Napi::String>().Utf8Value());
++    }
++    int ret = command(args);
++    if (ret < 0) throw_mpv_error(env, "runCommand", ret);
++    return env.Undefined();
++  }
++
++  static std::string json_escape(const std::string& value) {
++    std::ostringstream out;
++    for (char ch : value) {
++      switch (ch) {
++        case '"': out << "\\\""; break;
++        case '\\': out << "\\\\"; break;
++        case '\b': out << "\\b"; break;
++        case '\f': out << "\\f"; break;
++        case '\n': out << "\\n"; break;
++        case '\r': out << "\\r"; break;
++        case '\t': out << "\\t"; break;
++        default:
++          if (static_cast<unsigned char>(ch) < 0x20) {
++            out << "\\u" << std::hex << std::setw(4) << std::setfill('0') << static_cast<int>(ch);
++          } else {
++            out << ch;
++          }
++      }
++    }
++    return out.str();
++  }
++
++  static std::string node_to_json(const mpv_node& node) {
++    switch (node.format) {
++      case MPV_FORMAT_STRING:
++        return "\"" + json_escape(node.u.string ? node.u.string : "") + "\"";
++      case MPV_FORMAT_FLAG:
++        return node.u.flag ? "true" : "false";
++      case MPV_FORMAT_INT64:
++        return std::to_string(node.u.int64);
++      case MPV_FORMAT_DOUBLE: {
++        std::ostringstream out;
++        out << node.u.double_;
++        return out.str();
++      }
++      case MPV_FORMAT_NODE_ARRAY: {
++        std::ostringstream out;
++        out << "[";
++        mpv_node_list* list = node.u.list;
++        if (list) {
++          for (int i = 0; i < list->num; i++) {
++            if (i > 0) out << ",";
++            out << node_to_json(list->values[i]);
++          }
++        }
++        out << "]";
++        return out.str();
++      }
++      case MPV_FORMAT_NODE_MAP: {
++        std::ostringstream out;
++        out << "{";
++        mpv_node_list* list = node.u.list;
++        if (list) {
++          for (int i = 0; i < list->num; i++) {
++            if (i > 0) out << ",";
++            const char* key = list->keys && list->keys[i] ? list->keys[i] : "";
++            out << "\"" << json_escape(key) << "\":";
++            out << node_to_json(list->values[i]);
++          }
++        }
++        out << "}";
++        return out.str();
++      }
++      default:
++        return "null";
++    }
++  }
++
++  Napi::Value GetProperty(const Napi::CallbackInfo& info) {
++    Napi::Env env = info.Env();
++    if (info.Length() < 1 || !info[0].IsString()) {
++      Napi::TypeError::New(env, "getProperty(name) requires a string").ThrowAsJavaScriptException();
++      return env.Undefined();
++    }
++    std::string name = info[0].As<Napi::String>().Utf8Value();
++    mpv_node node;
++    int ret = mpv_get_property(handle_, name.c_str(), MPV_FORMAT_NODE, &node);
++    if (ret < 0) throw_mpv_error(env, "getProperty", ret);
++    std::string json = node_to_json(node);
++    mpv_free_node_contents(&node);
++    return Napi::String::New(env, json);
++  }
++
+   Napi::Value SetUpdateCallback(const Napi::CallbackInfo& info) {
+     Napi::Env env = info.Env();
+     if (update_callback_) {
 diff --git a/package.json b/package.json
 index 5d6880e9e6ad1267612dc55a45ac6dcef1f08e37..01f4b652ec762dee18fcda57e4575dc0d7b0e31e 100644
 --- a/package.json
