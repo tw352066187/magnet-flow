@@ -74,6 +74,14 @@
       <div v-if="task.errorMessage" class="task_error_alert">
         <icon-exclamation-circle-fill />
         <span>{{ task.errorMessage }}</span>
+        <a-button
+          size="mini"
+          type="outline"
+          class="task_retry_btn"
+          @click="$emit('retry', task)"
+        >
+          重试
+        </a-button>
       </div>
     </div>
 
@@ -151,7 +159,7 @@ const props = defineProps({
   },
 });
 
-defineEmits(["play", "pause", "resume", "remove", "open-folder"]);
+defineEmits(["play", "pause", "resume", "remove", "open-folder", "retry"]);
 
 const statusText = computed(
   () => STATUS_TEXT[props.task.status] || props.task.status,
@@ -296,5 +304,10 @@ const fileExt = computed(() => {
   padding: 6px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.task_retry_btn {
+  margin-left: auto;
+  flex-shrink: 0;
 }
 </style>

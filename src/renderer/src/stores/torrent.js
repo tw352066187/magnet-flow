@@ -58,6 +58,12 @@ export const useTorrentStore = defineStore("torrent", () => {
     return task;
   }
 
+  async function retryTorrent(infoHash) {
+    const task = await window.magnetAPI.retryTorrent(infoHash);
+    upsert(task);
+    return task;
+  }
+
   async function removeTorrent(infoHash, deleteFiles) {
     await window.magnetAPI.removeTorrent(infoHash, deleteFiles);
     tasks.value = tasks.value.filter((item) => item.infoHash !== infoHash);
@@ -106,6 +112,7 @@ export const useTorrentStore = defineStore("torrent", () => {
     addMagnet,
     pauseTorrent,
     resumeTorrent,
+    retryTorrent,
     removeTorrent,
     selectFile,
     focusTorrent,

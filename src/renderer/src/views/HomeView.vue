@@ -35,6 +35,7 @@
           @resume="onResume"
           @remove="onRemove"
           @open-folder="onOpenFolder"
+          @retry="onRetry"
         />
       </div>
     </div>
@@ -102,6 +103,15 @@ async function onResume(task) {
     await torrentStore.resumeTorrent(task.infoHash);
   } catch (error) {
     Message.error(error.message || "恢复失败");
+  }
+}
+
+async function onRetry(task) {
+  try {
+    await torrentStore.retryTorrent(task.infoHash);
+    Message.info("正在重新连接并获取元数据…");
+  } catch (error) {
+    Message.error(error.message || "重试失败");
   }
 }
 

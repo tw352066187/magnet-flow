@@ -13,6 +13,7 @@ import {
   focusTorrent,
   unfocusTorrents,
   getTorrentLocation,
+  retryTorrent,
 } from "./torrent/engine.js";
 import {
   loadSettings,
@@ -131,6 +132,11 @@ export function registerIpc(ipcMain) {
   ipcMain.handle("torrent:resume", (_event, infoHash) =>
     resumeTorrent(infoHash),
   );
+  ipcMain.handle("torrent:retry", async (_event, infoHash) => {
+    const task = await retryTorrent(infoHash);
+    persistTasks();
+    return task;
+  });
   ipcMain.handle("torrent:focus", (_event, infoHash) => focusTorrent(infoHash));
   ipcMain.handle("torrent:unfocus", () => unfocusTorrents());
   ipcMain.handle("torrent:remove", async (_event, infoHash, deleteFiles) => {

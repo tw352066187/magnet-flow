@@ -7,6 +7,11 @@ import {
   buildStreamUrl,
   isHtml5Friendly,
 } from "./stream.js";
+import {
+  getCachedTorrentPath,
+  removeTorrentCache,
+  saveTorrentCache,
+} from "./metadata-cache.js";
 
 const METADATA_TIMEOUT = 90_000;
 const STATS_INTERVAL = 1000;
@@ -31,6 +36,7 @@ const PUBLIC_TRACKERS = [
 let client = null;
 let server = null;
 let serverPort = 0;
+let downloadPath = "";
 let broadcast = () => {};
 let statsTimer = null;
 const torrents = new Map();
@@ -62,6 +68,22 @@ function enrichMagnet(uri) {
     }
   }
   return result;
+}
+
+function resolveTorrentId(infoHash, magnetUri) {
+  const cachedPath = getCachedTorrentPath(infoHash);
+  if (cachedPath) {
+    return cachedPath;
+  }
+  return enrichMagnet(magnetUri);
+}
+
+function cacheTorrentMetadata(record) {
+  const torrent = record?.torrent;
+  if (!torrent?.torrentFile || !record.infoHash) {
+    return;
+  }
+  saveTorrentCache(record.infoHash, torrent.torrentFile);
 }
 
 function waitForReady(torrent, timeoutMs) {
@@ -191,8 +213,7 @@ function snapshotOf(record) {
       const file = torrent.files[item.index];
       return {
         ...item,
-        streamUrl:
-          file && serverPort ? buildStreamUrl(serverPort, file) : "",
+        streamUrl: file && serverPort ? buildStreamUrl(serverPort, file) : "",
       };
     }),
     selectedFileIndex: selected
@@ -290,8 +311,13 @@ export function persistableTasks() {
   }));
 }
 
-export async function initEngine({ downloadPath, uploadLimit, onBroadcast }) {
+export async function initEngine({
+  downloadPath: path,
+  uploadLimit,
+  onBroadcast,
+}) {
   broadcast = onBroadcast || (() => {});
+  downloadPath = path;
   mkdirSync(downloadPath, { recursive: true });
 
   client = new WebTorrent({
@@ -322,19 +348,20 @@ export async function initEngine({ downloadPath, uploadLimit, onBroadcast }) {
   statsTimer = setInterval(pushUpdate, STATS_INTERVAL);
 }
 
-// 后台等待元数据并选片，不阻塞 addMagnet 返回
-async function prepareTorrent(record, selectedFileIndex = -1) {
-  if (record._preparing) {
+// 元数据就绪后选片、建流；可重复调用，内部有防重入
+function finalizePrepare(record, selectedFileIndex = -1) {
+  const torrent = record.torrent;
+  if (!torrent?.ready) {
     return;
   }
-  record._preparing = true;
-  const torrent = record.torrent;
 
-  try {
-    await waitForReady(torrent, METADATA_TIMEOUT);
-  } catch (error) {
-    record.errorMessage = error.message;
-    pushUpdate();
+  cacheTorrentMetadata(record);
+
+  if (record._finalized) {
+    if (record.errorMessage) {
+      record.errorMessage = "";
+      pushUpdate();
+    }
     return;
   }
 
@@ -350,10 +377,34 @@ async function prepareTorrent(record, selectedFileIndex = -1) {
     selectedFileIndex >= 0 ? selectedFileIndex : defaultVideo.index;
   record.selectedFileIndex = fileIndex;
   record.errorMessage = "";
+  record._finalized = true;
   prioritizeStreaming(torrent, fileIndex);
   startTailPrefetch(record);
   record.name = torrent.name;
   pushUpdate();
+}
+
+// 后台等待元数据并选片，不阻塞 addMagnet 返回
+async function prepareTorrent(record, selectedFileIndex = -1) {
+  const torrent = record.torrent;
+
+  const finish = () => finalizePrepare(record, selectedFileIndex);
+
+  if (torrent.ready) {
+    finish();
+    return;
+  }
+
+  torrent.once("ready", finish);
+
+  try {
+    await waitForReady(torrent, METADATA_TIMEOUT);
+    finish();
+  } catch (error) {
+    record.errorMessage = error.message;
+    pushUpdate();
+    // 超时后仍保留 ready 监听，后台拿到元数据时会自动 finalize
+  }
 }
 
 export function addMagnet(
@@ -378,7 +429,7 @@ export function addMagnet(
 
   mkdirSync(downloadPath, { recursive: true });
 
-  const torrent = client.add(enrichMagnet(magnetUri), {
+  const torrent = client.add(resolveTorrentId(infoHash, magnetUri), {
     path: downloadPath,
     strategy: "sequential",
     storeCacheSlots: 100,
@@ -394,10 +445,15 @@ export function addMagnet(
     status: "metadata",
     errorMessage: "",
     userPaused: false,
+    _finalized: false,
   };
   torrents.set(infoHash, record);
   torrents.set(torrent.infoHash || infoHash, record);
   pushUpdate();
+
+  torrent.on("metadata", () => {
+    cacheTorrentMetadata(record);
+  });
 
   torrent.on("infoHash", () => {
     torrents.set(torrent.infoHash, record);
@@ -571,6 +627,9 @@ export function removeTorrent(infoHash, deleteFiles = false) {
     return { ok: true };
   }
   stopTailPrefetch(record);
+  if (deleteFiles) {
+    removeTorrentCache(record.infoHash);
+  }
   return new Promise((resolve, reject) => {
     record.torrent.destroy({ destroyStore: deleteFiles }, (error) => {
       if (error) {
@@ -585,20 +644,70 @@ export function removeTorrent(infoHash, deleteFiles = false) {
   });
 }
 
-export async function restoreTasks(savedTasks, downloadPath) {
+export async function restoreTasks(savedTasks, path) {
+  const basePath = path || downloadPath;
   for (const item of savedTasks) {
     if (!item?.magnetUri) {
       continue;
     }
     try {
       await addMagnet(item.magnetUri, {
-        downloadPath,
+        downloadPath: basePath,
         selectedFileIndex: item.selectedFileIndex ?? -1,
       });
     } catch (error) {
       console.error("恢复任务失败", item.infoHash, error);
     }
   }
+}
+
+function purgeRecord(record) {
+  const keys = [record.infoHash];
+  if (record.torrent?.infoHash) {
+    keys.push(record.torrent.infoHash);
+  }
+  for (const key of keys) {
+    torrents.delete(key);
+    torrents.delete(String(key).toLowerCase());
+    torrents.delete(String(key).toUpperCase());
+  }
+  autoPaused.delete(record.infoHash);
+}
+
+export async function retryTorrent(infoHash) {
+  const record = findRecord(infoHash);
+  if (!record) {
+    throw new Error("任务不存在");
+  }
+
+  record.errorMessage = "";
+
+  if (record.torrent?.ready) {
+    record._finalized = false;
+    finalizePrepare(record, record.selectedFileIndex);
+    return snapshotOf(record);
+  }
+
+  const magnetUri = record.magnetUri;
+  const selectedFileIndex = record.selectedFileIndex ?? -1;
+
+  stopTailPrefetch(record);
+  await new Promise((resolve, reject) => {
+    record.torrent.destroy({ destroyStore: false }, (error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      resolve();
+    });
+  });
+  purgeRecord(record);
+  pushUpdate();
+
+  return addMagnet(magnetUri, {
+    downloadPath,
+    selectedFileIndex,
+  });
 }
 
 export async function destroyEngine({ deleteFiles = false } = {}) {
