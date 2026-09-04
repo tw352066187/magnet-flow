@@ -265,18 +265,23 @@ function onCopyMagnet() {
   cursor: pointer;
   font-size: 13px;
   box-shadow: 1px 1px 0 var(--shadow-color);
-  transition: all var(--transition-fast);
+  transform-origin: center center;
+  transition:
+    transform var(--transition-rubber),
+    background var(--transition-fast),
+    box-shadow var(--transition-rubber);
 }
 
 .quick_tool_btn:hover {
   background: #ffffff;
-  transform: translate(-1px, -1px);
+  transform: scale(1.14);
   box-shadow: 1.5px 1.5px 0 var(--shadow-color);
 }
 
 .quick_tool_btn:active {
-  transform: translate(1px, 1px);
+  transform: scale(0.9);
   box-shadow: 0 0 0 transparent;
+  transition-duration: 80ms;
 }
 
 /* 元数据与流速栏 */
@@ -447,18 +452,24 @@ function onCopyMagnet() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: all var(--transition-fast) !important;
+  transform-origin: center center;
+  transition:
+    transform var(--transition-rubber),
+    background 120ms ease,
+    border-color 120ms ease,
+    box-shadow var(--transition-rubber) !important;
 }
 
 .task_btn_secondary:hover:not(:disabled) {
   background: var(--paper-warm) !important;
-  transform: translate(-1px, -1px) !important;
+  transform: scale(1.035, 1.025) !important;
   box-shadow: var(--shadow-comic-sm) !important;
 }
 
 .task_btn_secondary:active:not(:disabled) {
-  transform: translate(1px, 1px) !important;
+  transform: scale(0.96, 0.93) !important;
   box-shadow: var(--shadow-comic-press) !important;
+  transition-duration: 80ms !important;
 }
 
 .task_btn_delete {
@@ -475,17 +486,23 @@ function onCopyMagnet() {
   box-shadow: var(--shadow-comic-xs) !important;
   color: var(--ink-black) !important;
   font-size: 15px !important;
-  transition: all var(--transition-fast) !important;
+  transform-origin: center center;
+  transition:
+    transform var(--transition-rubber),
+    background 120ms ease,
+    border-color 120ms ease,
+    box-shadow var(--transition-rubber) !important;
 }
 
 .task_btn_delete:hover {
   background: var(--paper-warm) !important;
-  transform: translate(-1px, -1px) !important;
+  transform: scale(1.08) !important;
   box-shadow: var(--shadow-comic-sm) !important;
 }
 
 .task_btn_delete:active {
-  transform: translate(1px, 1px) !important;
+  transform: scale(0.92) !important;
   box-shadow: var(--shadow-comic-press) !important;
+  transition-duration: 80ms !important;
 }
 </style>
