@@ -34,6 +34,7 @@
           @pause="onPause"
           @resume="onResume"
           @remove="onRemove"
+          @open-folder="onOpenFolder"
         />
       </div>
     </div>
@@ -101,6 +102,14 @@ async function onResume(task) {
     await torrentStore.resumeTorrent(task.infoHash);
   } catch (error) {
     Message.error(error.message || "恢复失败");
+  }
+}
+
+async function onOpenFolder(task) {
+  try {
+    await window.magnetAPI?.openFolder(task.infoHash);
+  } catch (error) {
+    Message.error(error.message || "打开目录失败");
   }
 }
 

@@ -1,4 +1,5 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
 import WebTorrent from "webtorrent";
 import {
   classifyFiles,
@@ -531,6 +532,37 @@ export function unfocusTorrents() {
   autoPaused.clear();
   pushUpdate();
   return listTasks();
+}
+
+export function getTorrentLocation(infoHash) {
+  const record = findRecord(infoHash);
+  if (!record?.torrent) {
+    return null;
+  }
+  const torrent = record.torrent;
+  const basePath = torrent.path;
+  if (!basePath) {
+    return null;
+  }
+  const selectedIndex =
+    record.selectedFileIndex >= 0 ? record.selectedFileIndex : 0;
+  const selected = torrent.files?.[selectedIndex] || torrent.files?.[0];
+  if (selected?.path) {
+    const fullPath = join(basePath, selected.path);
+    if (existsSync(fullPath)) {
+      return { type: "file", path: fullPath };
+    }
+  }
+  if (torrent.name) {
+    const folderPath = join(basePath, torrent.name);
+    if (existsSync(folderPath)) {
+      return { type: "folder", path: folderPath };
+    }
+  }
+  if (existsSync(basePath)) {
+    return { type: "folder", path: basePath };
+  }
+  return null;
 }
 
 export function removeTorrent(infoHash, deleteFiles = false) {

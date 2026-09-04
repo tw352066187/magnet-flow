@@ -11,6 +11,7 @@ const magnetAPI = {
   unfocusTorrents: () => ipcRenderer.invoke("torrent:unfocus"),
   removeTorrent: (infoHash, deleteFiles) =>
     ipcRenderer.invoke("torrent:remove", infoHash, deleteFiles),
+  openFolder: (infoHash) => ipcRenderer.invoke("torrent:openFolder", infoHash),
   selectFile: (infoHash, fileIndex) =>
     ipcRenderer.invoke("torrent:selectFile", infoHash, fileIndex),
   listTasks: () => ipcRenderer.invoke("torrent:list"),

@@ -21,16 +21,22 @@
     <div
       class="video_hud"
       :class="{
-        is_active: isHudVisible,
-        is_paused: isPausedPermanent && !tempHudActive,
+        is_active: hudVisible && !buffering && !failed,
+        is_paused: isHudPausedPermanent && !buffering && !failed,
       }"
       @click.stop="onHudClick"
     >
       <div class="video_hud_halo" />
       <div class="video_hud_icon_wrap">
-        <component :is="currentHudIcon" class="video_hud_icon" />
+        <component
+          :is="hudIcon"
+          class="video_hud_icon"
+          :class="{
+            is_play_icon: hudIcon === IconPlayArrow || hudText === '播放',
+          }"
+        />
       </div>
-      <div class="video_hud_text">{{ currentHudText }}</div>
+      <div class="video_hud_text">{{ hudText }}</div>
     </div>
 
     <!-- 缓冲等待层 -->
@@ -291,9 +297,10 @@ const hoverRatio = ref(0);
 
 // 居中 HUD 反馈（临时交互反馈与常驻暂停状态）
 const startedPlayback = ref(false);
-const tempHudActive = ref(false);
-const tempHudIcon = shallowRef(IconPlayArrow);
-const tempHudText = ref("");
+const hudVisible = ref(false);
+const hudIcon = shallowRef(IconPause);
+const hudText = ref("暂停");
+const isHudPausedPermanent = ref(false);
 let hudTimer = null;
 
 let hideTimer = null;
@@ -301,34 +308,6 @@ let appliedStart = false;
 let renderFallbackStage = 0;
 let lastNonMuteVolume = 0.8;
 let isDraggingSeek = false;
-
-// 暂停时常驻显示
-const isPausedPermanent = computed(() => {
-  return (
-    paused.value && !buffering.value && !failed.value && startedPlayback.value
-  );
-});
-
-// HUD 最终是否可见
-const isHudVisible = computed(() => {
-  return tempHudActive.value || isPausedPermanent.value;
-});
-
-// HUD 图标：若有临时提示（快进/音量等）优先显示，否则常驻显示暂停
-const currentHudIcon = computed(() => {
-  if (tempHudActive.value) {
-    return tempHudIcon.value;
-  }
-  return IconPause;
-});
-
-// HUD 文字
-const currentHudText = computed(() => {
-  if (tempHudActive.value) {
-    return tempHudText.value;
-  }
-  return "暂停";
-});
 
 const playedRatio = computed(() => {
   return duration.value > 0
@@ -347,18 +326,41 @@ function playerEl() {
   return el.$el || null;
 }
 
-function showHud(iconComp, text, duration = 750) {
-  tempHudIcon.value = iconComp;
-  tempHudText.value = text;
-  tempHudActive.value = true;
+function showHud(iconComp, text, duration = 650) {
   clearTimeout(hudTimer);
-  hudTimer = setTimeout(() => {
-    tempHudActive.value = false;
-  }, duration);
+  hudTimer = null;
+  hudIcon.value = iconComp;
+  hudText.value = text;
+  hudVisible.value = true;
+
+  if (duration && duration > 0) {
+    isHudPausedPermanent.value = false;
+    hudTimer = setTimeout(() => {
+      hudTimer = null;
+      // 如果当前是暂停状态（且非缓冲、非失败），且已经开始播放，恢复常驻暂停提示
+      if (
+        paused.value &&
+        !buffering.value &&
+        !failed.value &&
+        startedPlayback.value
+      ) {
+        hudIcon.value = IconPause;
+        hudText.value = "暂停";
+        isHudPausedPermanent.value = true;
+      } else {
+        // 播放中：直接淡出隐藏；此时务必保留当前的 hudIcon 与 hudText，确保淡出过程中绝不闪变
+        hudVisible.value = false;
+        isHudPausedPermanent.value = false;
+      }
+    }, duration);
+  } else {
+    // duration 为 0 或 null 时表示常驻显示（如暂停）
+    isHudPausedPermanent.value = true;
+  }
 }
 
 function onHudClick() {
-  if (isPausedPermanent.value) {
+  if (isHudPausedPermanent.value && paused.value) {
     togglePlay();
   }
 }
@@ -404,6 +406,8 @@ async function openSource(url) {
     await el.setVolume(Math.round(volume.value * 100));
     await el.play();
     paused.value = false;
+    hudVisible.value = false;
+    isHudPausedPermanent.value = false;
   } catch (error) {
     console.error(error);
     failed.value = true;
@@ -445,6 +449,11 @@ function onState(event) {
     buffering.value = false;
   } else if (state.status === "Paused") {
     paused.value = true;
+    if (!buffering.value && !failed.value && startedPlayback.value) {
+      if (!hudTimer || isHudPausedPermanent.value) {
+        showHud(IconPause, "暂停", 0);
+      }
+    }
   } else if (state.status === "Opening" || state.status === "Loaded") {
     buffering.value = true;
   }
@@ -485,11 +494,11 @@ async function togglePlay() {
   if (paused.value) {
     await el.play();
     paused.value = false;
-    showHud(IconPlayArrow, "播放", 650);
+    showHud(IconPlayArrow, "播放", 500);
   } else {
     await el.pause();
     paused.value = true;
-    tempHudActive.value = false;
+    showHud(IconPause, "暂停", 0);
   }
 }
 

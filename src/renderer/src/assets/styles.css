@@ -906,8 +906,23 @@ body {
 
 .video_hud_icon {
   font-size: 24px;
+  width: 24px;
+  height: 24px;
+  display: block;
   color: var(--accent);
   filter: drop-shadow(0 0 8px rgba(255, 152, 0, 0.65));
+  transition: transform var(--transition-fast), filter var(--transition-fast);
+}
+
+/* 视觉重心光学校正：等腰三角形几何中心偏左约 8.3%，在圆形底座中微向右偏移 2px 达成完美的视觉居中 */
+.video_hud_icon.is_play_icon,
+.video_hud_icon.arco-icon-play-arrow {
+  transform: translateX(2px);
+}
+
+.video_hud.is_paused:hover .video_hud_icon.is_play_icon,
+.video_hud.is_paused:hover .video_hud_icon.arco-icon-play-arrow {
+  transform: translateX(2px);
 }
 
 .video_hud_text {

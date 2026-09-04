@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog } from "electron";
+import { BrowserWindow, dialog, shell } from "electron";
 import { existsSync, readFileSync } from "node:fs";
 import { basename } from "node:path";
 import {
@@ -12,6 +12,7 @@ import {
   applyUploadLimit,
   focusTorrent,
   unfocusTorrents,
+  getTorrentLocation,
 } from "./torrent/engine.js";
 import {
   loadSettings,
@@ -88,6 +89,22 @@ export function registerIpc(ipcMain) {
     const result = await removeTorrent(infoHash, deleteFiles);
     persistTasks();
     return result;
+  });
+  ipcMain.handle("torrent:openFolder", async (_event, infoHash) => {
+    const loc = getTorrentLocation(infoHash);
+    if (loc?.path) {
+      if (loc.type === "file") {
+        shell.showItemInFolder(loc.path);
+      } else {
+        await shell.openPath(loc.path);
+      }
+      return { ok: true };
+    }
+    if (settings?.downloadPath && existsSync(settings.downloadPath)) {
+      await shell.openPath(settings.downloadPath);
+      return { ok: true };
+    }
+    throw new Error("未找到对应文件或下载目录");
   });
   ipcMain.handle("torrent:selectFile", (_event, infoHash, fileIndex) => {
     const task = selectFile(infoHash, fileIndex);

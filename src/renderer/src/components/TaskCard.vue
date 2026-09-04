@@ -88,14 +88,28 @@
         播放
       </a-button>
 
+      <!-- 已完成状态：无缝替换为打开目录，实用且彻底消除布局抖动 -->
       <a-button
-        v-if="task.status === 'paused'"
+        v-if="task.status === 'done'"
+        size="medium"
+        title="在资源管理器中打开所在目录"
+        @click="$emit('open-folder', task)"
+      >
+        <template #icon><icon-folder /></template>
+        打开目录
+      </a-button>
+
+      <!-- 已暂停状态：显示继续 -->
+      <a-button
+        v-else-if="task.status === 'paused'"
         size="medium"
         @click="$emit('resume', task)"
       >
         <template #icon><icon-play-arrow /></template>
         继续
       </a-button>
+
+      <!-- 下载中/元数据阶段：显示暂停 -->
       <a-button
         v-else
         size="medium"
@@ -137,7 +151,7 @@ const props = defineProps({
   },
 });
 
-defineEmits(["play", "pause", "resume", "remove"]);
+defineEmits(["play", "pause", "resume", "remove", "open-folder"]);
 
 const statusText = computed(
   () => STATUS_TEXT[props.task.status] || props.task.status,
