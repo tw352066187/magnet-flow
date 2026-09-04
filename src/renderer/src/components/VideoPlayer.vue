@@ -531,6 +531,7 @@ function seekDelta(seconds) {
   buffering.value = true;
   el.seek(target);
   currentTime.value = target;
+  emit("time", currentTime.value, duration.value);
   if (seconds > 0) {
     showHud(IconForward, `+${seconds}s`);
   } else {
@@ -582,6 +583,7 @@ function startProgressSeek(event) {
 
   const onMouseUp = () => {
     isDraggingSeek = false;
+    emit("time", currentTime.value, duration.value);
     window.removeEventListener("mousemove", onMouseMove);
     window.removeEventListener("mouseup", onMouseUp);
   };

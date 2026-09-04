@@ -391,7 +391,6 @@ watch(
       infoHash.value,
       fileIndex.value,
     );
-    lastPlaybackTime.value = startTime.value;
   },
   { immediate: true },
 );
@@ -440,17 +439,17 @@ function buildHistoryPayload() {
     duration.value,
     playerRef.value?.getDuration() || 0,
   );
-  let currentTime = Math.max(
-    lastPlaybackTime.value,
-    playerRef.value?.getCurrentTime() || 0,
-  );
+  const playerTime = playerRef.value?.getCurrentTime();
+  let currentTime = Number.isFinite(playerTime)
+    ? playerTime
+    : lastPlaybackTime.value;
 
-  if (currentTime < 1 && startTime.value > 0) {
-    currentTime = startTime.value;
+  if (!Number.isFinite(currentTime) || currentTime < 0) {
+    currentTime = 0;
   }
 
   // 从未真正起播时不写入历史
-  if (currentTime < 1 && startTime.value < 1) {
+  if (currentTime < 1 && lastPlaybackTime.value < 1) {
     return null;
   }
 
@@ -470,8 +469,7 @@ function buildHistoryPayload() {
   };
 }
 
-async function persistHistory(currentTime) {
-  lastPlaybackTime.value = Math.max(lastPlaybackTime.value, currentTime || 0);
+async function persistHistory() {
   const payload = buildHistoryPayload();
   if (!payload) {
     return;
@@ -500,12 +498,14 @@ async function flushHistory() {
 }
 
 function onTime(currentTime, total) {
-  lastPlaybackTime.value = Math.max(lastPlaybackTime.value, currentTime || 0);
+  if (Number.isFinite(currentTime)) {
+    lastPlaybackTime.value = currentTime;
+  }
   if (total > 0) {
     duration.value = total;
   }
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => persistHistory(currentTime), 800);
+  saveTimer = setTimeout(() => persistHistory(), 800);
 }
 
 async function onUnsupported() {
