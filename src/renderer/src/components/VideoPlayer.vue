@@ -104,7 +104,7 @@
           class="progress_hover_time"
           :style="{ left: `${hoverRatio * 100}%` }"
         >
-          {{ formatDuration(hoverTime) }}
+          {{ formatDuration(hoverTime, hasHours) }}
         </div>
 
         <div class="progress_track">
@@ -155,14 +155,14 @@
             </button>
           </a-tooltip>
 
-          <!-- 时间显示 -->
-          <div class="control_time">
+          <!-- 时间显示（严格锁死定宽与等宽数字，彻底避免时间变动引发音量等控件抖动） -->
+          <div class="control_time" :class="{ has_hours: hasHours }">
             <span class="control_time_current">{{
-              formatDuration(currentTime)
+              formatDuration(currentTime, hasHours)
             }}</span>
             <span class="control_time_sep">/</span>
             <span class="control_time_total">{{
-              formatDuration(duration)
+              formatDuration(duration, hasHours)
             }}</span>
           </div>
 
@@ -296,6 +296,7 @@ const failed = ref(false);
 const errorMessage = ref("");
 const currentTime = ref(0);
 const duration = ref(0);
+const hasHours = computed(() => duration.value >= 3600);
 const volume = ref(0.8);
 const playbackRate = ref(1);
 const isMuted = ref(false);

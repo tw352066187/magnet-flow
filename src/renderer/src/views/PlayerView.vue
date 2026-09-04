@@ -3,33 +3,40 @@
     <!-- 顶部沉浸式工具栏 -->
     <div class="player_toolbar">
       <div class="player_toolbar_left">
-        <a-button size="medium" @click="handleBack">
+        <a-button size="medium" class="btn_back" @click="handleBack">
           <template #icon><icon-arrow-left /></template>
           关闭
         </a-button>
 
         <div class="player_title_wrap">
-          <div class="player_title">
+          <div
+            class="player_title"
+            :title="current?.selectedFileName || current?.name"
+          >
             {{ current?.selectedFileName || current?.name || "加载中…" }}
           </div>
           <div v-if="current" class="player_stream_badge">
             <span class="status_dot" :class="`is_${current.status}`" />
-            <span>↓ {{ formatSpeed(current.downloadSpeed) }}</span>
+            <span class="tabular_num"
+              >↓ {{ formatSpeed(current.downloadSpeed) }}</span
+            >
             <span class="player_badge_sep">•</span>
-            <span>{{ current.numPeers || 0 }} 节点</span>
+            <span class="tabular_num">{{ current.numPeers || 0 }} 节点</span>
             <span class="player_badge_sep">•</span>
-            <span>已下 {{ formatPercent(current.progress) }}</span>
+            <span class="tabular_num"
+              >已下 {{ formatPercent(current.progress) }}</span
+            >
           </div>
         </div>
       </div>
 
-      <div class="task_actions">
+      <div class="player_toolbar_right">
         <!-- 多视频文件选集器 -->
         <a-select
           v-if="current?.videos?.length > 1"
           :model-value="fileIndex"
           size="medium"
-          style="width: 260px"
+          class="player_select_file"
           placeholder="选择分集/文件"
           @change="onSelectFile"
         >
@@ -47,7 +54,7 @@
           v-if="canStartPlayer"
           :model-value="selectedSubtitle"
           size="medium"
-          style="width: 220px"
+          class="player_select_sub"
           placeholder="字幕"
           @change="onSelectSubtitle"
         >
@@ -61,7 +68,7 @@
         </a-select>
 
         <!-- 外部播放器唤起 -->
-        <a-button size="medium" @click="openExternal">
+        <a-button size="medium" class="player_btn_ext" @click="openExternal">
           <template #icon><icon-desktop /></template>
           外部播放器
         </a-button>
@@ -580,30 +587,94 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.player_toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  width: 100%;
+}
+
+.player_toolbar_left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 0;
+}
+
+.btn_back {
+  flex-shrink: 0;
+}
+
 .player_title_wrap {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  align-items: flex-start;
+  gap: 4px;
+  flex: 1;
   min-width: 0;
-  max-width: 500px;
+}
+
+.player_title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink-black);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  width: 100%;
 }
 
 .player_stream_badge {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  align-self: flex-start;
+  width: fit-content;
+  gap: 7px;
   font-size: 11.5px;
   font-weight: 700;
   color: var(--ink-medium);
   background: #ffffff;
   border: 1px solid var(--ink-black);
-  padding: 2px 10px;
+  padding: 2.5px 10px;
   border-radius: var(--radius-full);
-  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
+  box-shadow: 1px 1px 0 var(--shadow-color);
+  white-space: nowrap;
 }
 
 .player_badge_sep {
-  color: var(--ink-faint);
+  color: var(--ink-muted);
   font-weight: 800;
+  font-size: 10px;
+}
+
+.player_toolbar_right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.player_select_file {
+  width: 180px;
+}
+
+.player_select_sub {
+  width: 140px;
+}
+
+.player_btn_ext {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tabular_num {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 </style>
