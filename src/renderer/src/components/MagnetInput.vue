@@ -31,7 +31,7 @@
 
     <a-textarea
       v-model="draft"
-      :auto-size="{ minRows: 3, maxRows: 5 }"
+      :auto-size="{ minRows: 4, maxRows: 4 }"
       :textarea-attrs="{ spellcheck: false, autocomplete: 'off' }"
       placeholder="在此粘贴磁力链接，例如 magnet:?xt=urn:btih:..."
       allow-clear
