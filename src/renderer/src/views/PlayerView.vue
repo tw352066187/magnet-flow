@@ -577,6 +577,13 @@ watch(
 
 onMounted(() => {
   window.__flushPlayerHistory = flushHistorySync;
+  window.__stopPlayer = () => {
+    if (window.__playerClosing !== true) {
+      return;
+    }
+    flushHistorySync();
+    destroyPlayer();
+  };
   stopBeforeUnload = () => flushHistorySync();
   handleVisibilityChange = () => {
     if (document.visibilityState === "hidden") {
@@ -590,6 +597,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   delete window.__flushPlayerHistory;
+  delete window.__stopPlayer;
   window.removeEventListener("beforeunload", stopBeforeUnload);
   window.removeEventListener("pagehide", handlePageHide);
   if (handleVisibilityChange) {

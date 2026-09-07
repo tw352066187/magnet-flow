@@ -325,7 +325,7 @@ let hudTimer = null;
 let hideTimer = null;
 let cacheTimer = null;
 let appliedStart = false;
-let renderFallbackStage = 0;
+let expectingPlay = false;
 let lastNonMuteVolume = 0.8;
 let isDraggingSeek = false;
 let sourceToken = 0;
@@ -449,6 +449,7 @@ async function openSource(url) {
   errorMessage.value = "";
   buffering.value = true;
   appliedStart = false;
+  expectingPlay = true;
   currentTime.value = 0;
   playbackRate.value = 1;
   try {
@@ -471,6 +472,7 @@ async function openSource(url) {
     if (token !== sourceToken) {
       return;
     }
+    expectingPlay = false;
     console.error(error);
     failed.value = true;
     buffering.value = false;
@@ -515,11 +517,18 @@ function onState(event) {
     }
   }
   if (state.status === "Playing") {
+    expectingPlay = false;
     startedPlayback.value = true;
     paused.value = false;
     buffering.value = false;
+    hudVisible.value = false;
+    isHudPausedPermanent.value = false;
     readCacheDuration().then((seconds) => emit("cache-duration", seconds));
   } else if (state.status === "Paused") {
+    // libmpv 打开文件时默认 pause=yes，起播过程中的暂停事件要忽略
+    if (expectingPlay) {
+      return;
+    }
     paused.value = true;
     if (!buffering.value && !failed.value && startedPlayback.value) {
       if (!hudTimer || isHudPausedPermanent.value) {
@@ -535,22 +544,10 @@ function onState(event) {
 async function onMpvError(event) {
   const detail = event.detail || event;
   console.error(detail);
-  if (!startedPlayback.value || isProbeError(detail)) {
+  // 初始化时 WebGPU/WebGL 探测失败是噪音；不要回退到 webgl，
+  // 软件渲染每帧整幅 RGBA 走主进程 IPC，会把程序卡死
+  if (!startedPlayback.value && isProbeError(detail)) {
     return;
-  }
-  const el = playerEl();
-  // canvas2d 每帧 8MB RGBA IPC 会把进程卡死，失败时只回退到 webgl
-  if (el && el.mode === "shared-texture" && renderFallbackStage === 0) {
-    renderFallbackStage = 1;
-    try {
-      await el.setRenderMode("webgl");
-      if (props.src) {
-        await openSource(props.src);
-      }
-      return;
-    } catch (error) {
-      console.error(error);
-    }
   }
   failed.value = true;
   buffering.value = false;
@@ -563,6 +560,7 @@ async function togglePlay() {
   if (!el || failed.value) {
     return;
   }
+  expectingPlay = false;
   if (paused.value) {
     await el.play();
     paused.value = false;
@@ -847,11 +845,26 @@ function destroy() {
   clearTimeout(hideTimer);
   clearTimeout(hudTimer);
   const el = playerEl();
-  if (el?.destroy) {
-    void el.destroy();
-  } else if (el?.stop) {
-    void el.stop();
+  if (!el) {
+    return;
   }
+  void (async () => {
+    // 必须先 stop：destroy 可能卡在共享纹理释放，不先停就会继续出声
+    try {
+      if (typeof el.stop === "function") {
+        await el.stop();
+      }
+    } catch {
+      // ignore
+    }
+    try {
+      if (typeof el.destroy === "function") {
+        await el.destroy();
+      }
+    } catch {
+      // ignore
+    }
+  })();
 }
 
 onUnmounted(() => {

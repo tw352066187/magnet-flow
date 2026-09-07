@@ -1,6 +1,6 @@
 {
   "name": "magnet-flow",
-  "version": "2.0.0",
+  "version": "2.2.0",
   "description": "磁力链接视频播放器",
   "main": "./out/main/index.js",
   "type": "module",
@@ -11,6 +11,7 @@
     "dev": "node scripts/ensure-mpv.mjs && node scripts/ensure-rqbit.mjs && electron-vite dev -- --no-sandbox --disable-gpu-sandbox",
     "setup:libmpv": "powershell -ExecutionPolicy Bypass -File scripts/setup-libmpv.ps1",
     "rebuild:mpv": "powershell -ExecutionPolicy Bypass -File scripts/rebuild-mpv.ps1",
+    "generate:icon": "node scripts/generate-icon.mjs",
     "build": "electron-vite build",
     "postinstall": "electron-builder install-app-deps && node scripts/ensure-mpv.mjs && node scripts/ensure-rqbit.mjs",
     "build:unpack": "pnpm build && electron-builder --dir",
@@ -30,6 +31,7 @@
     "electron": "^40.10.5",
     "electron-builder": "^26.0.12",
     "electron-vite": "^5.0.0",
+    "png-to-ico": "^3.0.2",
     "vite": "^7.2.6"
   }
 }

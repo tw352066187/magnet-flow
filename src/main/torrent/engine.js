@@ -782,16 +782,24 @@ export async function destroyEngine({ deleteFiles = false } = {}) {
     statsTimer = null;
   }
 
-  const hashes = [...records.keys()];
-  for (const hash of hashes) {
-    try {
-      await removeTorrent(hash, deleteFiles);
-    } catch (error) {
-      console.error("销毁任务失败", hash, error);
-    }
+  for (const hash of records.keys()) {
+    stopTailPrefetch(hash);
   }
 
-  await stopRqbit();
+  // 退出时不要逐个 await HTTP：rqbit 一旦无响应就会把主进程卡死，窗口关掉后进程还在
+  if (deleteFiles) {
+    const hashes = [...records.keys()];
+    await Promise.race([
+      Promise.all(
+        hashes.map((hash) => removeTorrent(hash, true).catch(() => {})),
+      ),
+      new Promise((resolve) => setTimeout(resolve, 1200)),
+    ]);
+  }
+
+  records.clear();
+  autoPaused.clear();
+  await stopRqbit({ immediate: true });
 }
 
 export async function applyUploadLimit(limit) {

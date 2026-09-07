@@ -12,14 +12,49 @@ const preloadPath = fileURLToPath(
 let playerWindow = null;
 let mpv = null;
 
+function withTimeout(promise, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve("timeout"), ms);
+    Promise.resolve(promise)
+      .then((value) => {
+        clearTimeout(timer);
+        resolve(value);
+      })
+      .catch((error) => {
+        clearTimeout(timer);
+        reject(error);
+      });
+  });
+}
+
 async function flushPlayerHistory(window) {
   if (!window || window.isDestroyed() || window.webContents.isDestroyed()) {
     return;
   }
   try {
-    await window.webContents.executeJavaScript(
-      'typeof window.__flushPlayerHistory === "function" && window.__flushPlayerHistory()',
-      true,
+    await withTimeout(
+      window.webContents.executeJavaScript(
+        'typeof window.__flushPlayerHistory === "function" && window.__flushPlayerHistory()',
+        true,
+      ),
+      400,
+    );
+  } catch {
+    // 页面可能正在卸载
+  }
+}
+
+async function stopPlayerInWindow(window) {
+  if (!window || window.isDestroyed() || window.webContents.isDestroyed()) {
+    return;
+  }
+  try {
+    await withTimeout(
+      window.webContents.executeJavaScript(
+        'window.__playerClosing = true; typeof window.__stopPlayer === "function" && window.__stopPlayer()',
+        true,
+      ),
+      400,
     );
   } catch {
     // 页面可能正在卸载
@@ -31,6 +66,9 @@ async function destroyPlayerWindow(window) {
     return;
   }
   if (window._mpvDetaching) {
+    if (!window.isDestroyed()) {
+      window.destroy();
+    }
     return;
   }
   window._mpvDetaching = true;
@@ -38,10 +76,10 @@ async function destroyPlayerWindow(window) {
     playerWindow = null;
   }
 
-  await flushPlayerHistory(window);
+  await stopPlayerInWindow(window);
 
   try {
-    await mpv?.detachWindow(window);
+    await withTimeout(mpv?.detachWindow(window), 500);
   } catch (error) {
     console.error("[player] 销毁 mpv 会话失败", error);
   }
@@ -56,6 +94,8 @@ function buildPlayerRoute(infoHash, fileIndex) {
 }
 
 async function loadPlayerRoute(window, infoHash, fileIndex) {
+  // 只保存进度，不要在这里 stop：pending 的 executeJavaScript
+  // 会落到新页面上，把刚起播的视频立刻暂停
   await flushPlayerHistory(window);
   const route = buildPlayerRoute(infoHash, fileIndex);
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
@@ -99,7 +139,9 @@ function createPlayerWindow() {
   });
 
   window.on("closed", () => {
-    playerWindow = null;
+    if (playerWindow === window) {
+      playerWindow = null;
+    }
   });
 
   return window;
@@ -116,10 +158,26 @@ export async function openPlayerWindow(infoHash, fileIndex = 0) {
   }
   const file = Number(fileIndex) || 0;
 
-  if (playerWindow && !playerWindow.isDestroyed()) {
-    await loadPlayerRoute(playerWindow, hash, file);
-    playerWindow.focus();
-    return { ok: true };
+  if (
+    playerWindow &&
+    !playerWindow.isDestroyed() &&
+    !playerWindow._mpvDetaching
+  ) {
+    try {
+      await withTimeout(loadPlayerRoute(playerWindow, hash, file), 5000);
+      if (playerWindow && !playerWindow.isDestroyed()) {
+        playerWindow.focus();
+        return { ok: true };
+      }
+    } catch (error) {
+      console.error("[player] 复用播放窗失败，将重建", error);
+      try {
+        playerWindow.destroy();
+      } catch {
+        // ignore
+      }
+      playerWindow = null;
+    }
   }
 
   playerWindow = createPlayerWindow();
@@ -129,6 +187,7 @@ export async function openPlayerWindow(infoHash, fileIndex = 0) {
 
 export async function closePlayerWindow() {
   if (!playerWindow || playerWindow.isDestroyed()) {
+    playerWindow = null;
     return;
   }
   await destroyPlayerWindow(playerWindow);

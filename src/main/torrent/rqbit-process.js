@@ -29,6 +29,41 @@ let restarting = false;
 let restartAttempts = 0;
 let restartTimer = null;
 let shuttingDown = false;
+let trackedRqbitPid = 0;
+let exitHookRegistered = false;
+
+function forceKillProcess(pid) {
+  if (!pid) {
+    return;
+  }
+  try {
+    if (process.platform === "win32") {
+      execSync(`taskkill /F /PID ${pid} /T`, { stdio: "ignore" });
+    } else {
+      process.kill(pid, "SIGKILL");
+    }
+  } catch {
+    // 进程可能已退出
+  }
+}
+
+function registerProcessExitHook() {
+  if (exitHookRegistered) {
+    return;
+  }
+  exitHookRegistered = true;
+  process.on("exit", () => {
+    const pid = trackedRqbitPid;
+    forceKillProcess(pid);
+    if (pid && process.platform === "win32") {
+      try {
+        execSync("taskkill /F /IM rqbit.exe /T", { stdio: "ignore" });
+      } catch {
+        // 没有残留进程
+      }
+    }
+  });
+}
 
 function resolveResourcePath(...parts) {
   const candidates = [
@@ -193,7 +228,10 @@ function attachChildHandlers(proc) {
     }
   });
   proc.on("exit", (code, signal) => {
-    child = null;
+    if (child === proc) {
+      child = null;
+      trackedRqbitPid = 0;
+    }
     client = null;
     if (shuttingDown || restarting) {
       return;
@@ -261,6 +299,8 @@ async function startProcess() {
     stdio: ["ignore", "pipe", "pipe"],
   });
   child = proc;
+  trackedRqbitPid = proc.pid || 0;
+  registerProcessExitHook();
   attachChildHandlers(proc);
   client = await waitForHealth(apiPort);
   return client;
@@ -332,36 +372,65 @@ export async function pauseAllTorrents() {
   }
 }
 
-export async function stopRqbit() {
+export function forceKillRqbit() {
+  const pid = child?.pid || trackedRqbitPid;
+  forceKillProcess(pid);
+  if (pid) {
+    killStaleRqbitProcesses();
+  }
+  child = null;
+  client = null;
+  trackedRqbitPid = 0;
+}
+
+export async function stopRqbit({ immediate = false } = {}) {
   shuttingDown = true;
   clearTimeout(restartTimer);
   restartTimer = null;
 
-  await pauseAllTorrents();
-
-  if (child && !child.killed) {
-    await new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        try {
-          child?.kill("SIGTERM");
-        } catch {
-          // ignore
-        }
-        resolve();
-      }, 3000);
-      child.once("exit", () => {
-        clearTimeout(timer);
-        resolve();
-      });
-      try {
-        child.kill();
-      } catch {
-        clearTimeout(timer);
-        resolve();
-      }
-    });
+  if (!immediate) {
+    await Promise.race([
+      pauseAllTorrents(),
+      new Promise((resolve) => setTimeout(resolve, 500)),
+    ]);
   }
 
+  const proc = child;
+  const pid = proc?.pid || trackedRqbitPid;
   child = null;
   client = null;
+  trackedRqbitPid = 0;
+
+  if (immediate) {
+    forceKillProcess(pid);
+    if (pid) {
+      killStaleRqbitProcesses();
+    }
+    return;
+  }
+
+  if (!proc || proc.killed) {
+    forceKillProcess(pid);
+    return;
+  }
+
+  await new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      forceKillProcess(pid);
+      resolve();
+    }, 800);
+    proc.once("exit", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    try {
+      proc.kill();
+    } catch {
+      clearTimeout(timer);
+      forceKillProcess(pid);
+      resolve();
+    }
+  });
+
+  forceKillProcess(pid);
 }

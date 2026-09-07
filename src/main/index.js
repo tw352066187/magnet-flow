@@ -14,10 +14,12 @@ import {
   createBroadcast,
 } from "./ipc.js";
 import { closePlayerWindow, initPlayerWindow } from "./player-window.js";
+import { forceKillRqbit } from "./torrent/rqbit-process.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// 保留沙箱关闭以便本机 GPU 进程能起来；播放默认走 webgl，不依赖 shared-texture
+// 关闭沙箱以便 GPU / shared-texture 能起来；播放必须走共享纹理，
+// webgl/canvas2d 软件渲染每帧拷贝 RGBA，主进程会卡死
 app.commandLine.appendSwitch("no-sandbox");
 app.commandLine.appendSwitch("disable-gpu-sandbox");
 app.commandLine.appendSwitch("ignore-gpu-blocklist");
@@ -30,13 +32,23 @@ if (!gotSingleInstanceLock) {
   app.quit();
 } else {
   app.on("second-instance", () => {
-    const mainWindow = BrowserWindow.getAllWindows()[0];
-    if (mainWindow) {
-      if (mainWindow.isMinimized()) {
-        mainWindow.restore();
-      }
-      mainWindow.focus();
+    if (isQuitting) {
+      forceKillRqbit();
+      app.exit(0);
+      return;
     }
+    const windows = BrowserWindow.getAllWindows().filter(
+      (window) => !window.isDestroyed(),
+    );
+    const mainWindow = windows[0];
+    if (!mainWindow) {
+      createWindow();
+      return;
+    }
+    if (mainWindow.isMinimized()) {
+      mainWindow.restore();
+    }
+    mainWindow.focus();
   });
 }
 
@@ -61,8 +73,9 @@ function createWindow() {
   initPlayerWindow(mpv);
   mpv.attachWindow(mainWindow);
 
-  mainWindow.on("closed", () => {
-    closePlayerWindow();
+  // 主窗口关闭时先停掉播放窗里的 mpv，再销毁窗口，避免声音残留
+  mainWindow.on("close", () => {
+    void closePlayerWindow();
   });
 
   mainWindow.on("ready-to-show", () => {
@@ -129,21 +142,44 @@ app.on("window-all-closed", () => {
   }
 });
 
-app.on("before-quit", async (event) => {
+function withTimeout(promise, ms) {
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((resolve) => setTimeout(resolve, ms)),
+  ]);
+}
+
+app.on("before-quit", (event) => {
+  if (!gotSingleInstanceLock) {
+    return;
+  }
   if (isQuitting) {
     return;
   }
   event.preventDefault();
   isQuitting = true;
-  try {
-    await mpv.dispose();
-  } catch (error) {
-    console.error("退出时销毁 mpv 失败", error);
-  }
-  try {
-    await destroyEngine({ deleteFiles: Boolean(getSettings()?.deleteOnExit) });
-  } catch (error) {
-    console.error("退出时销毁引擎失败", error);
-  }
-  app.exit(0);
+
+  // 先同步杀掉 sidecar，避免后续 await 卡住后 rqbit 成为孤儿进程
+  forceKillRqbit();
+
+  const hardExit = setTimeout(() => {
+    console.error("[app] 退出清理超时，强制结束进程");
+    app.exit(0);
+  }, 2500);
+
+  void (async () => {
+    try {
+      await withTimeout(closePlayerWindow(), 800);
+      await withTimeout(mpv.dispose(), 800);
+      await withTimeout(
+        destroyEngine({ deleteFiles: Boolean(getSettings()?.deleteOnExit) }),
+        1200,
+      );
+    } catch (error) {
+      console.error("退出时清理资源失败", error);
+    } finally {
+      clearTimeout(hardExit);
+      app.exit(0);
+    }
+  })();
 });

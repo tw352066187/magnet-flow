@@ -1,5 +1,5 @@
 diff --git a/dist/main/mpv-service.js b/dist/main/mpv-service.js
-index 7b27f7f325d3428734ca4ce202743497b37531e7..f02daabbee911140706b8193d7a82cf31d445043 100644
+index 7b27f7f325d3428734ca4ce202743497b37531e7..465d1e722aab2b9d3d6ceb033bd911fa47ee27cc 100644
 --- a/dist/main/mpv-service.js
 +++ b/dist/main/mpv-service.js
 @@ -14,6 +14,8 @@ const IPC_CHANNELS = [
@@ -32,7 +32,45 @@ index 7b27f7f325d3428734ca4ce202743497b37531e7..f02daabbee911140706b8193d7a82cf3
      async setRenderPipeline(nextPipeline) {
          this.assertAlive();
          if (nextPipeline === 'shared-texture' && !supportsSharedTexturePipeline()) {
-@@ -465,6 +481,8 @@ class MpvMainService {
+@@ -190,8 +206,24 @@ class PlayerSession {
+         this.destroyed = true;
+         this.onDestroyed(this.id);
+         this.stopCallbacks();
+-        await this.waitForFramePump();
+-        this.player.destroy();
++        // 先停解码和音频，避免等共享纹理释放时声音继续播
++        try {
++            this.player.stop();
++        }
++        catch {
++            // 窗口关闭过程中 stop 可能失败
++        }
++        this.sharedTextureFrameInFlight = false;
++        await Promise.race([
++            this.waitForFramePump(),
++            new Promise((resolve) => setTimeout(resolve, 150)),
++        ]);
++        try {
++            this.player.destroy();
++        }
++        catch {
++            // 原生实例可能已释放
++        }
+     }
+     async waitForFileLoaded(player) {
+         const events = [];
+@@ -275,6 +307,10 @@ class PlayerSession {
+                     importedSharedTexture: imported,
+                 }, this.id);
+                 imported.release();
++                if (this.destroyed || this.window.isDestroyed()) {
++                    this.sharedTextureFrameInFlight = false;
++                    return;
++                }
+                 await referencesReleased;
+             }
+             catch (error) {
+@@ -465,6 +501,8 @@ class MpvMainService {
          electron.ipcMain.handle(channel('player:set-volume'), async (event, id, value) => this.getOwnedSession(event, id).setVolume(finiteNumber(value, 'volume')));
          electron.ipcMain.handle(channel('player:set-render-size'), async (event, id, size) => this.getOwnedSession(event, id).setRenderSize(normalizeRenderSize(size)));
          electron.ipcMain.handle(channel('player:set-render-pipeline'), async (event, id, pipeline) => this.getOwnedSession(event, id).setRenderPipeline(normalizePipeline(pipeline)));
