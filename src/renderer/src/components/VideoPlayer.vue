@@ -49,10 +49,7 @@
           </div>
         </div>
         <div class="overlay_title_group">
-          <div class="overlay_title">缓冲中，正在拉取数据块…</div>
-          <div class="overlay_desc">
-            可按空格暂停/播放，方向键快进或调节音量
-          </div>
+          <div class="overlay_title">加载中…</div>
         </div>
       </div>
     </div>
@@ -110,9 +107,9 @@
         <div class="progress_track">
           <!-- 已缓冲 / 可播放进度（边下边播） -->
           <span
-            v-if="bufferedRatio > 0"
+            v-if="cacheBufferRatio > 0"
             class="progress_buffer"
-            :style="{ width: `${bufferedRatio * 100}%` }"
+            :style="{ width: `${cacheBufferRatio * 100}%` }"
           />
           <!-- 已播放进度 -->
           <span
@@ -204,6 +201,10 @@
         </div>
 
         <div class="control_group_right">
+          <div class="extra_controls">
+            <slot name="extra-controls" />
+          </div>
+
           <!-- 播放倍速 -->
           <a-dropdown trigger="click" @select="setPlaybackRate">
             <button class="control_btn speed_btn" type="button">
@@ -274,11 +275,6 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
-  // 已下载可播放比例（0~1），用于进度条灰白缓冲层
-  bufferedRatio: {
-    type: Number,
-    default: 0,
-  },
 });
 
 const emit = defineEmits(["time", "fallback", "duration", "cache-duration"]);
@@ -302,6 +298,8 @@ const playbackRate = ref(1);
 const isMuted = ref(false);
 const isFullscreen = ref(false);
 const controlsVisible = ref(true);
+const cacheAhead = ref(0);
+const pausedForCache = ref(false);
 
 const displayVolumeRatio = computed(() => {
   if (isMuted.value) {
@@ -326,6 +324,8 @@ let hideTimer = null;
 let cacheTimer = null;
 let appliedStart = false;
 let expectingPlay = false;
+let awaitingStartSeek = false;
+let cachePollReady = false;
 let lastNonMuteVolume = 0.8;
 let isDraggingSeek = false;
 let sourceToken = 0;
@@ -335,6 +335,16 @@ const playedRatio = computed(() => {
   return duration.value > 0
     ? Math.min(1, Math.max(0, currentTime.value / duration.value))
     : 0;
+});
+
+const cacheBufferRatio = computed(() => {
+  if (duration.value <= 0) {
+    return 0;
+  }
+  return Math.min(
+    1,
+    Math.max(0, (currentTime.value + cacheAhead.value) / duration.value),
+  );
 });
 
 function playerEl() {
@@ -362,11 +372,57 @@ async function readCacheDuration() {
   }
 }
 
+async function readPausedForCache() {
+  const el = playerEl();
+  if (!el?.getProperty) {
+    return null;
+  }
+  try {
+    const raw = await el.getProperty("paused-for-cache");
+    if (raw === undefined || raw === null) {
+      return null;
+    }
+    return raw === true || raw === "yes" || raw === "true" || raw === 1;
+  } catch {
+    return null;
+  }
+}
+
+function maybeClearBuffering(fromTimeAdvance = false) {
+  if (failed.value || pausedForCache.value || awaitingStartSeek) {
+    return;
+  }
+  if (duration.value <= 0 || !startedPlayback.value) {
+    return;
+  }
+  if (!fromTimeAdvance && !cachePollReady) {
+    return;
+  }
+  buffering.value = false;
+}
+
+async function pollCacheState() {
+  const seconds = await readCacheDuration();
+  cacheAhead.value = seconds;
+  emit("cache-duration", seconds);
+  const waiting = await readPausedForCache();
+  if (waiting == null) {
+    return;
+  }
+  pausedForCache.value = waiting;
+  cachePollReady = true;
+  if (waiting) {
+    buffering.value = true;
+  } else {
+    maybeClearBuffering();
+  }
+}
+
 function startCachePolling() {
   clearInterval(cacheTimer);
-  cacheTimer = setInterval(async () => {
-    const seconds = await readCacheDuration();
-    emit("cache-duration", seconds);
+  void pollCacheState();
+  cacheTimer = setInterval(() => {
+    void pollCacheState();
   }, 500);
 }
 
@@ -438,6 +494,11 @@ async function openSource(url) {
   }
   startedPlayback.value = false;
   lastPlaybackTime = 0;
+  duration.value = 0;
+  cacheAhead.value = 0;
+  pausedForCache.value = false;
+  awaitingStartSeek = false;
+  cachePollReady = false;
   if (!el || typeof el.open !== "function") {
     failed.value = true;
     buffering.value = false;
@@ -465,9 +526,9 @@ async function openSource(url) {
       return;
     }
     paused.value = false;
-    buffering.value = false;
     hudVisible.value = false;
     isHudPausedPermanent.value = false;
+    maybeClearBuffering();
   } catch (error) {
     if (token !== sourceToken) {
       return;
@@ -493,14 +554,18 @@ watch(
 function onState(event) {
   const state = event.detail || {};
   if (Number.isFinite(state.time)) {
+    const advanced = state.time > lastPlaybackTime + 0.01;
     currentTime.value = state.time;
+    if (awaitingStartSeek && advanced && state.time > 0) {
+      awaitingStartSeek = false;
+    }
     if (
-      state.time > 0 &&
-      state.time > lastPlaybackTime + 0.01 &&
+      advanced &&
+      duration.value > 0 &&
       !paused.value &&
       startedPlayback.value
     ) {
-      buffering.value = false;
+      maybeClearBuffering(true);
     }
     lastPlaybackTime = state.time;
   }
@@ -513,20 +578,27 @@ function onState(event) {
       props.startTime < state.duration - 2
     ) {
       appliedStart = true;
+      awaitingStartSeek = true;
+      buffering.value = true;
       playerEl()?.seek(props.startTime);
+    } else {
+      maybeClearBuffering();
     }
   }
   if (state.status === "Playing") {
     expectingPlay = false;
     startedPlayback.value = true;
     paused.value = false;
-    buffering.value = false;
     hudVisible.value = false;
     isHudPausedPermanent.value = false;
-    readCacheDuration().then((seconds) => emit("cache-duration", seconds));
+    maybeClearBuffering();
+    readCacheDuration().then((seconds) => {
+      cacheAhead.value = seconds;
+      emit("cache-duration", seconds);
+    });
   } else if (state.status === "Paused") {
     // libmpv 打开文件时默认 pause=yes，起播过程中的暂停事件要忽略
-    if (expectingPlay) {
+    if (expectingPlay || pausedForCache.value) {
       return;
     }
     paused.value = true;
@@ -894,6 +966,27 @@ defineExpose({
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+.extra_controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.extra_controls:empty {
+  display: none;
+}
+
+.extra_controls :slotted(.extra_ctrl_btn) {
+  min-width: 44px;
+  max-width: 132px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 :deep(.is_active_rate) {

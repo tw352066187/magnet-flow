@@ -371,11 +371,11 @@ body {
 }
 
 .page_shell_popup {
-  background: var(--paper-base);
+  background: #000000;
 }
 
 .page_main_popup {
-  padding: 16px 20px 20px;
+  padding: 0;
   overflow: hidden;
 }
 
@@ -472,9 +472,13 @@ body {
 .task_card {
   padding: 16px 20px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 212px;
-  gap: 14px 20px;
+  grid-template-columns: 28px minmax(0, 1fr) 212px;
+  gap: 14px 16px;
   align-items: center;
+}
+
+.task_card.is_selected {
+  background: var(--paper-warm);
 }
 
 .task_main_col {
@@ -596,35 +600,15 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 0;
   height: 100%;
 }
 
-.player_toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 4px 0;
-  width: 100%;
-}
-
-.player_toolbar_left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex: 1;
-  min-width: 0;
-}
-
-.player_title {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--ink-black);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  width: 100%;
+.page_main_popup .video_shell {
+  min-height: 100%;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
 }
 
 /* 播放器视口外框：复古黑白显像管电视机 */
@@ -676,7 +660,8 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  width: 440px;
+  width: auto;
+  min-width: 200px;
   max-width: calc(100% - 32px);
   box-sizing: border-box;
   padding: 28px 32px 24px;
@@ -754,96 +739,6 @@ body {
   color: var(--ink-medium);
   line-height: 1.55;
   font-weight: 500;
-}
-
-/* 缓冲进度条 */
-.overlay_progress_wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: 100%;
-  margin-top: 2px;
-}
-
-.overlay_progress_header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.overlay_progress_label {
-  color: var(--ink-medium);
-}
-
-.overlay_progress_val {
-  color: var(--ink-black);
-  font-weight: 800;
-  font-family: monospace;
-}
-
-.overlay_progress_track {
-  width: 100%;
-  height: 8px;
-  background: var(--paper-warm);
-  border: 1.5px solid var(--ink-black);
-  border-radius: var(--radius-full);
-  overflow: hidden;
-  position: relative;
-}
-
-.overlay_progress_bar {
-  height: 100%;
-  background: var(--ink-black);
-  border-radius: var(--radius-full);
-  transition: width 240ms ease-out;
-}
-
-/* 实时指标卡片栏 */
-.overlay_stats_grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  width: 100%;
-  margin-top: 2px;
-}
-
-.overlay_stat_item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 6px;
-  background: var(--paper-warm);
-  border: 1.5px solid var(--ink-black);
-  border-radius: var(--radius-sm);
-  box-sizing: border-box;
-}
-
-.overlay_stat_item .stat_label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ink-medium);
-}
-
-.overlay_stat_item .stat_value {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--ink-black);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-
-/* 外部播放快捷行 */
-.overlay_action_row {
-  margin-top: -2px;
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  pointer-events: auto;
 }
 
 /* 居中交互 HUD */

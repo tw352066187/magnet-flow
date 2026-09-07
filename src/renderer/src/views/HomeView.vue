@@ -19,10 +19,47 @@
 
     <div v-if="torrentStore.tasks.length" class="task_section">
       <div class="task_section_header">
-        <span class="task_section_title">播放任务列表</span>
-        <span class="task_count_badge"
-          >{{ torrentStore.tasks.length }} 个任务</span
-        >
+        <div class="task_section_left">
+          <span class="task_section_title">播放任务列表</span>
+          <span class="task_count_badge"
+            >{{ torrentStore.tasks.length }} 个任务</span
+          >
+        </div>
+
+        <div v-if="selectedHashes.length" class="task_batch_bar">
+          <span class="task_batch_count">已选 {{ selectedHashes.length }}</span>
+          <a-button size="mini" @click="toggleSelectAll">
+            {{ isAllSelected ? "取消全选" : "全选" }}
+          </a-button>
+          <a-button
+            size="mini"
+            :disabled="!pausableSelected.length"
+            @click="onBatchPause"
+          >
+            <template #icon><icon-pause /></template>
+            暂停
+          </a-button>
+          <a-button
+            size="mini"
+            :disabled="!resumableSelected.length"
+            @click="onBatchResume"
+          >
+            <template #icon><icon-download /></template>
+            下载
+          </a-button>
+          <a-popconfirm
+            :content="`确定删除选中的 ${selectedHashes.length} 个任务并清除已下载的临时文件吗？`"
+            ok-text="确认删除"
+            cancel-text="取消"
+            type="warning"
+            @ok="onBatchRemove"
+          >
+            <a-button size="mini" status="danger">
+              <template #icon><icon-delete /></template>
+              删除
+            </a-button>
+          </a-popconfirm>
+        </div>
       </div>
 
       <div class="task_list">
@@ -30,11 +67,12 @@
           v-for="task in torrentStore.tasks"
           :key="task.infoHash"
           :task="task"
+          :selected="isSelected(task.infoHash)"
+          @update:selected="(value) => setSelected(task.infoHash, value)"
           @play="goPlay"
           @pause="onPause"
           @resume="onResume"
           @remove="onRemove"
-          @open-folder="onOpenFolder"
           @retry="onRetry"
           @open-external="onOpenExternal"
         />
@@ -56,7 +94,7 @@
 </template>
 
 <script setup>
-import { ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { Message, Modal } from "@arco-design/web-vue";
 import MagnetInput from "@renderer/components/MagnetInput.vue";
 import TaskCard from "@renderer/components/TaskCard.vue";
@@ -65,6 +103,110 @@ import { openExternal, openPlayer } from "@renderer/utils/player";
 
 const torrentStore = useTorrentStore();
 const magnetInputRef = ref(null);
+const selectedHashes = ref([]);
+
+const selectedTasks = computed(() =>
+  torrentStore.tasks.filter((task) =>
+    selectedHashes.value.includes(task.infoHash),
+  ),
+);
+
+const isAllSelected = computed(
+  () =>
+    torrentStore.tasks.length > 0 &&
+    selectedHashes.value.length === torrentStore.tasks.length,
+);
+
+const pausableSelected = computed(() =>
+  selectedTasks.value.filter(
+    (task) =>
+      task.ready &&
+      task.status !== "paused" &&
+      task.status !== "done" &&
+      task.status !== "error",
+  ),
+);
+
+const resumableSelected = computed(() =>
+  selectedTasks.value.filter((task) => task.status === "paused"),
+);
+
+watch(
+  () => torrentStore.tasks.map((task) => task.infoHash),
+  (hashes) => {
+    const alive = new Set(hashes);
+    selectedHashes.value = selectedHashes.value.filter((hash) =>
+      alive.has(hash),
+    );
+  },
+);
+
+function isSelected(infoHash) {
+  return selectedHashes.value.includes(infoHash);
+}
+
+function setSelected(infoHash, value) {
+  if (value) {
+    if (!selectedHashes.value.includes(infoHash)) {
+      selectedHashes.value = [...selectedHashes.value, infoHash];
+    }
+    return;
+  }
+  selectedHashes.value = selectedHashes.value.filter(
+    (hash) => hash !== infoHash,
+  );
+}
+
+function toggleSelectAll() {
+  if (isAllSelected.value) {
+    selectedHashes.value = [];
+    return;
+  }
+  selectedHashes.value = torrentStore.tasks.map((task) => task.infoHash);
+}
+
+function summarizeBatch(results, successText) {
+  const failed = results.filter((item) => item.status === "rejected");
+  const okCount = results.length - failed.length;
+  if (failed.length && okCount) {
+    Message.warning(
+      `${successText} ${okCount} 项，失败 ${failed.length} 项：${failed[0].reason?.message || "未知错误"}`,
+    );
+    return;
+  }
+  if (failed.length) {
+    Message.error(failed[0].reason?.message || "批量操作失败");
+    return;
+  }
+  Message.success(successText);
+}
+
+async function onBatchPause() {
+  const results = await Promise.allSettled(
+    pausableSelected.value.map((task) =>
+      torrentStore.pauseTorrent(task.infoHash),
+    ),
+  );
+  summarizeBatch(results, "已暂停选中任务");
+}
+
+async function onBatchResume() {
+  const results = await Promise.allSettled(
+    resumableSelected.value.map((task) =>
+      torrentStore.resumeTorrent(task.infoHash),
+    ),
+  );
+  summarizeBatch(results, "已开始下载选中任务");
+}
+
+async function onBatchRemove() {
+  const hashes = [...selectedHashes.value];
+  const results = await Promise.allSettled(
+    hashes.map((hash) => torrentStore.removeTorrent(hash, true)),
+  );
+  selectedHashes.value = [];
+  summarizeBatch(results, "已删除选中任务");
+}
 
 async function onAdd(magnetUri, playNow) {
   try {
@@ -116,14 +258,6 @@ async function onRetry(task) {
   }
 }
 
-async function onOpenFolder(task) {
-  try {
-    await window.magnetAPI?.openFolder(task.infoHash);
-  } catch (error) {
-    Message.error(error.message || "打开目录失败");
-  }
-}
-
 async function onOpenExternal(task) {
   try {
     await openExternal(task);
@@ -154,7 +288,16 @@ async function onRemove(task, deleteFiles) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 0 4px;
+  min-height: 32px;
+}
+
+.task_section_left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .task_section_title {
@@ -165,7 +308,8 @@ async function onRemove(task, deleteFiles) {
   letter-spacing: 0.03em;
 }
 
-.task_count_badge {
+.task_count_badge,
+.task_batch_count {
   font-size: 12px;
   font-weight: 800;
   color: var(--ink-black);
@@ -174,6 +318,14 @@ async function onRemove(task, deleteFiles) {
   box-shadow: 1.5px 1.5px 0 var(--shadow-color);
   padding: 2px 10px;
   border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.task_batch_bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .page_title_icon {

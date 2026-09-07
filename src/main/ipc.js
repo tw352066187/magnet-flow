@@ -157,22 +157,6 @@ export function registerIpc(ipcMain) {
     persistTasks();
     return result;
   });
-  ipcMain.handle("torrent:openFolder", async (_event, infoHash) => {
-    const loc = getTorrentLocation(infoHash);
-    if (loc?.path) {
-      if (loc.type === "file") {
-        shell.showItemInFolder(loc.path);
-      } else {
-        await shell.openPath(loc.path);
-      }
-      return { ok: true };
-    }
-    if (settings?.downloadPath && existsSync(settings.downloadPath)) {
-      await shell.openPath(settings.downloadPath);
-      return { ok: true };
-    }
-    throw new Error("未找到对应文件或下载目录");
-  });
   ipcMain.handle("torrent:selectFile", (_event, infoHash, fileIndex) => {
     const task = selectFile(infoHash, fileIndex);
     persistTasks();
@@ -217,6 +201,21 @@ export function registerIpc(ipcMain) {
     settings = { ...settings, downloadPath: result.filePaths[0] };
     saveSettings(settings);
     return settings;
+  });
+
+  ipcMain.handle("settings:openDir", async () => {
+    const dir = settings?.downloadPath;
+    if (!dir) {
+      throw new Error("未指定下载保存目录");
+    }
+    if (!existsSync(dir)) {
+      throw new Error("下载目录不存在");
+    }
+    const errMsg = await shell.openPath(dir);
+    if (errMsg) {
+      throw new Error(errMsg);
+    }
+    return { ok: true };
   });
 
   ipcMain.handle("player:detect", () => detectPlayers());

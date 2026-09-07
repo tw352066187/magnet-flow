@@ -12,13 +12,13 @@ const magnetAPI = {
   unfocusTorrents: () => ipcRenderer.invoke("torrent:unfocus"),
   removeTorrent: (infoHash, deleteFiles) =>
     ipcRenderer.invoke("torrent:remove", infoHash, deleteFiles),
-  openFolder: (infoHash) => ipcRenderer.invoke("torrent:openFolder", infoHash),
   selectFile: (infoHash, fileIndex) =>
     ipcRenderer.invoke("torrent:selectFile", infoHash, fileIndex),
   listTasks: () => ipcRenderer.invoke("torrent:list"),
   getSettings: () => ipcRenderer.invoke("settings:get"),
   updateSettings: (patch) => ipcRenderer.invoke("settings:update", patch),
   selectDownloadDir: () => ipcRenderer.invoke("settings:selectDir"),
+  openDownloadDir: () => ipcRenderer.invoke("settings:openDir"),
   detectPlayers: () => ipcRenderer.invoke("player:detect"),
   selectPlayer: () => ipcRenderer.invoke("player:select"),
   openExternalPlayer: (streamUrl, playerPath, infoHash) =>

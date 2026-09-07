@@ -1,32 +1,14 @@
 <template>
-  <article class="task_card">
+  <article class="task_card" :class="{ is_selected: selected }">
+    <label class="task_check_wrap" @click.stop>
+      <a-checkbox v-model="selected" />
+    </label>
+
     <div class="task_main_col">
-      <!-- 任务标题行：格式标签 + 文件名 + 快捷工具 -->
+      <!-- 任务标题行：格式标签 + 文件名 -->
       <div class="task_title_row">
         <span class="task_file_badge">{{ fileExt }}</span>
         <span class="task_name">{{ task.name || "正在解析磁力元数据…" }}</span>
-
-        <div class="task_quick_tools">
-          <a-tooltip content="打开所在目录" mini>
-            <button
-              type="button"
-              class="quick_tool_btn"
-              @click.stop="$emit('open-folder', task)"
-            >
-              <icon-folder />
-            </button>
-          </a-tooltip>
-
-          <a-tooltip content="复制特征码 / 磁力链" mini>
-            <button
-              type="button"
-              class="quick_tool_btn"
-              @click.stop="onCopyMagnet"
-            >
-              <icon-copy />
-            </button>
-          </a-tooltip>
-        </div>
       </div>
 
       <!-- 进度条（黑白墨水胶卷轨） -->
@@ -180,7 +162,6 @@
 
 <script setup>
 import { computed } from "vue";
-import { Message } from "@arco-design/web-vue";
 import {
   formatBytes,
   formatPercent,
@@ -195,15 +176,12 @@ const props = defineProps({
   },
 });
 
-defineEmits([
-  "play",
-  "pause",
-  "resume",
-  "remove",
-  "open-folder",
-  "retry",
-  "open-external",
-]);
+const selected = defineModel("selected", {
+  type: Boolean,
+  default: false,
+});
+
+defineEmits(["play", "pause", "resume", "remove", "retry", "open-external"]);
 
 const statusText = computed(
   () => STATUS_TEXT[props.task.status] || props.task.status,
@@ -217,67 +195,36 @@ const fileExt = computed(() => {
   }
   return "VIDEO";
 });
-
-function onCopyMagnet() {
-  const text =
-    props.task.magnetUri ||
-    (props.task.infoHash ? `magnet:?xt=urn:btih:${props.task.infoHash}` : "");
-  if (text) {
-    navigator.clipboard?.writeText(text);
-    Message.success("已复制磁力链接至剪贴板");
-  } else {
-    Message.warning("暂无可用磁力链接");
-  }
-}
 </script>
 
 <style scoped>
-/* 标题行快捷工具 */
-.task_quick_tools {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  opacity: 0;
-  transform: translateY(4px);
-  flex-shrink: 0;
-  margin-left: auto;
-  transition:
-    opacity var(--anim-pop-duration) var(--ease-pop),
-    transform var(--anim-pop-duration) var(--ease-pop);
+.task_card {
+  height: 105px;
 }
-
-.task_card:hover .task_quick_tools {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.quick_tool_btn {
-  display: inline-flex;
+.task_check_wrap {
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 1px solid var(--ink-black);
-  background: var(--paper-warm);
-  color: var(--ink-black);
-  border-radius: var(--radius-sm);
+  align-self: stretch;
   cursor: pointer;
-  font-size: 13px;
-  box-shadow: 1px 1px 0 var(--shadow-color);
-  transition:
-    box-shadow var(--anim-pop-duration) var(--ease-pop),
-    background var(--transition-fast);
+  padding: 0 2px;
 }
 
-.quick_tool_btn:hover {
+.task_check_wrap :deep(.arco-checkbox) {
+  padding: 0;
+}
+
+.task_check_wrap :deep(.arco-checkbox-icon) {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--ink-black);
+  border-radius: 4px;
   background: #ffffff;
-  box-shadow: 2px 2px 0 var(--shadow-color);
 }
 
-.quick_tool_btn:active {
-  box-shadow: 0 0 0 transparent;
-  transition-duration: 0.12s;
+.task_check_wrap :deep(.arco-checkbox-checked .arco-checkbox-icon) {
+  background: var(--ink-black);
+  border-color: var(--ink-black);
 }
 
 /* 元数据与流速栏 */

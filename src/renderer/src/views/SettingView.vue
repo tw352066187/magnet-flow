@@ -25,10 +25,20 @@
               {{ settingStore.settings.downloadPath || "未指定目录" }}
             </div>
           </div>
-          <a-button size="medium" @click="settingStore.selectDownloadDir()">
-            <template #icon><icon-folder /></template>
-            更改目录
-          </a-button>
+          <div class="setting_row_actions">
+            <a-button
+              size="medium"
+              :disabled="!settingStore.settings.downloadPath"
+              @click="onOpenDownloadDir"
+            >
+              <template #icon><icon-launch /></template>
+              打开目录
+            </a-button>
+            <a-button size="medium" @click="settingStore.selectDownloadDir()">
+              <template #icon><icon-folder /></template>
+              更改目录
+            </a-button>
+          </div>
         </div>
 
         <div class="setting_row">
@@ -208,6 +218,14 @@ function onSocksProxy(value) {
   settingStore.update({ socksProxy: String(value || "").trim() });
 }
 
+async function onOpenDownloadDir() {
+  try {
+    await settingStore.openDownloadDir();
+  } catch (error) {
+    Message.error(error.message || "打开目录失败");
+  }
+}
+
 async function pickPlayer() {
   const next = await window.magnetAPI.selectPlayer();
   settingStore.settings = next;
@@ -220,6 +238,13 @@ async function pickPlayer() {
 <style scoped>
 .page_title_icon {
   color: var(--ink-black);
+}
+
+.setting_row_actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .setting_number_input {
