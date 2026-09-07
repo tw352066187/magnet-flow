@@ -10,6 +10,7 @@ export const useSettingStore = defineStore("setting", () => {
     socksProxy: "",
     deleteOnExit: false,
     playerPath: "",
+    maxConcurrentDownloads: 3,
   });
   const players = ref([]);
   const history = ref([]);

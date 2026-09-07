@@ -575,7 +575,8 @@ body {
   background: var(--ink-dim);
 }
 
-.status_dot.is_paused {
+.status_dot.is_paused,
+.status_dot.is_queued {
   background: #ffffff;
 }
 

@@ -6,7 +6,7 @@
         <span>应用设置</span>
       </h1>
       <p class="page_desc">
-        自定义下载存储位置、网络带宽限制以及外部播放器关联。
+        自定义下载存储位置、同时下载数量、网络带宽限制以及外部播放器关联。
       </p>
     </header>
 
@@ -85,6 +85,25 @@
           >
             <template #suffix>KB/s</template>
           </a-input-number>
+        </div>
+
+        <div class="setting_row">
+          <div>
+            <div class="setting_label">同时下载任务数</div>
+            <div class="setting_desc">
+              超出数量的任务将排队等待，有空闲名额后自动开始（默认 3，最多 10）
+            </div>
+          </div>
+          <a-input-number
+            :model-value="settingStore.settings.maxConcurrentDownloads || 3"
+            :min="1"
+            :max="10"
+            :step="1"
+            :precision="0"
+            size="medium"
+            class="setting_number_input"
+            @change="onMaxConcurrentDownloads"
+          />
         </div>
 
         <div class="setting_row">
@@ -208,6 +227,11 @@ function onUploadLimit(kb) {
 function onDownloadLimit(kb) {
   const value = Number(kb);
   settingStore.update({ downloadLimit: value > 0 ? value * 1024 : -1 });
+}
+
+function onMaxConcurrentDownloads(value) {
+  const n = Math.min(10, Math.max(1, Math.round(Number(value) || 3)));
+  settingStore.update({ maxConcurrentDownloads: n });
 }
 
 function onListenPort(port) {

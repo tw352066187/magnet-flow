@@ -380,8 +380,12 @@ watch(
 watch(
   () => infoHash.value,
   async (hash) => {
-    if (hash) {
-      await torrentStore.focusTorrent(hash);
+    if (!hash) {
+      return;
+    }
+    const task = torrentStore.getTask(hash);
+    if (task?.status === "paused" || task?.status === "queued") {
+      await torrentStore.resumeTorrent(hash);
     }
   },
   { immediate: true },
@@ -415,7 +419,6 @@ onBeforeUnmount(() => {
   if (handleVisibilityChange) {
     document.removeEventListener("visibilitychange", handleVisibilityChange);
   }
-  torrentStore.unfocusTorrents();
   clearTimeout(waitTimer);
   clearTimeout(saveTimer);
   flushHistorySync();

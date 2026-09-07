@@ -11,9 +11,8 @@ import {
   persistableTasks,
   applyUploadLimit,
   applyDownloadLimit,
+  applyMaxConcurrentDownloads,
   applySocksProxy,
-  focusTorrent,
-  unfocusTorrents,
   getTorrentLocation,
   retryTorrent,
 } from "./torrent/engine.js";
@@ -149,8 +148,6 @@ export function registerIpc(ipcMain) {
     persistTasks();
     return task;
   });
-  ipcMain.handle("torrent:focus", (_event, infoHash) => focusTorrent(infoHash));
-  ipcMain.handle("torrent:unfocus", () => unfocusTorrents());
   ipcMain.handle("torrent:remove", async (_event, infoHash, deleteFiles) => {
     const result = await removeTorrent(infoHash, deleteFiles);
     removeHistoryByInfoHash(infoHash);
@@ -166,13 +163,27 @@ export function registerIpc(ipcMain) {
 
   ipcMain.handle("settings:get", () => settings);
   ipcMain.handle("settings:update", (_event, patch) => {
-    settings = { ...settings, ...patch };
+    const next = { ...settings, ...patch };
+    if (patch.maxConcurrentDownloads != null) {
+      next.maxConcurrentDownloads = Math.min(
+        10,
+        Math.max(1, Math.round(Number(next.maxConcurrentDownloads) || 3)),
+      );
+    }
+    settings = next;
     saveSettings(settings);
     if (patch.uploadLimit != null) {
       applyUploadLimit(settings.uploadLimit);
     }
     if (patch.downloadLimit != null) {
       applyDownloadLimit(settings.downloadLimit);
+    }
+    if (patch.maxConcurrentDownloads != null) {
+      applyMaxConcurrentDownloads(settings.maxConcurrentDownloads).catch(
+        (error) => {
+          console.error("应用同时下载数量失败", error);
+        },
+      );
     }
     if (patch.socksProxy != null) {
       applySocksProxy(settings.socksProxy).catch((error) => {

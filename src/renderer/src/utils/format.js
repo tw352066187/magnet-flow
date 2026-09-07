@@ -57,6 +57,7 @@ export function srtToVtt(srt = "") {
 export const STATUS_TEXT = {
   metadata: "获取元数据",
   downloading: "下载中",
+  queued: "排队中",
   paused: "已暂停",
   done: "已完成",
   stalled: "暂无节点",

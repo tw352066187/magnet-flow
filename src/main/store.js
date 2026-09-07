@@ -16,6 +16,7 @@ const DEFAULT_SETTINGS = {
   socksProxy: '',
   deleteOnExit: false,
   playerPath: '',
+  maxConcurrentDownloads: 3,
 }
 
 function dataDir() {
@@ -43,6 +44,14 @@ function writeJson(name, data) {
   writeFileSync(filePath(name), JSON.stringify(data, null, 2), 'utf8')
 }
 
+function clampConcurrentDownloads(value) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) {
+    return 3
+  }
+  return Math.min(10, Math.max(1, Math.round(n)))
+}
+
 export function loadSettings() {
   const saved = readJson(FILE_NAMES.settings, {})
   const downloadPath = saved.downloadPath || join(dataDir(), 'downloads')
@@ -50,6 +59,9 @@ export function loadSettings() {
     ...DEFAULT_SETTINGS,
     ...saved,
     downloadPath,
+    maxConcurrentDownloads: clampConcurrentDownloads(
+      saved.maxConcurrentDownloads ?? DEFAULT_SETTINGS.maxConcurrentDownloads,
+    ),
   }
 }
 

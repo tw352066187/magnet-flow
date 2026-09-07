@@ -116,6 +116,7 @@ app.whenReady().then(async () => {
       downloadLimit: settings.downloadLimit,
       listenPort: settings.listenPort,
       socksProxy: settings.socksProxy,
+      maxConcurrentDownloads: settings.maxConcurrentDownloads,
       onBroadcast: createBroadcast(),
     });
   } catch (error) {

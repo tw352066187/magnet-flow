@@ -43,11 +43,18 @@ let listenPort = 4240;
 let socksProxy = "";
 let uploadLimit = 1024 * 1024;
 let downloadLimit = -1;
+let maxConcurrentDownloads = 3;
+
+const MIN_CONCURRENT_DOWNLOADS = 1;
+const MAX_CONCURRENT_DOWNLOADS = 10;
 
 /** @type {Map<string, object>} */
 const records = new Map();
-const autoPaused = new Set();
+/** 因并发上限而排队等待的任务 */
+const queued = new Set();
 const tailPrefetches = new Map();
+let enforcingSlots = false;
+let pendingEnforcePreferHash = null;
 
 function normalizeHash(hash = "") {
   return String(hash || "").toLowerCase();
@@ -103,11 +110,109 @@ function mapRqbitFiles(files = []) {
   }));
 }
 
-function mapStatus({ state, finished, error, numPeers, userPaused }) {
+function clampConcurrentDownloads(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) {
+    return 3;
+  }
+  return Math.min(
+    MAX_CONCURRENT_DOWNLOADS,
+    Math.max(MIN_CONCURRENT_DOWNLOADS, Math.round(n)),
+  );
+}
+
+function isRecordFinished(record) {
+  const stats = record?._lastStats;
+  return Boolean(stats?.finished || stats?.state === "done");
+}
+
+function wantsDownloadSlot(record) {
+  return (
+    record &&
+    !record.userPaused &&
+    !record.errorMessage &&
+    !isRecordFinished(record)
+  );
+}
+
+/**
+ * 按并发上限调度：保留优先任务与先加入的任务，超出的自动排队暂停。
+ */
+async function enforceDownloadSlots({ preferHash } = {}) {
+  if (enforcingSlots) {
+    pendingEnforcePreferHash = preferHash || pendingEnforcePreferHash;
+    return;
+  }
+
+  const client = getRqbitClient();
+  if (!client) {
+    return;
+  }
+
+  enforcingSlots = true;
+  try {
+    const preferred = preferHash ? normalizeHash(preferHash) : "";
+    const wanting = [...records.values()].filter(wantsDownloadSlot);
+    if (preferred) {
+      const index = wanting.findIndex((item) => item.infoHash === preferred);
+      if (index > 0) {
+        const [record] = wanting.splice(index, 1);
+        wanting.unshift(record);
+      }
+    }
+
+    const keep = wanting.slice(0, maxConcurrentDownloads);
+    const keepSet = new Set(keep.map((item) => item.infoHash));
+
+    for (const record of records.values()) {
+      if (record.userPaused && !record._preparing) {
+        queued.delete(record.infoHash);
+        stopTailPrefetch(record.infoHash);
+        await client.pauseTorrent(record.infoHash).catch(() => {});
+      }
+    }
+
+    for (const record of wanting) {
+      if (keepSet.has(record.infoHash)) {
+        const wasQueued = queued.has(record.infoHash);
+        queued.delete(record.infoHash);
+        if (
+          !record._preparing &&
+          (wasQueued || record._lastStats?.state === "paused")
+        ) {
+          await client.startTorrent(record.infoHash).catch(() => {});
+          startTailPrefetch(record);
+        }
+        continue;
+      }
+      if (record._preparing) {
+        continue;
+      }
+      queued.add(record.infoHash);
+      stopTailPrefetch(record.infoHash);
+      await client.pauseTorrent(record.infoHash).catch(() => {});
+    }
+  } finally {
+    enforcingSlots = false;
+    if (pendingEnforcePreferHash) {
+      const nextPrefer = pendingEnforcePreferHash;
+      pendingEnforcePreferHash = null;
+      await enforceDownloadSlots({ preferHash: nextPrefer });
+    }
+  }
+}
+
+function mapStatus({ state, finished, error, numPeers, userPaused, queued }) {
   if (error) {
     return "error";
   }
-  if (userPaused || state === "paused") {
+  if (userPaused) {
+    return "paused";
+  }
+  if (queued) {
+    return "queued";
+  }
+  if (state === "paused") {
     return "paused";
   }
   if (finished || state === "done") {
@@ -170,7 +275,7 @@ async function finalizeRecord(record, detail, { selectedFileIndex = -1 } = {}) {
 
   await waitForTorrentReady(record.infoHash);
   await client.updateOnlyFiles(record.infoHash, [fileIndex]);
-  startTailPrefetch(record);
+  await enforceDownloadSlots();
 
   const stats = await client.getStats(record.infoHash).catch(() => null);
   record._lastStats = stats;
@@ -220,6 +325,7 @@ async function prepareMagnet(record, magnetUri, options = {}) {
   } catch (error) {
     record.errorMessage = error.message || String(error);
     record._preparing = false;
+    await enforceDownloadSlots();
     pushUpdate();
   }
 }
@@ -358,6 +464,7 @@ function snapshotOf(record, stats) {
           error: record.errorMessage || mapped.error,
           numPeers: mapped.numPeers,
           userPaused: record.userPaused,
+          queued: queued.has(record.infoHash),
         }),
     errorMessage: record.errorMessage || mapped.error || "",
     ready:
@@ -392,6 +499,7 @@ export function persistableTasks() {
     magnetUri: record.magnetUri,
     name: record.name,
     selectedFileIndex: record.selectedFileIndex,
+    userPaused: Boolean(record.userPaused),
   }));
 }
 
@@ -406,16 +514,31 @@ async function refreshStats() {
       torrents.map((item) => [normalizeHash(item.info_hash), item]),
     );
 
+    let slotFreed = false;
     for (const record of records.values()) {
       const remote = byHash.get(normalizeHash(record.infoHash));
       if (!remote) {
         continue;
       }
+      const prevFinished = isRecordFinished(record);
+      const prevError = Boolean(record.errorMessage);
       record.name = remote.name || record.name;
       record._lastStats = remote.stats || null;
+      if (remote.stats?.error) {
+        record.errorMessage = remote.stats.error;
+      }
       if (!record.files?.length) {
         await ensureRecordFiles(record);
       }
+      if (
+        (!prevFinished && isRecordFinished(record)) ||
+        (!prevError && record.errorMessage)
+      ) {
+        slotFreed = true;
+      }
+    }
+    if (slotFreed) {
+      await enforceDownloadSlots();
     }
     pushUpdate();
   } catch (error) {
@@ -452,12 +575,23 @@ async function syncExistingTorrents(savedTasks = []) {
       name: remote.name || detail.name || infoHash,
       files,
       selectedFileIndex,
-      userPaused: remote.stats?.state === "paused",
+      userPaused: saved
+        ? Boolean(saved.userPaused)
+        : remote.stats?.state === "paused",
       errorMessage: remote.stats?.error || "",
       tailReady: !isHtml5Friendly(files[selectedFileIndex]?.name),
       _lastStats: remote.stats || null,
       _static: null,
     });
+
+    if (
+      saved &&
+      !saved.userPaused &&
+      remote.stats?.state === "paused" &&
+      !remote.stats?.finished
+    ) {
+      queued.add(infoHash);
+    }
   }
 }
 
@@ -489,12 +623,14 @@ export async function initEngine({
   downloadLimit: download,
   listenPort: btPort,
   socksProxy: proxy,
+  maxConcurrentDownloads: concurrent,
   onBroadcast,
 }) {
   broadcast = onBroadcast || (() => {});
   downloadPath = path;
   uploadLimit = Number(upload) || 1024 * 1024;
   downloadLimit = download ?? -1;
+  maxConcurrentDownloads = clampConcurrentDownloads(concurrent);
   listenPort = Number(btPort) || 4240;
   socksProxy = String(proxy || "").trim();
   mkdirSync(downloadPath, { recursive: true });
@@ -625,8 +761,9 @@ export async function pauseTorrent(infoHash) {
   }
   stopTailPrefetch(record.infoHash);
   record.userPaused = true;
-  autoPaused.delete(record.infoHash);
+  queued.delete(record.infoHash);
   await getClient().pauseTorrent(record.infoHash);
+  await enforceDownloadSlots();
   const stats = await getClient().getStats(record.infoHash);
   record._lastStats = stats;
   pushUpdate();
@@ -639,55 +776,12 @@ export async function resumeTorrent(infoHash) {
     throw new Error("任务不存在");
   }
   record.userPaused = false;
-  autoPaused.delete(record.infoHash);
-  await getClient().startTorrent(record.infoHash);
-  startTailPrefetch(record);
+  queued.delete(record.infoHash);
+  await enforceDownloadSlots({ preferHash: record.infoHash });
   const stats = await getClient().getStats(record.infoHash);
   record._lastStats = stats;
   pushUpdate();
   return snapshotOf(record, stats);
-}
-
-export async function focusTorrent(infoHash) {
-  const target = normalizeHash(infoHash);
-  const client = getClient();
-
-  for (const record of records.values()) {
-    if (record.infoHash === target) {
-      if (record.userPaused) {
-        await resumeTorrent(record.infoHash);
-      }
-      continue;
-    }
-    if (record.userPaused || record.errorMessage) {
-      continue;
-    }
-    const stats = record._lastStats;
-    if (stats?.finished) {
-      continue;
-    }
-    stopTailPrefetch(record.infoHash);
-    autoPaused.add(record.infoHash);
-    await client.pauseTorrent(record.infoHash).catch(() => {});
-  }
-
-  await refreshStats();
-  return listTasks();
-}
-
-export async function unfocusTorrents() {
-  const client = getClient();
-  for (const record of records.values()) {
-    if (!autoPaused.has(record.infoHash) || record.userPaused) {
-      continue;
-    }
-    autoPaused.delete(record.infoHash);
-    await client.startTorrent(record.infoHash).catch(() => {});
-    startTailPrefetch(record);
-  }
-  autoPaused.clear();
-  await refreshStats();
-  return listTasks();
 }
 
 export function getTorrentLocation(infoHash) {
@@ -733,7 +827,8 @@ export async function removeTorrent(infoHash, deleteFiles = false) {
     }
   }
   records.delete(record.infoHash);
-  autoPaused.delete(record.infoHash);
+  queued.delete(record.infoHash);
+  await enforceDownloadSlots();
   pushUpdate();
   return { ok: true };
 }
@@ -747,6 +842,10 @@ export async function restoreTasks(savedTasks, path) {
       continue;
     }
     if (records.has(normalizeHash(item.infoHash))) {
+      const existing = records.get(normalizeHash(item.infoHash));
+      if (existing && item.userPaused != null) {
+        existing.userPaused = Boolean(item.userPaused);
+      }
       continue;
     }
     try {
@@ -758,6 +857,7 @@ export async function restoreTasks(savedTasks, path) {
       console.error("恢复任务失败", item.infoHash, error);
     }
   }
+  await enforceDownloadSlots();
   pushUpdate();
 }
 
@@ -798,7 +898,7 @@ export async function destroyEngine({ deleteFiles = false } = {}) {
   }
 
   records.clear();
-  autoPaused.clear();
+  queued.clear();
   await stopRqbit({ immediate: true });
 }
 
@@ -824,6 +924,12 @@ export async function applyDownloadLimit(limit) {
     uploadBps: uploadLimit > 0 ? uploadLimit : null,
     downloadBps: downloadLimit > 0 ? downloadLimit : null,
   });
+}
+
+export async function applyMaxConcurrentDownloads(limit) {
+  maxConcurrentDownloads = clampConcurrentDownloads(limit);
+  await enforceDownloadSlots();
+  pushUpdate();
 }
 
 export async function applySocksProxy(proxy) {

@@ -8,8 +8,6 @@ const magnetAPI = {
   pauseTorrent: (infoHash) => ipcRenderer.invoke("torrent:pause", infoHash),
   resumeTorrent: (infoHash) => ipcRenderer.invoke("torrent:resume", infoHash),
   retryTorrent: (infoHash) => ipcRenderer.invoke("torrent:retry", infoHash),
-  focusTorrent: (infoHash) => ipcRenderer.invoke("torrent:focus", infoHash),
-  unfocusTorrents: () => ipcRenderer.invoke("torrent:unfocus"),
   removeTorrent: (infoHash, deleteFiles) =>
     ipcRenderer.invoke("torrent:remove", infoHash, deleteFiles),
   selectFile: (infoHash, fileIndex) =>

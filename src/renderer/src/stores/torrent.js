@@ -75,20 +75,6 @@ export const useTorrentStore = defineStore("torrent", () => {
     return task;
   }
 
-  async function focusTorrent(infoHash) {
-    const next = await window.magnetAPI.focusTorrent(infoHash);
-    if (Array.isArray(next)) {
-      tasks.value = next;
-    }
-  }
-
-  async function unfocusTorrents() {
-    const next = await window.magnetAPI.unfocusTorrents();
-    if (Array.isArray(next)) {
-      tasks.value = next;
-    }
-  }
-
   function upsert(task) {
     const index = tasks.value.findIndex(
       (item) => item.infoHash === task.infoHash,
@@ -115,8 +101,6 @@ export const useTorrentStore = defineStore("torrent", () => {
     retryTorrent,
     removeTorrent,
     selectFile,
-    focusTorrent,
-    unfocusTorrents,
     refresh,
   };
 });
