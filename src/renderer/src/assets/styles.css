@@ -1094,16 +1094,39 @@ body {
   transform: translate(-50%, -50%) scale(1.2);
 }
 
-/* 空状态卡片 */
+/* 空状态卡片 (1930s 橡皮管手绘墨水纸质微质感) */
 .empty_state {
-  padding: 50px 24px;
+  padding: 44px 24px 38px;
   text-align: center;
   color: var(--ink-medium);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  position: relative;
+  overflow: hidden;
+  background-color: #ffffff;
+  background-image: radial-gradient(var(--ink-faint) 1.2px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+
+.empty_tape {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-black);
+  background: var(--paper-warm);
+  border: 1.5px solid var(--ink-black);
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
+  padding: 3px 9px;
+  border-radius: 4px;
+  transform: rotate(1.2deg);
+  pointer-events: none;
+  z-index: 2;
 }
 
 .empty_icon_box {
@@ -1115,24 +1138,57 @@ body {
   box-shadow: var(--shadow-comic-sm);
   display: grid;
   place-items: center;
-  font-size: 25px;
+  font-size: 26px;
   color: var(--ink-black);
-  margin-bottom: 4px;
+  margin-bottom: 14px;
   transform: rotate(-3deg);
+  transition: transform var(--anim-pop-duration) var(--ease-pop), box-shadow 180ms ease;
+  position: relative;
+  z-index: 1;
+}
+
+.empty_state:hover .empty_icon_box {
+  transform: rotate(0deg) scale(1.08);
+  box-shadow: var(--shadow-comic);
 }
 
 .empty_title {
   font-size: 16px;
   font-weight: 800;
   color: var(--ink-black);
+  letter-spacing: 0.02em;
+  margin-bottom: 6px;
+  position: relative;
+  z-index: 1;
 }
 
 .empty_desc {
   font-size: 13px;
   color: var(--ink-medium);
-  max-width: 380px;
+  max-width: 440px;
   line-height: 1.6;
   font-weight: 500;
+  margin-bottom: 20px;
+  position: relative;
+  z-index: 1;
+}
+
+.empty_desc:last-child {
+  margin-bottom: 0;
+}
+
+.empty_actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 1;
+}
+
+.empty_btn {
+  font-weight: 800 !important;
 }
 
 /* 历史列表与设置堆栈 */

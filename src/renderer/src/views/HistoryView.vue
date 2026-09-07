@@ -76,12 +76,24 @@
 
     <!-- 暂无历史空状态 -->
     <div v-else class="empty_state magnet_box">
+      <div class="empty_tape">NO RECORDS / 留白</div>
       <div class="empty_icon_box">
         <icon-history />
       </div>
       <div class="empty_title">暂无播放历史</div>
       <div class="empty_desc">
-        播放过的磁力视频将自动记录在此处，方便随时继续观看。
+        播放过的磁力视频将自动记录在此处，方便随时继续观看与回顾。
+      </div>
+      <div class="empty_actions">
+        <a-button
+          type="primary"
+          size="medium"
+          class="empty_btn"
+          @click="$router.push('/')"
+        >
+          <template #icon><icon-play-arrow /></template>
+          前往添加磁力播放
+        </a-button>
       </div>
     </div>
   </section>

@@ -114,7 +114,20 @@ function clearDraft() {
   draft.value = "";
 }
 
-defineExpose({ clearDraft });
+function fillTest() {
+  draft.value = testMagnet;
+}
+
+function fillSample() {
+  draft.value = sampleMagnet;
+}
+
+defineExpose({
+  clearDraft,
+  handlePaste,
+  fillTest,
+  fillSample,
+});
 </script>
 
 <style scoped>
