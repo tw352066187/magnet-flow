@@ -10,9 +10,13 @@
       @fallback="onUnsupported"
       @duration="duration = $event"
     >
-      <template #extra-controls>
+      <template #extra-controls="{ onMenuVisibleChange }">
         <!-- 字幕 -->
-        <a-dropdown trigger="click" @select="onSelectSubtitle">
+        <a-dropdown
+          trigger="click"
+          @select="onSelectSubtitle"
+          @popup-visible-change="onMenuVisibleChange"
+        >
           <button class="control_btn extra_ctrl_btn" type="button">
             {{ currentSubtitleLabel }}
           </button>
@@ -33,6 +37,7 @@
           v-if="current?.videos?.length > 1"
           trigger="click"
           @select="onSelectFile"
+          @popup-visible-change="onMenuVisibleChange"
         >
           <button
             class="control_btn extra_ctrl_btn extra_ctrl_episode"

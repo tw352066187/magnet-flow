@@ -86,6 +86,8 @@
       class="video_controls_container"
       :class="{ is_hidden: !controlsVisible && !paused }"
       @click.stop
+      @mouseenter="onControlsEnter"
+      @mouseleave="onControlsLeave"
     >
       <!-- 悬停/拖拽进度条 -->
       <div
@@ -202,11 +204,18 @@
 
         <div class="control_group_right">
           <div class="extra_controls">
-            <slot name="extra-controls" />
+            <slot
+              name="extra-controls"
+              :on-menu-visible-change="onMenuVisibleChange"
+            />
           </div>
 
           <!-- 播放倍速 -->
-          <a-dropdown trigger="click" @select="setPlaybackRate">
+          <a-dropdown
+            trigger="click"
+            @select="setPlaybackRate"
+            @popup-visible-change="onMenuVisibleChange"
+          >
             <button class="control_btn speed_btn" type="button">
               {{ playbackRate }}x
             </button>
@@ -227,7 +236,11 @@
             :content="isFullscreen ? '退出全屏 (F)' : '全屏 (F)'"
             position="top"
           >
-            <button class="control_btn" @click="toggleFullscreen">
+            <button
+              class="control_btn"
+              type="button"
+              @click="onFullscreenClick"
+            >
               <icon-fullscreen-exit
                 v-if="isFullscreen"
                 :style="{ fontSize: '18px' }"
@@ -300,6 +313,8 @@ const isFullscreen = ref(false);
 const controlsVisible = ref(true);
 const cacheAhead = ref(0);
 const pausedForCache = ref(false);
+const pointerOnControls = ref(false);
+let menuOpenCount = 0;
 
 const displayVolumeRatio = computed(() => {
   if (isMuted.value) {
@@ -789,15 +804,15 @@ function toggleMute() {
 }
 
 async function setPlaybackRate(rate) {
-  const next = Number(rate);
+  const next = Number(rate?.value ?? rate);
   if (!SPEED_OPTIONS.includes(next)) {
     return;
   }
   const el = playerEl();
-  if (!el?.setSpeed) {
+  if (!el?.runCommand) {
     return;
   }
-  await el.setSpeed(next);
+  await el.runCommand(["set", "speed", String(next)]);
   playbackRate.value = next;
   showHud(IconForward, `倍速 ${next}x`);
 }
@@ -851,24 +866,92 @@ function toggleFullscreen() {
   }
 }
 
+function onFullscreenClick(event) {
+  toggleFullscreen();
+  event.currentTarget?.blur();
+}
+
 function handleFullscreenChange() {
   isFullscreen.value = Boolean(document.fullscreenElement);
 }
 
-function handleMouseMove() {
+function keepControlsVisible() {
   controlsVisible.value = true;
   clearTimeout(hideTimer);
+  hideTimer = null;
+}
+
+function shouldKeepControls() {
+  return (
+    paused.value ||
+    isDraggingSeek ||
+    pointerOnControls.value ||
+    menuOpenCount > 0
+  );
+}
+
+function scheduleHideControls() {
+  clearTimeout(hideTimer);
+  hideTimer = null;
+  if (shouldKeepControls()) {
+    return;
+  }
   hideTimer = setTimeout(() => {
-    if (!paused.value && !isDraggingSeek) {
+    hideTimer = null;
+    if (!shouldKeepControls()) {
       controlsVisible.value = false;
     }
   }, 2400);
 }
 
-function handleMouseLeave() {
-  if (!paused.value && !isDraggingSeek) {
-    controlsVisible.value = false;
+function onControlsEnter() {
+  pointerOnControls.value = true;
+  keepControlsVisible();
+}
+
+function onControlsLeave(event) {
+  if (isLeavingToMenu(event)) {
+    return;
   }
+  pointerOnControls.value = false;
+  scheduleHideControls();
+}
+
+function onMenuVisibleChange(visible) {
+  menuOpenCount += visible ? 1 : -1;
+  if (menuOpenCount < 0) {
+    menuOpenCount = 0;
+  }
+  if (visible) {
+    keepControlsVisible();
+    return;
+  }
+  scheduleHideControls();
+}
+
+function isLeavingToMenu(event) {
+  const next = event?.relatedTarget;
+  if (!next || typeof next.closest !== "function") {
+    return false;
+  }
+  return Boolean(
+    next.closest(".arco-dropdown") ||
+    next.closest(".arco-trigger-popup") ||
+    next.closest(".arco-tooltip-popup"),
+  );
+}
+
+function handleMouseMove() {
+  keepControlsVisible();
+  scheduleHideControls();
+}
+
+function handleMouseLeave(event) {
+  if (isLeavingToMenu(event) || menuOpenCount > 0) {
+    return;
+  }
+  pointerOnControls.value = false;
+  scheduleHideControls();
 }
 
 function onKeydown(event) {
@@ -959,6 +1042,17 @@ defineExpose({
 <style scoped>
 .video_shell.is_cursor_hidden {
   cursor: none;
+}
+
+.control_btn:focus,
+.control_btn:focus-visible,
+.control_btn:active {
+  outline: none;
+}
+
+:deep(.arco-trigger),
+:deep(.arco-tooltip) {
+  outline: none;
 }
 
 .speed_btn {
