@@ -77,21 +77,37 @@
     <main :class="['page_main', { page_main_popup: isPlayerPopup }]">
       <router-view />
     </main>
+
+    <FilePickModal
+      v-if="!isPlayerPopup"
+      :task="pickTask"
+      :confirming="confirmingPick"
+      @confirm="onConfirmPick"
+      @cancel="onCancelPick"
+    />
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
+import { Message } from "@arco-design/web-vue";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { useSettingStore } from "@renderer/stores/setting";
 import { formatSpeed } from "@renderer/utils/format";
+import FilePickModal from "@renderer/components/FilePickModal.vue";
+import { openPlayer } from "@renderer/utils/player";
 
 const route = useRoute();
 const torrentStore = useTorrentStore();
 const settingStore = useSettingStore();
+const confirmingPick = ref(false);
 let stopListen = null;
 let stopHistoryListen = null;
+
+const pickTask = computed(
+  () => torrentStore.tasks.find((task) => task.needsFilePick) || null,
+);
 
 const isPlayerPopup = computed(
   () => route.name === "player" && route.query.popup === "1",
@@ -115,6 +131,56 @@ const activeTasksCount = computed(() => {
   return torrentStore.tasks.filter((task) => task.status === "downloading")
     .length;
 });
+
+watch(
+  () =>
+    torrentStore.tasks.map(
+      (task) => `${task.infoHash}:${task.ready}:${task.needsFilePick}`,
+    ),
+  async () => {
+    for (const task of torrentStore.tasks) {
+      if (task.needsFilePick || task.status === "metadata" || !task.ready) {
+        continue;
+      }
+      if (!torrentStore.takePlayAfterPick(task.infoHash)) {
+        continue;
+      }
+      try {
+        await openPlayer(task);
+      } catch (error) {
+        Message.error(error.message || "无法打开播放窗口");
+      }
+    }
+  },
+);
+
+async function onConfirmPick(indexes) {
+  const task = pickTask.value;
+  if (!task) {
+    return;
+  }
+  confirmingPick.value = true;
+  try {
+    await torrentStore.confirmFiles(task.infoHash, indexes);
+  } catch (error) {
+    Message.error(error.message || "确认下载文件失败");
+  } finally {
+    confirmingPick.value = false;
+  }
+}
+
+async function onCancelPick() {
+  const task = pickTask.value;
+  if (!task) {
+    return;
+  }
+  torrentStore.takePlayAfterPick(task.infoHash);
+  try {
+    await torrentStore.cancelFilePick(task.infoHash);
+  } catch (error) {
+    Message.error(error.message || "取消任务失败");
+  }
+}
 
 onMounted(async () => {
   await settingStore.load();

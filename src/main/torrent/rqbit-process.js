@@ -279,13 +279,20 @@ async function startProcess() {
   const binary = resolveRqbitBinary();
   apiPort = await pickFreePort();
   resolvedSocksProxy = await resolveSocksProxy(socksProxyManual);
-  socksProxy = resolvedSocksProxy;
+  // 仅手动填写的 SOCKS 才注入 rqbit。自动检测的 Clash 代理会阻断 DHT/UDP，导致磁力永远停在「获取元数据」。
+  const btSocks = socksProxyManual ? resolvedSocksProxy : "";
+  if (!socksProxyManual && resolvedSocksProxy) {
+    console.warn(
+      `[proxy] 已检测到 ${resolvedSocksProxy}，但不注入 rqbit（SOCKS 会阻断 DHT/UDP）。HTTP 拉种子会走该代理；如需 BT 流量走代理请在设置中手动填写。`,
+    );
+  }
+  socksProxy = btSocks;
   const args = buildArgs({
     apiPort,
     listenPort,
     persistence: persistencePath,
     outputFolder: downloadPath,
-    socksProxy: resolvedSocksProxy,
+    socksProxy: btSocks,
   });
 
   const env = {

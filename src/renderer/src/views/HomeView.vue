@@ -103,6 +103,9 @@
           @remove="onRemove"
           @retry="onRetry"
           @open-external="onOpenExternal"
+          @pause-file="onPauseFile"
+          @resume-file="onResumeFile"
+          @remove-file="onRemoveFile"
         />
       </div>
 
@@ -288,7 +291,9 @@ const pausableSelected = computed(() =>
 );
 
 const resumableSelected = computed(() =>
-  selectedTasks.value.filter((task) => task.status === "paused"),
+  selectedTasks.value.filter(
+    (task) => task.status === "paused" && !task.needsFilePick,
+  ),
 );
 
 watch(
@@ -383,10 +388,24 @@ async function onAdd(magnetUri, playNow) {
     magnetInputRef.value?.clearDraft();
     activeTab.value = "downloading";
     if (playNow && task.infoHash) {
-      goPlay(task);
-      if (!task.streamUrl) {
-        Message.info("正在获取元数据，就绪后自动起播");
+      if (task.needsFilePick || task.status === "metadata" || !task.ready) {
+        torrentStore.requestPlayAfterPick(task.infoHash);
+        Message.info(
+          task.needsFilePick
+            ? "请选择要下载的视频"
+            : "正在获取元数据，就绪后自动起播",
+        );
+        return;
       }
+      goPlay(task);
+    } else if (task.needsFilePick) {
+      Message.info(
+        task.reused
+          ? "任务已在列表中，请选择要下载的视频"
+          : "请选择要下载的视频",
+      );
+    } else if (task.reused) {
+      Message.info("该任务已在列表中");
     } else {
       Message.success("已加入任务列表");
     }
@@ -395,9 +414,18 @@ async function onAdd(magnetUri, playNow) {
   }
 }
 
-async function goPlay(task) {
+async function goPlay(task, fileIndex) {
   try {
-    await openPlayer(task);
+    const index =
+      fileIndex == null ? task.selectedFileIndex : Number(fileIndex);
+    if (
+      Number.isFinite(index) &&
+      index >= 0 &&
+      index !== task.selectedFileIndex
+    ) {
+      await torrentStore.selectFile(task.infoHash, index);
+    }
+    await openPlayer(task, index);
   } catch (error) {
     Message.error(error.message || "无法打开播放窗口");
   }
@@ -416,6 +444,30 @@ async function onResume(task) {
     await torrentStore.resumeTorrent(task.infoHash);
   } catch (error) {
     Message.error(error.message || "恢复失败");
+  }
+}
+
+async function onPauseFile(task, fileIndex) {
+  try {
+    await torrentStore.pauseFile(task.infoHash, fileIndex);
+  } catch (error) {
+    Message.error(error.message || "暂停分集失败");
+  }
+}
+
+async function onResumeFile(task, fileIndex) {
+  try {
+    await torrentStore.resumeFile(task.infoHash, fileIndex);
+  } catch (error) {
+    Message.error(error.message || "继续分集失败");
+  }
+}
+
+async function onRemoveFile(task, fileIndex) {
+  try {
+    await torrentStore.removeFile(task.infoHash, fileIndex);
+  } catch (error) {
+    Message.error(error.message || "删除分集失败");
   }
 }
 

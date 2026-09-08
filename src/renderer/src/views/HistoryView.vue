@@ -128,8 +128,18 @@ async function handleClearHistory() {
 
 async function resume(item) {
   try {
-    if (!torrentStore.getTask(item.infoHash) && item.magnetUri) {
-      await torrentStore.addMagnet(item.magnetUri);
+    let task = torrentStore.getTask(item.infoHash);
+    if (!task && item.magnetUri) {
+      task = await torrentStore.addMagnet(item.magnetUri);
+    }
+    if (task?.needsFilePick || task?.status === "metadata" || !task?.ready) {
+      torrentStore.requestPlayAfterPick(item.infoHash);
+      Message.info(
+        task?.needsFilePick
+          ? "请选择要下载的视频"
+          : "正在获取元数据，就绪后自动起播",
+      );
+      return;
     }
     await openPlayer(item.infoHash, item.fileIndex || 0);
   } catch (error) {

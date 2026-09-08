@@ -45,6 +45,9 @@ export class RqbitClient {
       if (typeof body === 'string') {
         init.body = body
         init.headers['Content-Type'] = 'text/plain'
+      } else if (Buffer.isBuffer(body) || body instanceof Uint8Array) {
+        init.body = body
+        init.headers['Content-Type'] = 'application/octet-stream'
       } else {
         init.body = JSON.stringify(body)
         init.headers['Content-Type'] = 'application/json'
@@ -100,7 +103,7 @@ export class RqbitClient {
     return this.request(`/torrents/${id}/stats/v1`)
   }
 
-  async addTorrent(magnetUri, { outputFolder, onlyFiles, timeoutMs, overwrite } = {}) {
+  async addTorrent(source, { outputFolder, onlyFiles, timeoutMs, overwrite } = {}) {
     const query = {}
     if (outputFolder) {
       query.output_folder = outputFolder
@@ -114,9 +117,10 @@ export class RqbitClient {
     if (overwrite) {
       query.overwrite = 'true'
     }
+    const isBinary = Buffer.isBuffer(source) || source instanceof Uint8Array
     return this.request('/torrents', {
       method: 'POST',
-      body: magnetUri.trim(),
+      body: isBinary ? source : String(source).trim(),
       query,
     })
   }

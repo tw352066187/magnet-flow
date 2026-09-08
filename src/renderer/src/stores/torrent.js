@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 export const useTorrentStore = defineStore("torrent", () => {
   const tasks = ref([]);
   const adding = ref(false);
+  const playAfterPick = ref(new Set());
 
   const taskMap = computed(() => {
     const map = new Map();
@@ -75,6 +76,64 @@ export const useTorrentStore = defineStore("torrent", () => {
     return task;
   }
 
+  async function confirmFiles(infoHash, indexes) {
+    const task = await window.magnetAPI.confirmFiles(infoHash, indexes);
+    upsert(task);
+    return task;
+  }
+
+  async function pauseFile(infoHash, fileIndex) {
+    const task = await window.magnetAPI.pauseFile(infoHash, fileIndex);
+    upsert(task);
+    return task;
+  }
+
+  async function resumeFile(infoHash, fileIndex) {
+    const task = await window.magnetAPI.resumeFile(infoHash, fileIndex);
+    upsert(task);
+    return task;
+  }
+
+  async function removeFile(infoHash, fileIndex) {
+    const result = await window.magnetAPI.removeFile(infoHash, fileIndex);
+    if (result?.ok && !result.infoHash) {
+      tasks.value = tasks.value.filter((item) => item.infoHash !== infoHash);
+      return result;
+    }
+    if (result?.infoHash) {
+      upsert(result);
+    }
+    return result;
+  }
+
+  async function cancelFilePick(infoHash) {
+    const result = await window.magnetAPI.cancelFilePick(infoHash);
+    if (result?.ok && !result.infoHash) {
+      tasks.value = tasks.value.filter((item) => item.infoHash !== infoHash);
+      return result;
+    }
+    if (result?.infoHash) {
+      upsert(result);
+    }
+    return result;
+  }
+
+  function requestPlayAfterPick(infoHash) {
+    const next = new Set(playAfterPick.value);
+    next.add(infoHash);
+    playAfterPick.value = next;
+  }
+
+  function takePlayAfterPick(infoHash) {
+    if (!playAfterPick.value.has(infoHash)) {
+      return false;
+    }
+    const next = new Set(playAfterPick.value);
+    next.delete(infoHash);
+    playAfterPick.value = next;
+    return true;
+  }
+
   function upsert(task) {
     const index = tasks.value.findIndex(
       (item) => item.infoHash === task.infoHash,
@@ -101,6 +160,13 @@ export const useTorrentStore = defineStore("torrent", () => {
     retryTorrent,
     removeTorrent,
     selectFile,
+    confirmFiles,
+    pauseFile,
+    resumeFile,
+    removeFile,
+    cancelFilePick,
+    requestPlayAfterPick,
+    takePlayAfterPick,
     refresh,
   };
 });

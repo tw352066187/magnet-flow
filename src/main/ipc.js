@@ -7,6 +7,11 @@ import {
   resumeTorrent,
   removeTorrent,
   selectFile,
+  confirmFiles,
+  pauseFile,
+  resumeFile,
+  removeFile,
+  cancelFilePick,
   listTasks,
   persistableTasks,
   applyUploadLimit,
@@ -154,10 +159,35 @@ export function registerIpc(ipcMain) {
     persistTasks();
     return result;
   });
-  ipcMain.handle("torrent:selectFile", (_event, infoHash, fileIndex) => {
-    const task = selectFile(infoHash, fileIndex);
+  ipcMain.handle("torrent:selectFile", async (_event, infoHash, fileIndex) => {
+    const task = await selectFile(infoHash, fileIndex);
     persistTasks();
     return task;
+  });
+  ipcMain.handle("torrent:confirmFiles", async (_event, infoHash, indexes) => {
+    const task = await confirmFiles(infoHash, indexes);
+    persistTasks();
+    return task;
+  });
+  ipcMain.handle("torrent:pauseFile", async (_event, infoHash, fileIndex) => {
+    const task = await pauseFile(infoHash, fileIndex);
+    persistTasks();
+    return task;
+  });
+  ipcMain.handle("torrent:resumeFile", async (_event, infoHash, fileIndex) => {
+    const task = await resumeFile(infoHash, fileIndex);
+    persistTasks();
+    return task;
+  });
+  ipcMain.handle("torrent:removeFile", async (_event, infoHash, fileIndex) => {
+    const result = await removeFile(infoHash, fileIndex);
+    persistTasks();
+    return result;
+  });
+  ipcMain.handle("torrent:cancelFilePick", async (_event, infoHash) => {
+    const result = await cancelFilePick(infoHash);
+    persistTasks();
+    return result;
   });
   ipcMain.handle("torrent:list", () => listTasks());
 

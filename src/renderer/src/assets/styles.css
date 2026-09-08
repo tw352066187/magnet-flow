@@ -474,7 +474,7 @@ body {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) 212px;
   gap: 14px 16px;
-  align-items: center;
+  align-items: start;
 }
 
 .task_card.is_selected {
@@ -545,7 +545,7 @@ body {
 
 .task_actions {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: flex-end;
   gap: 8px;
   width: 212px;
@@ -1455,6 +1455,11 @@ body {
   border-radius: var(--radius-lg) !important;
   box-shadow: var(--shadow-comic-lg) !important;
   color: var(--ink-black) !important;
+}
+
+.arco-modal-container,
+.arco-modal-wrapper {
+  z-index: 4000 !important;
 }
 
 .arco-modal-title,

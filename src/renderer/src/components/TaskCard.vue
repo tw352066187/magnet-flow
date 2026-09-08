@@ -9,6 +9,19 @@
       <div class="task_title_row">
         <span class="task_file_badge">{{ fileExt }}</span>
         <span class="task_name">{{ task.name || "正在解析磁力元数据…" }}</span>
+        <button
+          v-if="selectedVideos.length > 1"
+          type="button"
+          class="task_video_count"
+          :aria-expanded="filesExpanded"
+          @click.stop="filesExpanded = !filesExpanded"
+        >
+          {{ selectedVideos.length }} 个视频
+          <icon-down
+            class="task_video_chevron"
+            :class="{ is_open: filesExpanded }"
+          />
+        </button>
       </div>
 
       <!-- 进度条（黑白墨水胶卷轨） -->
@@ -86,6 +99,59 @@
           重试
         </a-button>
       </div>
+
+      <div
+        v-if="selectedVideos.length > 1 && filesExpanded"
+        class="task_file_list"
+      >
+        <div
+          v-for="file in selectedVideos"
+          :key="file.index"
+          class="task_file_row"
+        >
+          <span class="task_file_name" :title="file.path || file.name">{{
+            displayFileName(file)
+          }}</span>
+          <span class="task_file_status" :class="`is_${fileStatus(file)}`">
+            <i class="status_dot" :class="`is_${fileStatus(file)}`" />
+            {{ fileStatusText(file) }}
+          </span>
+          <span class="task_file_progress tabular_num">{{
+            formatPercent(fileProgress(file))
+          }}</span>
+          <button
+            v-if="fileStatus(file) !== 'done'"
+            type="button"
+            class="task_file_ctrl"
+            :disabled="!task.ready"
+            @click.stop="onToggleFile(file)"
+          >
+            <icon-play-arrow v-if="fileStatus(file) === 'paused'" />
+            <icon-pause v-else />
+            {{ fileStatus(file) === "paused" ? "继续" : "暂停" }}
+          </button>
+          <button
+            type="button"
+            class="task_file_play"
+            :disabled="!task.ready"
+            @click.stop="$emit('play', task, file.index)"
+          >
+            <icon-play-arrow />
+            播放
+          </button>
+          <a-popconfirm
+            content="确定删除此分集并清除已下载文件吗？"
+            ok-text="删除"
+            cancel-text="取消"
+            type="warning"
+            @ok="$emit('remove-file', task, file.index)"
+          >
+            <button type="button" class="task_file_delete" @click.stop>
+              <icon-delete />
+            </button>
+          </a-popconfirm>
+        </div>
+      </div>
     </div>
 
     <!-- 右侧操作栏：严格固定宽度 212px，3 槽位标准对齐 -->
@@ -114,13 +180,12 @@
       </a-button>
 
       <a-button
-        v-else-if="task.status === 'paused'"
+        v-else-if="task.needsFilePick && !task.filePickConfirmed"
         size="medium"
         class="task_btn_secondary"
-        @click="$emit('resume', task)"
+        disabled
       >
-        <template #icon><icon-play-arrow /></template>
-        继续
+        选片中
       </a-button>
 
       <a-button
@@ -134,7 +199,17 @@
       </a-button>
 
       <a-button
-        v-else
+        v-else-if="showTaskResume"
+        size="medium"
+        class="task_btn_secondary"
+        @click="$emit('resume', task)"
+      >
+        <template #icon><icon-play-arrow /></template>
+        继续
+      </a-button>
+
+      <a-button
+        v-else-if="incompleteVideos.length"
         size="medium"
         class="task_btn_secondary"
         :disabled="!task.ready"
@@ -142,6 +217,16 @@
       >
         <template #icon><icon-pause /></template>
         暂停
+      </a-button>
+
+      <a-button
+        v-else
+        size="medium"
+        class="task_btn_secondary"
+        @click="$emit('open-external', task)"
+      >
+        <template #icon><icon-desktop /></template>
+        打开
       </a-button>
 
       <!-- 槽位 3：任务管理操作（固定 36px 方形危险删除按钮） -->
@@ -161,7 +246,7 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import {
   formatBytes,
   formatPercent,
@@ -181,7 +266,37 @@ const selected = defineModel("selected", {
   default: false,
 });
 
-defineEmits(["play", "pause", "resume", "remove", "retry", "open-external"]);
+const emit = defineEmits([
+  "play",
+  "pause",
+  "resume",
+  "remove",
+  "retry",
+  "open-external",
+  "pause-file",
+  "resume-file",
+  "remove-file",
+]);
+
+const filesExpanded = ref(false);
+
+const selectedVideos = computed(() => {
+  const videos = props.task.videos || [];
+  const indexes = props.task.selectedFileIndexes;
+  if (!Array.isArray(indexes) || !indexes.length) {
+    return videos;
+  }
+  const allowed = new Set(indexes);
+  return videos.filter((file) => allowed.has(file.index));
+});
+
+const incompleteVideos = computed(() =>
+  selectedVideos.value.filter((file) => fileStatus(file) !== "done"),
+);
+
+const showTaskResume = computed(() =>
+  incompleteVideos.value.some((file) => fileStatus(file) === "paused"),
+);
 
 const statusText = computed(
   () => STATUS_TEXT[props.task.status] || props.task.status,
@@ -195,19 +310,49 @@ const fileExt = computed(() => {
   }
   return "VIDEO";
 });
+
+function displayFileName(file) {
+  const name = file.path || file.name || "";
+  return name.split(/[/\\]/).pop() || name;
+}
+
+function fileProgress(file) {
+  const length = Number(file.length) || 0;
+  if (length <= 0) {
+    return 0;
+  }
+  return Math.min(1, Math.max(0, (Number(file.downloaded) || 0) / length));
+}
+
+function fileStatus(file) {
+  return file.status || "downloading";
+}
+
+function fileStatusText(file) {
+  return STATUS_TEXT[fileStatus(file)] || fileStatus(file);
+}
+
+function onToggleFile(file) {
+  if (fileStatus(file) === "paused") {
+    emit("resume-file", props.task, file.index);
+    return;
+  }
+  emit("pause-file", props.task, file.index);
+}
 </script>
 
 <style scoped>
 .task_card {
-  height: 105px;
+  height: auto;
+  align-items: start;
 }
 .task_check_wrap {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   align-self: stretch;
   cursor: pointer;
-  padding: 0 2px;
+  padding: 2px 2px 0;
 }
 
 .task_check_wrap :deep(.arco-checkbox) {
@@ -439,5 +584,128 @@ const fileExt = computed(() => {
 .task_btn_delete:active {
   box-shadow: var(--shadow-comic-press) !important;
   transition-duration: 0.12s !important;
+}
+
+.task_video_count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--ink-black);
+  background: var(--paper-warm);
+  color: var(--ink-black);
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.task_video_count:hover {
+  background: #ffffff;
+}
+
+.task_video_chevron {
+  font-size: 12px;
+  transition: transform 160ms ease;
+}
+
+.task_video_chevron.is_open {
+  transform: rotate(180deg);
+}
+
+.task_file_list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.task_file_row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1.5px solid var(--ink-black);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  box-shadow: var(--shadow-comic-xs);
+  text-align: left;
+  color: var(--ink-black);
+}
+
+.task_file_status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-medium);
+  white-space: nowrap;
+}
+
+.task_file_status.is_downloading,
+.task_file_status.is_stalled {
+  color: var(--ink-black);
+}
+
+.task_file_status.is_done {
+  color: var(--ink-black);
+}
+
+.task_file_ctrl,
+.task_file_play,
+.task_file_delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex-shrink: 0;
+  min-width: 52px;
+  padding: 3px 8px;
+  border: 1.5px solid var(--ink-black);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  box-shadow: var(--shadow-comic-xs);
+  color: var(--ink-black);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.task_file_ctrl:hover:not(:disabled),
+.task_file_play:hover:not(:disabled),
+.task_file_delete:hover {
+  background: var(--paper-warm);
+}
+
+.task_file_delete {
+  min-width: 32px;
+  padding: 3px 6px;
+}
+
+.task_file_ctrl:disabled,
+.task_file_play:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.task_file_name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.task_file_progress {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink-medium);
 }
 </style>

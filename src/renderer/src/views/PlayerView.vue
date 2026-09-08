@@ -34,7 +34,7 @@
 
         <!-- 多视频文件选集 -->
         <a-dropdown
-          v-if="current?.videos?.length > 1"
+          v-if="playableVideos.length > 1"
           trigger="click"
           @select="onSelectFile"
           @popup-visible-change="onMenuVisibleChange"
@@ -48,7 +48,7 @@
           </button>
           <template #content>
             <a-doption
-              v-for="file in current.videos"
+              v-for="file in playableVideos"
               :key="file.index"
               :value="file.index"
               :class="{ is_active_rate: file.index === fileIndex }"
@@ -119,6 +119,16 @@ const infoHash = computed(() => String(route.params.infoHash || ""));
 const fileIndex = computed(() => Number(route.query.file || 0));
 const isPopup = computed(() => route.query.popup === "1");
 const current = computed(() => torrentStore.getTask(infoHash.value));
+
+const playableVideos = computed(() => {
+  const videos = current.value?.videos || [];
+  const indexes = current.value?.selectedFileIndexes;
+  if (!Array.isArray(indexes) || !indexes.length) {
+    return videos;
+  }
+  const allowed = new Set(indexes);
+  return videos.filter((file) => allowed.has(file.index));
+});
 
 const canStartPlayer = computed(() => {
   const task = current.value;

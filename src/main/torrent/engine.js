@@ -1,26 +1,30 @@
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
 import {
   classifyFiles,
   pickDefaultVideo,
+  matchSubtitlesForVideos,
+  buildOnlyFileIndexes,
   buildStreamUrl,
   isHtml5Friendly,
 } from "./stream.js";
 import { RqbitClient } from "./rqbit-client.js";
 import {
+  getResolvedSocksProxy,
   getRqbitApiPort,
   getRqbitClient,
-  pauseAllTorrents,
   restartRqbit,
   startRqbit,
   stopRqbit,
 } from "./rqbit-process.js";
-import { resolveSocksProxy } from "./proxy-detect.js";
+import { fetchTorrentByInfoHash, setMetadataProxy } from "./magnet-metadata.js";
 
 const STATS_INTERVAL = 1000;
 const TAIL_PREFETCH_BYTES = 512 * 1024;
 const METADATA_TIMEOUT = 120_000;
+const MAGNET_ADD_TIMEOUT = 45_000;
+const TORRENT_FILE_TIMEOUT = 15_000;
 const METADATA_POLL_INTERVAL = 1000;
 
 const PUBLIC_TRACKERS = [
@@ -34,6 +38,9 @@ const PUBLIC_TRACKERS = [
   "udp://tracker.moeking.me:6969/announce",
   "http://tracker.opentrackr.org:1337/announce",
   "http://explodie.org:6969/announce",
+  "http://open.acgtracker.com:1096/announce",
+  "https://tracker.nanoha.org:443/announce",
+  "https://tracker.imgoingto.icu:443/announce",
 ];
 
 let broadcast = () => {};
@@ -101,13 +108,21 @@ function sessionPath() {
 }
 
 function mapRqbitFiles(files = []) {
-  return files.map((file, index) => ({
-    index,
-    name: file.name,
-    path: file.name,
-    length: file.length || 0,
-    included: file.included !== false,
-  }));
+  return files.map((file, index) => {
+    const fromComponents = Array.isArray(file.components)
+      ? file.components.filter(Boolean).join("/")
+      : "";
+    const name = fromComponents || file.name || file.path || "";
+    return {
+      index,
+      name,
+      path: name,
+      length: Number(file.length ?? file.len) || 0,
+      included: file.included !== false,
+      padding: Boolean(file.attributes?.padding),
+      attributes: file.attributes || null,
+    };
+  });
 }
 
 function clampConcurrentDownloads(value) {
@@ -121,18 +136,95 @@ function clampConcurrentDownloads(value) {
   );
 }
 
+function isFileComplete(file, fileProgress = []) {
+  const length = Number(file?.length) || 0;
+  const downloaded = Number(fileProgress[file?.index]) || 0;
+  return length > 0 && downloaded >= length * 0.999;
+}
+
+function pausedFileSet(record) {
+  return new Set(normalizeSelectedIndexes(record?.pausedFileIndexes, -1));
+}
+
+function planFileDownloads(record, fileProgress = []) {
+  const paused = pausedFileSet(record);
+  const selected = selectedVideoEntries(record);
+  const completed = selected.filter((file) =>
+    isFileComplete(file, fileProgress),
+  );
+  const waiting = selected.filter(
+    (file) => !paused.has(file.index) && !isFileComplete(file, fileProgress),
+  );
+  const downloading = waiting.slice(0, maxConcurrentDownloads);
+  const queuedFiles = waiting.slice(maxConcurrentDownloads);
+  const classified = classifyFiles(record.files || []);
+  const activeVideos = [...completed, ...downloading];
+  const matchedSubs = matchSubtitlesForVideos(
+    activeVideos,
+    classified.subtitles,
+  );
+  return {
+    downloadIndexes: downloading.map((file) => file.index),
+    queuedIndexes: queuedFiles.map((file) => file.index),
+    pausedIndexes: [...paused],
+    doneIndexes: completed.map((file) => file.index),
+    onlyFiles: buildOnlyFileIndexes(activeVideos, matchedSubs),
+    waitingCount: waiting.length,
+  };
+}
+
 function isRecordFinished(record) {
-  const stats = record?._lastStats;
-  return Boolean(stats?.finished || stats?.state === "done");
+  const selected = selectedVideoEntries(record);
+  if (!selected.length) {
+    const stats = record?._lastStats;
+    return Boolean(stats?.finished || stats?.state === "done");
+  }
+  const progress = record._lastStats?.file_progress || [];
+  return selected.every((file) => isFileComplete(file, progress));
 }
 
 function wantsDownloadSlot(record) {
-  return (
-    record &&
-    !record.userPaused &&
-    !record.errorMessage &&
-    !isRecordFinished(record)
+  if (
+    !record ||
+    record.userPaused ||
+    (record.needsFilePick && !record.filePickConfirmed) ||
+    record.errorMessage ||
+    isRecordFinished(record)
+  ) {
+    return false;
+  }
+  const plan = planFileDownloads(
+    record,
+    record._lastStats?.file_progress || [],
   );
+  return plan.waitingCount > 0;
+}
+
+function normalizeSelectedIndexes(indexes, fallbackIndex = -1) {
+  const list = Array.isArray(indexes)
+    ? indexes.map((item) => Number(item)).filter((item) => item >= 0)
+    : [];
+  if (list.length) {
+    return [...new Set(list)];
+  }
+  if (fallbackIndex >= 0) {
+    return [fallbackIndex];
+  }
+  return [];
+}
+
+function selectedVideoEntries(record) {
+  const classified = classifyFiles(record.files || []);
+  const indexSet = new Set(
+    normalizeSelectedIndexes(
+      record.selectedFileIndexes,
+      record.selectedFileIndex,
+    ),
+  );
+  if (!indexSet.size) {
+    return classified.videos;
+  }
+  return classified.videos.filter((item) => indexSet.has(item.index));
 }
 
 /**
@@ -165,9 +257,20 @@ async function enforceDownloadSlots({ preferHash } = {}) {
     const keepSet = new Set(keep.map((item) => item.infoHash));
 
     for (const record of records.values()) {
-      if (record.userPaused && !record._preparing) {
+      if (
+        (record.userPaused ||
+          (record.needsFilePick && !record.filePickConfirmed)) &&
+        !record._preparing
+      ) {
         queued.delete(record.infoHash);
         stopTailPrefetch(record.infoHash);
+        // 选片阶段不要在 initializing 时 pause，否则 rqbit 会卡死
+        if (
+          record.needsFilePick &&
+          (!record._lastStats || isInitializingStats(record._lastStats))
+        ) {
+          continue;
+        }
         await client.pauseTorrent(record.infoHash).catch(() => {});
       }
     }
@@ -202,9 +305,20 @@ async function enforceDownloadSlots({ preferHash } = {}) {
   }
 }
 
-function mapStatus({ state, finished, error, numPeers, userPaused, queued }) {
+function mapStatus({
+  state,
+  finished,
+  error,
+  numPeers,
+  userPaused,
+  queued,
+  needsFilePick,
+}) {
   if (error) {
     return "error";
+  }
+  if (needsFilePick) {
+    return "paused";
   }
   if (userPaused) {
     return "paused";
@@ -231,18 +345,16 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function waitForTorrentReady(infoHash, timeoutMs = METADATA_TIMEOUT) {
+async function waitForTorrentFiles(infoHash, timeoutMs = METADATA_TIMEOUT) {
   const client = getClient();
   const deadline = Date.now() + timeoutMs;
 
   while (Date.now() < deadline) {
     try {
       const detail = await client.getTorrent(infoHash);
+      // 有文件列表即可选片，不必等 initializing 结束
       if (detail?.files?.length) {
-        const stats = await client.getStats(infoHash).catch(() => null);
-        if (!stats || stats.state !== "initializing") {
-          return detail;
-        }
+        return detail;
       }
     } catch {
       // 种子可能尚未加入 session，继续轮询
@@ -253,28 +365,309 @@ async function waitForTorrentReady(infoHash, timeoutMs = METADATA_TIMEOUT) {
   throw new Error("获取种子元数据超时，可继续等待或检查网络");
 }
 
-async function finalizeRecord(record, detail, { selectedFileIndex = -1 } = {}) {
+function torrentState(stats) {
+  return String(stats?.state || "").toLowerCase();
+}
+
+function isInitializingStats(stats) {
+  return torrentState(stats) === "initializing";
+}
+
+function isInitializingError(error) {
+  const message = error?.message || "";
+  return (
+    message.includes("can't update initializing") ||
+    message.includes("initializing torrent")
+  );
+}
+
+/**
+ * rqbit 在 initializing 期间 pause 会中断校验并永远卡死。
+ * 若已被 pause，需要 start 才能走完 initializing → paused/live。
+ */
+async function waitUntilTorrentSettled(infoHash, timeoutMs = METADATA_TIMEOUT) {
   const client = getClient();
-  const files = mapRqbitFiles(detail.files || []);
-  const defaultVideo = pickDefaultVideo(files);
-  if (!defaultVideo) {
-    throw new Error("种子中没有可识别的视频文件");
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    const stats = await client.getStats(infoHash).catch(() => null);
+    const state = torrentState(stats);
+    if (state === "error") {
+      throw new Error(stats?.error || "种子初始化失败");
+    }
+    if (state && state !== "initializing") {
+      return stats;
+    }
+    await client.startTorrent(infoHash).catch(() => {});
+    await sleep(METADATA_POLL_INTERVAL);
   }
 
-  const fileIndex =
-    selectedFileIndex >= 0 ? selectedFileIndex : defaultVideo.index;
+  throw new Error("种子仍在初始化，请稍后再试");
+}
+
+async function updateOnlyFilesWhenReady(infoHash, onlyFiles) {
+  const client = getClient();
+  await waitUntilTorrentSettled(infoHash);
+  let lastError = null;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    try {
+      await client.updateOnlyFiles(infoHash, onlyFiles);
+      return;
+    } catch (error) {
+      lastError = error;
+      if (!isInitializingError(error)) {
+        throw error;
+      }
+      await client.startTorrent(infoHash).catch(() => {});
+      await sleep(400);
+      await waitUntilTorrentSettled(infoHash, 30_000);
+    }
+  }
+  throw lastError || new Error("无法更新下载文件");
+}
+
+async function pauseAfterInitializing(record) {
+  const client = getClient();
+  const deadline = Date.now() + METADATA_TIMEOUT;
+  while (Date.now() < deadline) {
+    if (!record.needsFilePick || record.filePickConfirmed) {
+      return;
+    }
+    const stats = await client.getStats(record.infoHash).catch(() => null);
+    if (stats) {
+      record._lastStats = stats;
+    }
+    const state = torrentState(stats);
+    if (state === "error") {
+      return;
+    }
+    if (state === "initializing") {
+      if (stats?.initializing_paused) {
+        await client.startTorrent(record.infoHash).catch(() => {});
+      }
+      await sleep(METADATA_POLL_INTERVAL);
+      continue;
+    }
+    await client.pauseTorrent(record.infoHash).catch(() => {});
+    return;
+  }
+}
+
+function isAlreadyExistsError(error) {
+  const message = error?.message || "";
+  return (
+    message.includes("already") ||
+    message.includes("exist") ||
+    message.includes("存在")
+  );
+}
+
+function isTimeoutError(error) {
+  const message = error?.message || "";
+  return (
+    message.includes("timeout") ||
+    message.includes("超时") ||
+    message.includes("initializing")
+  );
+}
+
+/** 将会话中无元数据的磁力替换为完整种子文件 */
+async function addOrReplaceTorrent(
+  infoHash,
+  source,
+  { outputFolder, timeoutMs } = {},
+) {
+  const client = getClient();
+  try {
+    return await client.addTorrent(source, {
+      outputFolder,
+      timeoutMs,
+      overwrite: true,
+    });
+  } catch (error) {
+    if (!isAlreadyExistsError(error)) {
+      throw error;
+    }
+    const existing = await client.getTorrent(infoHash).catch(() => null);
+    if (existing?.files?.length) {
+      return { details: existing };
+    }
+    const isBinary = Buffer.isBuffer(source) || source instanceof Uint8Array;
+    if (isBinary) {
+      await client.forgetTorrent(infoHash).catch(() => {});
+      return client.addTorrent(source, {
+        outputFolder,
+        timeoutMs,
+        overwrite: true,
+      });
+    }
+    return { details: existing };
+  }
+}
+
+async function syncFileDownloadSelection(record, { waitReady = false } = {}) {
+  if (record.needsFilePick || record._preparing || !record.files?.length) {
+    return;
+  }
+  const plan = planFileDownloads(
+    record,
+    record._lastStats?.file_progress || [],
+  );
+  const key = plan.onlyFiles.join(",");
+  if (key === record._onlyFilesKey) {
+    return;
+  }
+
+  const client = getClient();
+  if (!plan.onlyFiles.length) {
+    record._onlyFilesKey = "";
+    queued.delete(record.infoHash);
+    await client.pauseTorrent(record.infoHash).catch(() => {});
+    return;
+  }
+
+  if (waitReady) {
+    await updateOnlyFilesWhenReady(record.infoHash, plan.onlyFiles);
+  } else if (!isInitializingStats(record._lastStats)) {
+    await client.updateOnlyFiles(record.infoHash, plan.onlyFiles);
+  } else {
+    return;
+  }
+  record._onlyFilesKey = key;
+}
+
+function resolveFileStatus(
+  file,
+  { torrentStatus, plan, fileProgress, record },
+) {
+  if (isFileComplete(file, fileProgress)) {
+    return "done";
+  }
+  if (plan.pausedIndexes.includes(file.index)) {
+    return "paused";
+  }
+  if (
+    (record.needsFilePick && !record.filePickConfirmed) ||
+    record._preparing ||
+    torrentStatus === "metadata"
+  ) {
+    return "metadata";
+  }
+  if (torrentStatus === "error") {
+    return "error";
+  }
+  if (torrentStatus === "queued" || plan.queuedIndexes.includes(file.index)) {
+    return "queued";
+  }
+  if (torrentStatus === "stalled") {
+    return "stalled";
+  }
+  return "downloading";
+}
+
+async function applyDownloadSelection(record, videoIndexes) {
+  const classified = classifyFiles(record.files || []);
+  const indexSet = new Set(videoIndexes);
+  const selectedVideos = classified.videos.filter((item) =>
+    indexSet.has(item.index),
+  );
+  if (!selectedVideos.length) {
+    throw new Error("请至少选择一个视频文件");
+  }
+  const prevSelected = new Set(
+    normalizeSelectedIndexes(
+      record.selectedFileIndexes,
+      record.selectedFileIndex,
+    ),
+  );
+  const playIndex = selectedVideos[0].index;
+
+  record.selectedFileIndexes = selectedVideos.map((item) => item.index);
+  record.selectedFileIndex = playIndex;
+  record.pausedFileIndexes = normalizeSelectedIndexes(
+    record.pausedFileIndexes,
+    -1,
+  ).filter((index) => indexSet.has(index) && prevSelected.has(index));
+  record.needsFilePick = false;
+  record.filePickConfirmed = true;
+  record.errorMessage = "";
+  record.tailReady = !isHtml5Friendly(record.files?.[playIndex]?.name);
+  record._static = null;
+  record._onlyFilesKey = undefined;
+
+  await syncFileDownloadSelection(record, { waitReady: true });
+}
+
+async function enterFilePick(record) {
+  const classified = classifyFiles(record.files || []);
+  record.needsFilePick = true;
+  record.selectedFileIndexes = classified.videos.map((item) => item.index);
+  record.selectedFileIndex = classified.videos[0]?.index ?? 0;
+  record.tailReady = true;
+  record._static = null;
+  queued.delete(record.infoHash);
+  // 初始化未完成时 pause 会卡死，等 paused/live 后再暂停
+  pauseAfterInitializing(record).catch((error) => {
+    console.warn("[engine] 选片等待初始化失败", record.infoHash, error);
+  });
+}
+
+async function finalizeRecord(
+  record,
+  detail,
+  { selectedFileIndex = -1, selectedFileIndexes, skipFilePick = false } = {},
+) {
+  const client = getClient();
+  const files = mapRqbitFiles(detail.files || []);
+  const classified = classifyFiles(files);
+  if (!classified.videos.length) {
+    throw new Error("种子中没有可识别的视频文件");
+  }
 
   record.files = files;
   record.name = detail.name || record.name;
   record.infoHash = normalizeHash(detail.info_hash || record.infoHash);
-  record.selectedFileIndex = fileIndex;
-  record.tailReady = !isHtml5Friendly(files[fileIndex]?.name);
   record.errorMessage = "";
   record._preparing = false;
   record._static = null;
 
-  await waitForTorrentReady(record.infoHash);
-  await client.updateOnlyFiles(record.infoHash, [fileIndex]);
+  if (!files.length) {
+    await waitForTorrentFiles(record.infoHash);
+  }
+
+  const explicitIndexes = Array.isArray(selectedFileIndexes)
+    ? selectedFileIndexes
+        .map((item) => Number(item))
+        .filter((item) => item >= 0)
+    : [];
+  const shouldPick =
+    classified.videos.length > 1 &&
+    !skipFilePick &&
+    explicitIndexes.length === 0;
+
+  console.info(
+    "[engine] 文件列表",
+    record.infoHash,
+    `共 ${files.length} 个，视频 ${classified.videos.length} 个`,
+    classified.videos.map((item) => item.name),
+  );
+
+  if (shouldPick) {
+    await enterFilePick(record);
+    await enforceDownloadSlots();
+    const stats = await client.getStats(record.infoHash).catch(() => null);
+    record._lastStats = stats;
+    pushUpdate();
+    return snapshotOf(record, stats);
+  }
+
+  const videoIndexes = explicitIndexes.length
+    ? explicitIndexes
+    : normalizeSelectedIndexes(selectedFileIndexes, selectedFileIndex);
+  await applyDownloadSelection(
+    record,
+    videoIndexes.length ? videoIndexes : [classified.videos[0].index],
+  );
   await enforceDownloadSlots();
 
   const stats = await client.getStats(record.infoHash).catch(() => null);
@@ -284,41 +677,50 @@ async function finalizeRecord(record, detail, { selectedFileIndex = -1 } = {}) {
 }
 
 async function prepareMagnet(record, magnetUri, options = {}) {
-  const client = getClient();
   const targetPath = options.downloadPath || downloadPath;
   const enriched = enrichMagnet(magnetUri);
 
   try {
     let detail = null;
-    try {
-      const result = await client.addTorrent(enriched, {
-        outputFolder: targetPath,
-        timeoutMs: METADATA_TIMEOUT,
-        overwrite: true,
-      });
-      detail = result.details || result;
-    } catch (error) {
-      const message = error.message || "";
-      const maybeExists =
-        message.includes("already") ||
-        message.includes("exist") ||
-        message.includes("存在");
 
-      if (maybeExists) {
-        detail = await client.getTorrent(record.infoHash);
-      } else if (
-        message.includes("timeout") ||
-        message.includes("超时") ||
-        message.includes("initializing")
-      ) {
-        detail = await waitForTorrentReady(record.infoHash);
-      } else {
-        throw error;
+    const torrentBytes = await fetchTorrentByInfoHash(record.infoHash);
+    if (torrentBytes) {
+      try {
+        const result = await addOrReplaceTorrent(
+          record.infoHash,
+          torrentBytes,
+          {
+            outputFolder: targetPath,
+            timeoutMs: TORRENT_FILE_TIMEOUT,
+          },
+        );
+        detail = result.details || result;
+        console.info("[engine] 已用种子文件加入任务", record.infoHash);
+      } catch (error) {
+        console.warn("[engine] 种子文件加入失败，回退磁力", error.message);
       }
     }
 
     if (!detail?.files?.length) {
-      detail = await waitForTorrentReady(record.infoHash);
+      try {
+        const result = await addOrReplaceTorrent(record.infoHash, enriched, {
+          outputFolder: targetPath,
+          timeoutMs: MAGNET_ADD_TIMEOUT,
+        });
+        detail = result.details || result;
+      } catch (error) {
+        if (isAlreadyExistsError(error)) {
+          detail = await getClient().getTorrent(record.infoHash);
+        } else if (isTimeoutError(error)) {
+          detail = await waitForTorrentFiles(record.infoHash);
+        } else {
+          throw error;
+        }
+      }
+    }
+
+    if (!detail?.files?.length) {
+      detail = await waitForTorrentFiles(record.infoHash);
     }
 
     await finalizeRecord(record, detail, options);
@@ -415,8 +817,14 @@ function buildStaticSnapshot(record) {
           : "",
     })),
     selectedFileIndex: selected ? selected.index : record.selectedFileIndex,
+    selectedFileIndexes: normalizeSelectedIndexes(
+      record.selectedFileIndexes,
+      record.selectedFileIndex,
+    ),
     selectedFileName: selected?.name || "",
     selectedLength: selected?.length || 0,
+    needsFilePick: Boolean(record.needsFilePick),
+    filePickConfirmed: Boolean(record.filePickConfirmed),
     html5Friendly: selected ? isHtml5Friendly(selected.name) : false,
     streamUrl:
       selected && apiPort > 0
@@ -432,11 +840,18 @@ function buildStaticSnapshot(record) {
 
 function snapshotOf(record, stats) {
   const mapped = RqbitClient.mapStats(stats);
-  const selected = record.files?.[record.selectedFileIndex];
   const fileProgress = stats?.file_progress || [];
-  const selectedDownloaded = selected
-    ? fileProgress[record.selectedFileIndex] || mapped.downloaded
-    : mapped.downloaded;
+  const selectedVideos = selectedVideoEntries(record);
+  const selectedLength = selectedVideos.reduce(
+    (sum, item) => sum + (item.length || 0),
+    0,
+  );
+  const selectedDownloaded = selectedVideos.reduce(
+    (sum, item) => sum + (Number(fileProgress[item.index]) || 0),
+    0,
+  );
+  const progress =
+    selectedLength > 0 ? selectedDownloaded / selectedLength : mapped.progress;
 
   const staticPart = record._static || buildStaticSnapshot(record);
   if (!record._static && record.files?.length) {
@@ -446,32 +861,60 @@ function snapshotOf(record, stats) {
   const tailReady =
     !staticPart.html5Friendly || mapped.finished || Boolean(record.tailReady);
 
+  const finished =
+    selectedLength > 0
+      ? selectedDownloaded >= selectedLength
+      : Boolean(mapped.finished || mapped.state === "done");
+
+  const torrentStatus = record._preparing
+    ? "metadata"
+    : mapStatus({
+        state: mapped.state,
+        finished,
+        error: record.errorMessage || mapped.error,
+        numPeers: mapped.numPeers,
+        userPaused: record.userPaused,
+        queued: queued.has(record.infoHash),
+        needsFilePick: record.needsFilePick && !record.filePickConfirmed,
+      });
+  const plan = planFileDownloads(record, fileProgress);
+
   return {
     ...staticPart,
-    progress: mapped.progress,
+    videos: staticPart.videos.map((item) => ({
+      ...item,
+      downloaded: Number(fileProgress[item.index]) || 0,
+      status: resolveFileStatus(item, {
+        torrentStatus,
+        plan,
+        fileProgress,
+        record,
+      }),
+      paused: plan.pausedIndexes.includes(item.index),
+    })),
+    progress,
     downloadSpeed: mapped.downloadSpeed,
     uploadSpeed: mapped.uploadSpeed,
     numPeers: mapped.numPeers,
-    downloaded: mapped.downloaded,
+    downloaded: selectedDownloaded || mapped.downloaded,
     uploaded: stats?.uploaded_bytes || 0,
-    length: mapped.length,
+    length: selectedLength || mapped.length,
     timeRemaining: mapped.timeRemaining,
-    status: record._preparing
-      ? "metadata"
-      : mapStatus({
-          state: mapped.state,
-          finished: mapped.finished,
-          error: record.errorMessage || mapped.error,
-          numPeers: mapped.numPeers,
-          userPaused: record.userPaused,
-          queued: queued.has(record.infoHash),
-        }),
+    status: torrentStatus,
     errorMessage: record.errorMessage || mapped.error || "",
     ready:
       !record._preparing &&
+      !record.needsFilePick &&
       mapped.state !== "initializing" &&
       Boolean(record.files?.length),
     selectedDownloaded,
+    needsFilePick: Boolean(record.needsFilePick),
+    filePickConfirmed: Boolean(record.filePickConfirmed),
+    selectedFileIndexes: normalizeSelectedIndexes(
+      record.selectedFileIndexes,
+      record.selectedFileIndex,
+    ),
+    pausedFileIndexes: normalizeSelectedIndexes(record.pausedFileIndexes, -1),
     tailReady,
     tailDone: tailReady ? 1 : 0,
     tailNeed: 1,
@@ -499,6 +942,11 @@ export function persistableTasks() {
     magnetUri: record.magnetUri,
     name: record.name,
     selectedFileIndex: record.selectedFileIndex,
+    selectedFileIndexes: normalizeSelectedIndexes(
+      record.selectedFileIndexes,
+      record.selectedFileIndex,
+    ),
+    pausedFileIndexes: normalizeSelectedIndexes(record.pausedFileIndexes, -1),
     userPaused: Boolean(record.userPaused),
   }));
 }
@@ -530,6 +978,9 @@ async function refreshStats() {
       if (!record.files?.length) {
         await ensureRecordFiles(record);
       }
+      await syncFileDownloadSelection(record).catch((error) => {
+        console.warn("[engine] 同步分集下载失败", record.infoHash, error);
+      });
       if (
         (!prevFinished && isRecordFinished(record)) ||
         (!prevError && record.errorMessage)
@@ -562,10 +1013,14 @@ async function syncExistingTorrents(savedTasks = []) {
     const detail = await client.getTorrent(infoHash);
     const files = mapRqbitFiles(detail.files || []);
     const defaultVideo = pickDefaultVideo(files);
-    const selectedFileIndex =
+    const selectedFileIndexes = normalizeSelectedIndexes(
+      saved?.selectedFileIndexes,
       saved?.selectedFileIndex >= 0
         ? saved.selectedFileIndex
-        : (defaultVideo?.index ?? 0);
+        : (defaultVideo?.index ?? -1),
+    );
+    const selectedFileIndex =
+      selectedFileIndexes[0] ?? defaultVideo?.index ?? 0;
 
     records.set(infoHash, {
       infoHash,
@@ -575,6 +1030,12 @@ async function syncExistingTorrents(savedTasks = []) {
       name: remote.name || detail.name || infoHash,
       files,
       selectedFileIndex,
+      selectedFileIndexes,
+      pausedFileIndexes: normalizeSelectedIndexes(saved?.pausedFileIndexes, -1),
+      needsFilePick: false,
+      filePickConfirmed:
+        Array.isArray(saved?.selectedFileIndexes) &&
+        saved.selectedFileIndexes.length > 0,
       userPaused: saved
         ? Boolean(saved.userPaused)
         : remote.stats?.state === "paused",
@@ -606,12 +1067,9 @@ async function ensureRecordFiles(record) {
   record._static = null;
 }
 
-async function applyOnlyFile(record, fileIndex) {
-  const client = getClient();
+async function applyPlaybackFile(record, fileIndex) {
   record.selectedFileIndex = fileIndex;
   record.tailReady = !isHtml5Friendly(record.files?.[fileIndex]?.name);
-  await waitForTorrentReady(record.infoHash).catch(() => {});
-  await client.updateOnlyFiles(record.infoHash, [fileIndex]);
   await ensureRecordFiles(record);
   record._static = null;
   startTailPrefetch(record);
@@ -641,6 +1099,7 @@ export async function initEngine({
     listenPort,
     socksProxy,
   });
+  setMetadataProxy(getResolvedSocksProxy());
 
   const client = getClient();
   await client.setLimits({
@@ -660,7 +1119,12 @@ export async function initEngine({
 
 export async function addMagnet(
   magnetUri,
-  { downloadPath: path, selectedFileIndex = -1 } = {},
+  {
+    downloadPath: path,
+    selectedFileIndex = -1,
+    selectedFileIndexes,
+    skipFilePick = false,
+  } = {},
 ) {
   if (!magnetUri || !magnetUri.trim().toLowerCase().startsWith("magnet:")) {
     throw new Error("请输入有效的磁力链接");
@@ -673,7 +1137,21 @@ export async function addMagnet(
 
   const existing = records.get(infoHash);
   if (existing) {
-    return snapshotOf(existing, existing._lastStats);
+    if (!skipFilePick) {
+      const classified = classifyFiles(existing.files || []);
+      if (classified.videos.length > 1) {
+        existing.needsFilePick = true;
+        existing._static = null;
+        if (!existing.filePickConfirmed) {
+          await enterFilePick(existing);
+        } else {
+          pushUpdate();
+        }
+      }
+    }
+    const snapshot = snapshotOf(existing, existing._lastStats);
+    snapshot.reused = true;
+    return snapshot;
   }
 
   const targetPath = path || downloadPath;
@@ -690,6 +1168,12 @@ export async function addMagnet(
       name: detail.name || parseDisplayName(magnetUri) || infoHash,
       files: mapRqbitFiles(detail.files || []),
       selectedFileIndex,
+      selectedFileIndexes: normalizeSelectedIndexes(
+        selectedFileIndexes,
+        selectedFileIndex,
+      ),
+      pausedFileIndexes: [],
+      needsFilePick: false,
       userPaused: false,
       errorMessage: "",
       _preparing: !detail.files?.length,
@@ -701,12 +1185,18 @@ export async function addMagnet(
     pushUpdate();
 
     if (detail.files?.length) {
-      return finalizeRecord(record, detail, { selectedFileIndex });
+      return finalizeRecord(record, detail, {
+        selectedFileIndex,
+        selectedFileIndexes,
+        skipFilePick,
+      });
     }
 
     prepareMagnet(record, magnetUri, {
       downloadPath: targetPath,
       selectedFileIndex,
+      selectedFileIndexes,
+      skipFilePick,
     });
     return snapshotOf(record, null);
   } catch {
@@ -719,6 +1209,12 @@ export async function addMagnet(
     name: parseDisplayName(magnetUri) || infoHash,
     files: [],
     selectedFileIndex,
+    selectedFileIndexes: normalizeSelectedIndexes(
+      selectedFileIndexes,
+      selectedFileIndex,
+    ),
+    pausedFileIndexes: [],
+    needsFilePick: false,
     userPaused: false,
     errorMessage: "",
     _preparing: true,
@@ -733,6 +1229,8 @@ export async function addMagnet(
   prepareMagnet(record, magnetUri, {
     downloadPath: targetPath,
     selectedFileIndex,
+    selectedFileIndexes,
+    skipFilePick,
   });
 
   return snapshotOf(record, null);
@@ -747,8 +1245,171 @@ export async function selectFile(infoHash, fileIndex) {
   if (!record) {
     throw new Error("任务不存在");
   }
-  await applyOnlyFile(record, fileIndex);
-  const stats = await getClient().getStats(record.infoHash);
+  await applyPlaybackFile(record, Number(fileIndex));
+  const stats = record._lastStats;
+  pushUpdate();
+  return snapshotOf(record, stats);
+}
+
+export async function pauseFile(infoHash, fileIndex) {
+  const record = findRecord(infoHash);
+  if (!record) {
+    throw new Error("任务不存在");
+  }
+  const index = Number(fileIndex);
+  const selected = new Set(
+    normalizeSelectedIndexes(
+      record.selectedFileIndexes,
+      record.selectedFileIndex,
+    ),
+  );
+  if (!selected.has(index)) {
+    throw new Error("该文件不在当前下载列表中");
+  }
+  const paused = pausedFileSet(record);
+  paused.add(index);
+  record.pausedFileIndexes = [...paused];
+  record._static = null;
+  record._onlyFilesKey = undefined;
+  await syncFileDownloadSelection(record, { waitReady: true });
+  await enforceDownloadSlots();
+  const stats = await getClient()
+    .getStats(record.infoHash)
+    .catch(() => null);
+  record._lastStats = stats;
+  pushUpdate();
+  return snapshotOf(record, stats);
+}
+
+export async function resumeFile(infoHash, fileIndex) {
+  const record = findRecord(infoHash);
+  if (!record) {
+    throw new Error("任务不存在");
+  }
+  const index = Number(fileIndex);
+  record.pausedFileIndexes = normalizeSelectedIndexes(
+    record.pausedFileIndexes,
+    -1,
+  ).filter((item) => item !== index);
+  record.userPaused = false;
+  record._static = null;
+  record._onlyFilesKey = undefined;
+  await syncFileDownloadSelection(record, { waitReady: true });
+  await enforceDownloadSlots({ preferHash: record.infoHash });
+  const stats = await getClient()
+    .getStats(record.infoHash)
+    .catch(() => null);
+  record._lastStats = stats;
+  pushUpdate();
+  return snapshotOf(record, stats);
+}
+
+function pauseAllIncompleteFiles(record) {
+  const progress = record._lastStats?.file_progress || [];
+  const paused = pausedFileSet(record);
+  for (const file of selectedVideoEntries(record)) {
+    if (!isFileComplete(file, progress)) {
+      paused.add(file.index);
+    }
+  }
+  record.pausedFileIndexes = [...paused];
+}
+
+function resolveDownloadFilePath(record, file) {
+  const rel = String(file.path || file.name || "")
+    .replace(/\\/g, "/")
+    .split("/")
+    .filter((part) => part && part !== "." && part !== "..");
+  if (!rel.length) {
+    return "";
+  }
+  const candidates = [
+    join(downloadPath, record.name || "", ...rel),
+    join(downloadPath, ...rel),
+  ];
+  return candidates.find((item) => existsSync(item)) || candidates[0];
+}
+
+export async function removeFile(infoHash, fileIndex) {
+  const record = findRecord(infoHash);
+  if (!record) {
+    throw new Error("任务不存在");
+  }
+  const index = Number(fileIndex);
+  const selected = normalizeSelectedIndexes(
+    record.selectedFileIndexes,
+    record.selectedFileIndex,
+  );
+  if (!selected.includes(index)) {
+    throw new Error("该文件不在当前下载列表中");
+  }
+  const next = selected.filter((item) => item !== index);
+  if (!next.length) {
+    return removeTorrent(infoHash, true);
+  }
+  const file = record.files?.[index];
+  const diskPath = file ? resolveDownloadFilePath(record, file) : "";
+  record.selectedFileIndexes = next;
+  if (record.selectedFileIndex === index) {
+    record.selectedFileIndex = next[0];
+  }
+  record.pausedFileIndexes = normalizeSelectedIndexes(
+    record.pausedFileIndexes,
+    -1,
+  ).filter((item) => item !== index);
+  record._static = null;
+  record._onlyFilesKey = undefined;
+  await syncFileDownloadSelection(record, { waitReady: true });
+  if (diskPath && existsSync(diskPath)) {
+    try {
+      rmSync(diskPath, { force: true });
+    } catch (error) {
+      console.warn("[engine] 删除分集文件失败", diskPath, error);
+    }
+  }
+  await enforceDownloadSlots();
+  const stats = await getClient()
+    .getStats(record.infoHash)
+    .catch(() => null);
+  record._lastStats = stats;
+  pushUpdate();
+  return snapshotOf(record, stats);
+}
+
+export async function cancelFilePick(infoHash) {
+  const record = findRecord(infoHash);
+  if (!record) {
+    return { ok: true };
+  }
+  if (!record.filePickConfirmed) {
+    return removeTorrent(infoHash, true);
+  }
+  record.needsFilePick = false;
+  record._static = null;
+  await enforceDownloadSlots({ preferHash: record.infoHash });
+  const stats = await getClient()
+    .getStats(record.infoHash)
+    .catch(() => null);
+  record._lastStats = stats;
+  pushUpdate();
+  return snapshotOf(record, stats);
+}
+
+export async function confirmFiles(infoHash, indexes) {
+  const record = findRecord(infoHash);
+  if (!record) {
+    throw new Error("任务不存在");
+  }
+  const videoIndexes = normalizeSelectedIndexes(indexes, -1);
+  if (!videoIndexes.length) {
+    throw new Error("请至少选择一个视频文件");
+  }
+  await applyDownloadSelection(record, videoIndexes);
+  record.userPaused = false;
+  await enforceDownloadSlots({ preferHash: record.infoHash });
+  const stats = await getClient()
+    .getStats(record.infoHash)
+    .catch(() => null);
   record._lastStats = stats;
   pushUpdate();
   return snapshotOf(record, stats);
@@ -760,9 +1421,21 @@ export async function pauseTorrent(infoHash) {
     throw new Error("任务不存在");
   }
   stopTailPrefetch(record.infoHash);
+  pauseAllIncompleteFiles(record);
   record.userPaused = true;
   queued.delete(record.infoHash);
-  await getClient().pauseTorrent(record.infoHash);
+  record._static = null;
+  record._onlyFilesKey = undefined;
+  await syncFileDownloadSelection(record, { waitReady: true }).catch(() => {});
+  try {
+    await getClient().pauseTorrent(record.infoHash);
+  } catch (error) {
+    const message = error?.message || "";
+    // 全部子任务暂停后 only_files 为空时，前面已经把种子停掉了
+    if (!message.includes("already paused")) {
+      throw error;
+    }
+  }
   await enforceDownloadSlots();
   const stats = await getClient().getStats(record.infoHash);
   record._lastStats = stats;
@@ -775,8 +1448,12 @@ export async function resumeTorrent(infoHash) {
   if (!record) {
     throw new Error("任务不存在");
   }
+  record.pausedFileIndexes = [];
   record.userPaused = false;
   queued.delete(record.infoHash);
+  record._static = null;
+  record._onlyFilesKey = undefined;
+  await syncFileDownloadSelection(record, { waitReady: true });
   await enforceDownloadSlots({ preferHash: record.infoHash });
   const stats = await getClient().getStats(record.infoHash);
   record._lastStats = stats;
@@ -846,17 +1523,67 @@ export async function restoreTasks(savedTasks, path) {
       if (existing && item.userPaused != null) {
         existing.userPaused = Boolean(item.userPaused);
       }
+      if (existing && item.selectedFileIndexes) {
+        existing.selectedFileIndexes = normalizeSelectedIndexes(
+          item.selectedFileIndexes,
+          item.selectedFileIndex,
+        );
+        existing.filePickConfirmed = existing.selectedFileIndexes.length > 0;
+      }
+      if (existing && item.pausedFileIndexes) {
+        existing.pausedFileIndexes = normalizeSelectedIndexes(
+          item.pausedFileIndexes,
+          -1,
+        );
+      }
       continue;
     }
     try {
       await addMagnet(item.magnetUri, {
         downloadPath: basePath,
         selectedFileIndex: item.selectedFileIndex ?? -1,
+        selectedFileIndexes: item.selectedFileIndexes,
+        skipFilePick: true,
       });
     } catch (error) {
       console.error("恢复任务失败", item.infoHash, error);
     }
   }
+
+  // 重启后仍停在「获取元数据」的任务，走 HTTP 缓存 / 磁力补解析
+  for (const record of records.values()) {
+    if (record.files?.length || record._preparing) {
+      continue;
+    }
+    record._preparing = true;
+    record.errorMessage = "";
+    prepareMagnet(record, record.magnetUri, {
+      downloadPath: basePath,
+      selectedFileIndex: record.filePickConfirmed
+        ? record.selectedFileIndex
+        : -1,
+      selectedFileIndexes: record.filePickConfirmed
+        ? record.selectedFileIndexes
+        : [],
+      skipFilePick: Boolean(record.filePickConfirmed),
+    });
+  }
+
+  for (const record of records.values()) {
+    if (
+      record.filePickConfirmed ||
+      record.needsFilePick ||
+      record._preparing ||
+      record.errorMessage
+    ) {
+      continue;
+    }
+    const classified = classifyFiles(record.files || []);
+    if (classified.videos.length > 1) {
+      await enterFilePick(record);
+    }
+  }
+
   await enforceDownloadSlots();
   pushUpdate();
 }
@@ -867,12 +1594,34 @@ export async function retryTorrent(infoHash) {
     throw new Error("任务不存在");
   }
   record.errorMessage = "";
+  const classified = classifyFiles(record.files || []);
+  if (classified.videos.length) {
+    const indexes = normalizeSelectedIndexes(
+      record.selectedFileIndexes,
+      record.selectedFileIndex,
+    );
+    await applyDownloadSelection(
+      record,
+      indexes.length ? indexes : [classified.videos[0].index],
+    );
+    record.userPaused = false;
+    await enforceDownloadSlots({ preferHash: record.infoHash });
+    const stats = await getClient()
+      .getStats(record.infoHash)
+      .catch(() => null);
+    record._lastStats = stats;
+    pushUpdate();
+    return snapshotOf(record, stats);
+  }
   const selected = record.selectedFileIndex;
+  const selectedFileIndexes = record.selectedFileIndexes;
   const magnetUri = record.magnetUri;
   await removeTorrent(infoHash, false);
   return addMagnet(magnetUri, {
     downloadPath,
     selectedFileIndex: selected,
+    selectedFileIndexes,
+    skipFilePick: true,
   });
 }
 
@@ -928,6 +1677,10 @@ export async function applyDownloadLimit(limit) {
 
 export async function applyMaxConcurrentDownloads(limit) {
   maxConcurrentDownloads = clampConcurrentDownloads(limit);
+  for (const record of records.values()) {
+    record._onlyFilesKey = undefined;
+    await syncFileDownloadSelection(record).catch(() => {});
+  }
   await enforceDownloadSlots();
   pushUpdate();
 }
@@ -940,4 +1693,5 @@ export async function applySocksProxy(proxy) {
     listenPort,
     socksProxy,
   });
+  setMetadataProxy(getResolvedSocksProxy());
 }

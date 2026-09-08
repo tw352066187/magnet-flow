@@ -12,6 +12,16 @@ const magnetAPI = {
     ipcRenderer.invoke("torrent:remove", infoHash, deleteFiles),
   selectFile: (infoHash, fileIndex) =>
     ipcRenderer.invoke("torrent:selectFile", infoHash, fileIndex),
+  confirmFiles: (infoHash, indexes) =>
+    ipcRenderer.invoke("torrent:confirmFiles", infoHash, indexes),
+  pauseFile: (infoHash, fileIndex) =>
+    ipcRenderer.invoke("torrent:pauseFile", infoHash, fileIndex),
+  resumeFile: (infoHash, fileIndex) =>
+    ipcRenderer.invoke("torrent:resumeFile", infoHash, fileIndex),
+  removeFile: (infoHash, fileIndex) =>
+    ipcRenderer.invoke("torrent:removeFile", infoHash, fileIndex),
+  cancelFilePick: (infoHash) =>
+    ipcRenderer.invoke("torrent:cancelFilePick", infoHash),
   listTasks: () => ipcRenderer.invoke("torrent:list"),
   getSettings: () => ipcRenderer.invoke("settings:get"),
   updateSettings: (patch) => ipcRenderer.invoke("settings:update", patch),
