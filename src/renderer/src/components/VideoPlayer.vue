@@ -133,6 +133,7 @@
           <a-tooltip
             :content="paused ? '播放 (Space)' : '暂停 (Space)'"
             position="top"
+            :popup-container="shellRef"
           >
             <button class="control_btn" @click="togglePlay">
               <icon-play-arrow v-if="paused" :style="{ fontSize: '20px' }" />
@@ -141,14 +142,22 @@
           </a-tooltip>
 
           <!-- 快退 10s -->
-          <a-tooltip content="快退 10s (←)" position="top">
+          <a-tooltip
+            content="快退 10s (←)"
+            position="top"
+            :popup-container="shellRef"
+          >
             <button class="control_btn" @click="seekDelta(-10)">
               <icon-backward :style="{ fontSize: '18px' }" />
             </button>
           </a-tooltip>
 
           <!-- 快进 10s -->
-          <a-tooltip content="快进 10s (→)" position="top">
+          <a-tooltip
+            content="快进 10s (→)"
+            position="top"
+            :popup-container="shellRef"
+          >
             <button class="control_btn" @click="seekDelta(10)">
               <icon-forward :style="{ fontSize: '18px' }" />
             </button>
@@ -173,6 +182,7 @@
             <a-tooltip
               :content="isMuted ? '取消静音 (M)' : '静音 (M)'"
               position="top"
+              :popup-container="shellRef"
             >
               <button class="control_btn" @click="toggleMute">
                 <icon-mute-fill
@@ -207,12 +217,15 @@
             <slot
               name="extra-controls"
               :on-menu-visible-change="onMenuVisibleChange"
+              :popup-container="shellRef"
             />
           </div>
 
           <!-- 播放倍速 -->
           <a-dropdown
             trigger="click"
+            position="top"
+            :popup-container="shellRef"
             @select="setPlaybackRate"
             @popup-visible-change="onMenuVisibleChange"
           >
@@ -235,6 +248,7 @@
           <a-tooltip
             :content="isFullscreen ? '退出全屏 (F)' : '全屏 (F)'"
             position="top"
+            :popup-container="shellRef"
           >
             <button
               class="control_btn"

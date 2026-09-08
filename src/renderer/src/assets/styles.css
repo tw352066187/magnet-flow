@@ -650,6 +650,13 @@ body {
   box-shadow: none;
 }
 
+/* 全屏时下拉挂在播放器容器内，需压过画面与控制栏 */
+.video_shell .arco-trigger-popup,
+.video_shell .arco-dropdown,
+.video_shell .arco-tooltip-popup {
+  z-index: 40;
+}
+
 .video_shell video,
 .video_shell .mpv_surface {
   position: absolute;

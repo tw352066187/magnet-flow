@@ -10,10 +10,12 @@
       @fallback="onUnsupported"
       @duration="duration = $event"
     >
-      <template #extra-controls="{ onMenuVisibleChange }">
+      <template #extra-controls="{ onMenuVisibleChange, popupContainer }">
         <!-- 字幕 -->
         <a-dropdown
           trigger="click"
+          position="top"
+          :popup-container="popupContainer"
           @select="onSelectSubtitle"
           @popup-visible-change="onMenuVisibleChange"
         >
@@ -36,6 +38,8 @@
         <a-dropdown
           v-if="playableVideos.length > 1"
           trigger="click"
+          position="top"
+          :popup-container="popupContainer"
           @select="onSelectFile"
           @popup-visible-change="onMenuVisibleChange"
         >
