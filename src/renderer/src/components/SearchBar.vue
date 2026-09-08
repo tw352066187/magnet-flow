@@ -1,66 +1,147 @@
 <template>
   <div class="search_bar magnet_box">
-    <div class="search_bar_row">
-      <a-input-search
-        v-model="query"
-        class="search_bar_input"
-        placeholder="搜索电影或剧集名称"
-        size="large"
-        search-button
-        allow-clear
-        :loading="searching"
-        @search="onSubmit"
-        @clear="onClear"
-      >
-        <template #button-default>搜索</template>
-      </a-input-search>
-      <ul v-if="suggestionOptions.length" class="search_suggest">
-        <li v-for="item in suggestionOptions" :key="item.label">
-          <button
-            type="button"
-            class="search_suggest_item"
-            @click="onSelectSuggestion(item)"
-          >
-            {{ item.label }}
-          </button>
-        </li>
-      </ul>
+    <!-- 复古卡片头部：标题与快捷探索标签 -->
+    <div class="search_bar_header">
+      <div class="search_title_box">
+        <icon-search class="search_title_icon" />
+        <span class="search_title_text">影视胶卷检索档案</span>
+        <span class="search_sub_tag">TORRENTCLAW</span>
+      </div>
+
+      <div class="search_quick_tags">
+        <span class="quick_tags_label">快捷探索:</span>
+        <button
+          v-for="tag in quickSearchTags"
+          :key="tag.text"
+          type="button"
+          class="quick_tag_btn"
+          @click="onQuickTag(tag)"
+        >
+          {{ tag.label }}
+        </button>
+        <button
+          v-if="query || type || quality"
+          type="button"
+          class="quick_tag_btn clear_tag_btn"
+          @click="onResetAll"
+        >
+          <icon-close /> 重置
+        </button>
+      </div>
     </div>
 
-    <div class="search_bar_filters">
-      <div class="search_filter">
-        <span class="search_filter_label">类型</span>
-        <a-radio-group
-          :model-value="type || 'all'"
+    <!-- 搜索输入主体 -->
+    <div class="search_bar_input_row">
+      <div class="search_input_wrap">
+        <span class="search_input_prefix">
+          <icon-search />
+        </span>
+        <input
+          ref="inputRef"
+          v-model="query"
+          type="text"
+          class="vintage_search_input"
+          placeholder="输入电影或剧集名称，如：星际穿越、奥本海默、绝命毒师..."
+          autocomplete="off"
+          spellcheck="false"
+          @input="onInputChange"
+          @keydown.enter.prevent="onSubmit"
+        />
+        <button
+          v-if="query"
           type="button"
-          size="small"
-          @change="onTypeFilter"
+          class="input_clear_btn"
+          title="清空输入"
+          @click="onClearInput"
         >
-          <a-radio value="all">全部</a-radio>
-          <a-radio value="movie">电影</a-radio>
-          <a-radio value="show">剧集</a-radio>
-        </a-radio-group>
+          <icon-close />
+        </button>
       </div>
-      <div class="search_filter">
-        <span class="search_filter_label">清晰度</span>
-        <a-radio-group
-          :model-value="quality || 'any'"
-          type="button"
-          size="small"
-          @change="onQualityFilter"
-        >
-          <a-radio value="any">不限</a-radio>
-          <a-radio value="720p">720p</a-radio>
-          <a-radio value="1080p">1080p</a-radio>
-          <a-radio value="2160p">2160p</a-radio>
-        </a-radio-group>
+
+      <button
+        type="button"
+        class="vintage_search_btn"
+        :disabled="searching"
+        @click="onSubmit"
+      >
+        <icon-loading v-if="searching" spin />
+        <icon-play-arrow v-else />
+        <span>{{ searching ? "检索中..." : "检索资源" }}</span>
+      </button>
+
+      <!-- 搜索建议下拉浮层 -->
+      <transition name="suggest-fade">
+        <ul v-if="suggestionOptions.length" class="search_suggest_popup">
+          <li
+            v-for="(item, idx) in suggestionOptions"
+            :key="item.value + idx"
+            class="suggest_item"
+            @click="onSelectSuggestion(item)"
+          >
+            <div class="suggest_main">
+              <icon-video-camera class="suggest_icon" />
+              <span class="suggest_title">{{ item.title }}</span>
+              <span v-if="item.year" class="suggest_year"
+                >({{ item.year }})</span
+              >
+            </div>
+            <span class="suggest_badge" :class="item.contentType">
+              {{ item.contentType === "show" ? "剧集" : "电影" }}
+            </span>
+          </li>
+        </ul>
+      </transition>
+    </div>
+
+    <!-- 筛选面板：类型与清晰度 -->
+    <div class="search_filters_bar">
+      <!-- 类型筛选 -->
+      <div class="filter_group">
+        <span class="filter_label">类型</span>
+        <div class="filter_pills">
+          <button
+            v-for="opt in typeOptions"
+            :key="opt.value"
+            type="button"
+            class="pill_btn"
+            :class="{ is_active: (type || 'all') === opt.value }"
+            @click="onTypeFilter(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+
+      <!-- 分隔线 -->
+      <div class="filter_divider" />
+
+      <!-- 清晰度筛选 -->
+      <div class="filter_group">
+        <span class="filter_label">清晰度</span>
+        <div class="filter_pills">
+          <button
+            v-for="opt in qualityOptions"
+            :key="opt.value"
+            type="button"
+            class="pill_btn"
+            :class="{ is_active: (quality || 'any') === opt.value }"
+            @click="onQualityFilter(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+
+      <!-- 活跃筛选指示 -->
+      <div v-if="hasActiveFilters" class="filter_hint">
+        <span>已开启过滤</span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, watch } from "vue";
+import { computed, ref, watch } from "vue";
 
 const query = defineModel("query", { type: String, default: "" });
 const type = defineModel("type", { type: String, default: "" });
@@ -79,32 +160,81 @@ const props = defineProps({
 
 const emit = defineEmits(["search", "suggest"]);
 
+const inputRef = ref(null);
+
+const typeOptions = [
+  { label: "全部", value: "all" },
+  { label: "电影", value: "movie" },
+  { label: "剧集", value: "show" },
+];
+
+const qualityOptions = [
+  { label: "不限", value: "any" },
+  { label: "4K 超清", value: "2160p" },
+  { label: "1080P 高清", value: "1080p" },
+  { label: "720P", value: "720p" },
+];
+
+const quickSearchTags = [
+  { label: "星际穿越", text: "星际穿越", type: "movie" },
+  { label: "奥本海默", text: "奥本海默", type: "movie" },
+  { label: "黑客帝国", text: "黑客帝国", type: "movie" },
+  { label: "绝命毒师", text: "Breaking Bad", type: "show" },
+  { label: "指环王", text: "指环王", type: "movie" },
+  { label: "Sintel 样片", text: "Sintel", type: "movie" },
+];
+
 const suggestionOptions = computed(() =>
-  (props.suggestions || []).map((item) => {
-    const year = item.year ? ` (${item.year})` : "";
-    const kind = item.contentType === "show" ? "剧集" : "电影";
-    return {
-      value: item.title,
-      label: `${item.title}${year} · ${kind}`,
-    };
-  }),
+  (props.suggestions || []).map((item) => ({
+    value: item.title,
+    title: item.title,
+    year: item.year,
+    contentType: item.contentType,
+  })),
+);
+
+const hasActiveFilters = computed(
+  () =>
+    (type.value && type.value !== "all") ||
+    (quality.value && quality.value !== "any"),
 );
 
 watch(query, (value) => {
   emit("suggest", String(value || "").trim());
 });
 
+function onInputChange(e) {
+  query.value = e.target.value;
+}
+
 function onSubmit() {
   emit("search");
 }
 
-function onClear() {
+function onClearInput() {
   query.value = "";
   emit("search");
+  inputRef.value?.focus();
+}
+
+function onResetAll() {
+  query.value = "";
+  type.value = "";
+  quality.value = "";
+  emit("search");
+  inputRef.value?.focus();
 }
 
 function onSelectSuggestion(item) {
   query.value = item.value;
+  emit("search");
+}
+
+function onQuickTag(tag) {
+  query.value = tag.text;
+  if (tag.type) {
+    type.value = tag.type;
+  }
   emit("search");
 }
 
@@ -121,71 +251,369 @@ function onQualityFilter(value) {
 
 <style scoped>
 .search_bar {
-  padding: 16px 20px 14px;
+  padding: 16px 20px;
   margin-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.search_bar_row {
-  position: relative;
-  width: 100%;
+/* 顶部标题与快捷推荐 */
+.search_bar_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.search_bar_input {
-  width: 100%;
+.search_title_box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink-black);
 }
 
-.search_suggest {
-  position: absolute;
-  z-index: 20;
-  left: 0;
-  right: 0;
-  top: calc(100% + 6px);
-  margin: 0;
-  padding: 6px;
-  list-style: none;
-  background: #ffffff;
-  border: var(--border-ink);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-comic);
-  max-height: 260px;
-  overflow-y: auto;
+.search_title_icon {
+  font-size: 15px;
+  color: var(--ink-black);
 }
 
-.search_suggest_item {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  padding: 8px 10px;
+.search_title_text {
+  letter-spacing: 0.03em;
+}
+
+.search_sub_tag {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
   border-radius: var(--radius-sm);
-  font-size: 13px;
+  background: var(--paper-elevated);
+  border: 1px solid var(--ink-black);
+  color: var(--ink-dark);
+}
+
+.search_quick_tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.quick_tags_label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-medium);
+  margin-right: 2px;
+}
+
+.quick_tag_btn {
+  border: 1.5px solid var(--ink-black);
+  background: #ffffff;
+  color: var(--ink-black);
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
+  transition: all var(--transition-fast);
+}
+
+.quick_tag_btn:hover {
+  background: var(--paper-warm);
+  transform: translateY(-1px);
+  box-shadow: 2px 2px 0 var(--shadow-color);
+}
+
+.quick_tag_btn:active {
+  transform: translateY(0);
+  box-shadow: 0.5px 0.5px 0 var(--shadow-color);
+}
+
+.clear_tag_btn {
+  background: var(--paper-warm);
+  color: var(--ink-medium);
+  border-style: dashed;
+}
+
+.clear_tag_btn:hover {
+  color: var(--ink-black);
+  border-style: solid;
+}
+
+/* 搜索输入条 */
+.search_bar_input_row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.search_input_wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border: var(--border-ink-thick);
+  border-radius: var(--radius-md);
+  padding: 0 12px;
+  height: 44px;
+  box-shadow: inset 1.5px 1.5px 0 rgba(0, 0, 0, 0.04);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.search_input_wrap:focus-within {
+  border-color: var(--ink-black);
+  box-shadow:
+    var(--shadow-comic-xs),
+    inset 1.5px 1.5px 0 rgba(0, 0, 0, 0.04);
+}
+
+.search_input_prefix {
+  font-size: 16px;
+  color: var(--ink-medium);
+  margin-right: 10px;
+  display: flex;
+  align-items: center;
+}
+
+.vintage_search_input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 14px;
   font-weight: 700;
   color: var(--ink-black);
-  cursor: pointer;
+  min-width: 0;
 }
 
-.search_suggest_item:hover {
+.vintage_search_input::placeholder {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.input_clear_btn {
+  background: transparent;
+  border: none;
+  color: var(--ink-medium);
+  padding: 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  border-radius: 50%;
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.input_clear_btn:hover {
+  color: var(--ink-black);
   background: var(--paper-warm);
 }
 
-.search_bar_filters {
+/* 检索按钮 */
+.vintage_search_btn {
+  height: 44px;
+  padding: 0 22px;
+  background: var(--ink-black);
+  color: #ffffff;
+  border: var(--border-ink-thick);
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
   display: flex;
   align-items: center;
-  gap: 18px;
-  flex-wrap: wrap;
-  margin-top: 14px;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: var(--shadow-comic-sm);
+  transition:
+    transform var(--anim-pop-duration) var(--ease-pop),
+    box-shadow var(--anim-pop-duration) var(--ease-pop),
+    background var(--transition-fast);
+  white-space: nowrap;
 }
 
-.search_filter {
+.vintage_search_btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  box-shadow: var(--shadow-comic);
+}
+
+.vintage_search_btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: var(--shadow-comic-press);
+}
+
+.vintage_search_btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* 搜索建议浮层 */
+.search_suggest_popup {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  right: 140px;
+  z-index: 50;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  background: #ffffff;
+  border: var(--border-ink-thick);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-comic-lg);
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.suggest_item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.suggest_item:hover {
+  background: var(--paper-warm);
+}
+
+.suggest_main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.suggest_icon {
+  font-size: 14px;
+  color: var(--ink-medium);
+  flex-shrink: 0;
+}
+
+.suggest_title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink-black);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggest_year {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-medium);
+}
+
+.suggest_badge {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--ink-black);
+  color: var(--ink-black);
+  background: var(--paper-base);
+  flex-shrink: 0;
+}
+
+.suggest_badge.show {
+  background: var(--paper-elevated);
+}
+
+/* 底部筛选药丸栏 */
+.search_filters_bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1.5px dashed var(--line-light);
+}
+
+.filter_group {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.search_filter_label {
-  font-size: 12.5px;
+.filter_label {
+  font-size: 12px;
   font-weight: 800;
   color: var(--ink-medium);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.filter_pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pill_btn {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line-light);
+  background: var(--paper-base);
+  color: var(--ink-dark);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.pill_btn:hover {
+  border-color: var(--ink-black);
+  color: var(--ink-black);
+  background: #ffffff;
+}
+
+.pill_btn.is_active {
+  background: var(--ink-black);
+  color: #ffffff;
+  border-color: var(--ink-black);
+  font-weight: 800;
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
+}
+
+.filter_divider {
+  width: 1px;
+  height: 18px;
+  background: var(--line-light);
+}
+
+.filter_hint {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-medium);
+  margin-left: auto;
+}
+
+.suggest-fade-enter-active,
+.suggest-fade-leave-active {
+  transition:
+    opacity 150ms ease,
+    transform 150ms ease;
+}
+
+.suggest-fade-enter-from,
+.suggest-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
 }
 </style>
