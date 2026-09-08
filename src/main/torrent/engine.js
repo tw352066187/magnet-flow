@@ -19,6 +19,7 @@ import {
   stopRqbit,
 } from "./rqbit-process.js";
 import { fetchTorrentByInfoHash, setMetadataProxy } from "./magnet-metadata.js";
+import { setSearchProxy } from "../torrentclaw/client.js";
 
 const STATS_INTERVAL = 1000;
 const TAIL_PREFETCH_BYTES = 512 * 1024;
@@ -1122,6 +1123,7 @@ export async function initEngine({
     socksProxy,
   });
   setMetadataProxy(getResolvedSocksProxy());
+  setSearchProxy(getResolvedSocksProxy());
 
   const client = getClient();
   await client.setLimits({
@@ -1719,4 +1721,5 @@ export async function applySocksProxy(proxy) {
     socksProxy,
   });
   setMetadataProxy(getResolvedSocksProxy());
+  setSearchProxy(getResolvedSocksProxy());
 }

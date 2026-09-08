@@ -145,6 +145,24 @@
 
           <div class="setting_row">
             <div>
+              <div class="setting_label">TorrentClaw API Key</div>
+              <div class="setting_desc">
+                用于资源搜索；保存在本机，不会随应用打包。可在
+                torrentclaw.com 个人中心获取
+              </div>
+            </div>
+            <a-input-password
+              :model-value="settingStore.settings.torrentClawApiKey || ''"
+              placeholder="tc_ 开头的 API Key"
+              allow-clear
+              size="medium"
+              class="setting_key_input"
+              @change="onApiKey"
+            />
+          </div>
+
+          <div class="setting_row">
+            <div>
               <div class="setting_label">退出应用时清理临时缓存</div>
               <div class="setting_desc">
                 适合仅在线观看、不需要保留已下载视频文件的场景
@@ -248,6 +266,10 @@ function onSocksProxy(value) {
   settingStore.update({ socksProxy: String(value || "").trim() });
 }
 
+function onApiKey(value) {
+  settingStore.update({ torrentClawApiKey: String(value || "").trim() });
+}
+
 async function onOpenDownloadDir() {
   try {
     await settingStore.openDownloadDir();
@@ -281,7 +303,8 @@ async function pickPlayer() {
   width: 170px;
 }
 
-.setting_proxy_input {
+.setting_proxy_input,
+.setting_key_input {
   width: 280px;
 }
 

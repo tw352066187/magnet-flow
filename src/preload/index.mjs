@@ -41,6 +41,9 @@ const magnetAPI = {
   getPosition: (infoHash, fileIndex) =>
     ipcRenderer.invoke("history:getPosition", infoHash, fileIndex),
   openSubtitle: () => ipcRenderer.invoke("dialog:openSubtitle"),
+  search: (params) => ipcRenderer.invoke("search:query", params),
+  popular: (params) => ipcRenderer.invoke("search:popular", params),
+  autocomplete: (params) => ipcRenderer.invoke("search:autocomplete", params),
   onTaskUpdate: (callback) => {
     const listener = (_event, tasks) => callback(tasks);
     ipcRenderer.on("torrent:update", listener);

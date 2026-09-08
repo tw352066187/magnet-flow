@@ -11,6 +11,7 @@ export const useSettingStore = defineStore("setting", () => {
     deleteOnExit: false,
     playerPath: "",
     maxConcurrentDownloads: 3,
+    torrentClawApiKey: "",
   });
   const players = ref([]);
   const history = ref([]);

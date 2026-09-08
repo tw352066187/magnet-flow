@@ -244,9 +244,11 @@ import { Message, Modal } from "@arco-design/web-vue";
 import MagnetInput from "@renderer/components/MagnetInput.vue";
 import TaskCard from "@renderer/components/TaskCard.vue";
 import { useTorrentStore } from "@renderer/stores/torrent";
-import { openExternal, openPlayer } from "@renderer/utils/player";
+import { openExternal } from "@renderer/utils/player";
+import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
 
 const torrentStore = useTorrentStore();
+const { addMagnet, goPlay: playTask } = usePlayMagnet();
 const magnetInputRef = ref(null);
 const selectedHashes = ref([]);
 const activeTab = ref("downloading");
@@ -390,35 +392,9 @@ async function onBatchRemove() {
 
 async function onAdd(magnetUri, playNow) {
   try {
-    const task = await torrentStore.addMagnet(magnetUri);
+    await addMagnet(magnetUri, { playNow });
     magnetInputRef.value?.clearDraft();
     activeTab.value = "downloading";
-    if (playNow && task.infoHash) {
-      if (task.needsFilePick || task.status === "metadata" || !task.ready) {
-        torrentStore.requestPlayAfterPick(task.infoHash);
-        Message.info(
-          task.needsFilePick
-            ? task.filePickConfirmed
-              ? "请选择要追加的视频，就绪后自动起播"
-              : "请选择要下载的视频"
-            : "正在获取元数据，就绪后自动起播",
-        );
-        return;
-      }
-      goPlay(task);
-    } else if (task.needsFilePick) {
-      Message.info(
-        task.reused
-          ? task.filePickConfirmed
-            ? "任务已在列表中，请选择要追加的视频"
-            : "任务已在列表中，请选择要下载的视频"
-          : "请选择要下载的视频",
-      );
-    } else if (task.reused) {
-      Message.info("该任务已在列表中");
-    } else {
-      Message.success("已加入任务列表");
-    }
   } catch (error) {
     Message.error(error.message || "添加失败");
   }
@@ -426,16 +402,7 @@ async function onAdd(magnetUri, playNow) {
 
 async function goPlay(task, fileIndex) {
   try {
-    const index =
-      fileIndex == null ? task.selectedFileIndex : Number(fileIndex);
-    if (
-      Number.isFinite(index) &&
-      index >= 0 &&
-      index !== task.selectedFileIndex
-    ) {
-      await torrentStore.selectFile(task.infoHash, index);
-    }
-    await openPlayer(task, index);
+    await playTask(task, fileIndex);
   } catch (error) {
     Message.error(error.message || "无法打开播放窗口");
   }

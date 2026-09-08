@@ -106,6 +106,9 @@ app.whenReady().then(async () => {
   });
 
   const settings = loadSettings();
+  if (!settings.torrentClawApiKey && process.env.TORRENTCLAW_API_KEY) {
+    settings.torrentClawApiKey = String(process.env.TORRENTCLAW_API_KEY).trim();
+  }
   saveSettings(settings);
   setSettings(settings);
 

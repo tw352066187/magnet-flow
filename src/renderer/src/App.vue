@@ -17,6 +17,10 @@
             <icon-play-arrow :style="{ fontSize: '18px' }" />
             <span>播放任务</span>
           </router-link>
+          <router-link class="nav_item" to="/search">
+            <icon-search :style="{ fontSize: '18px' }" />
+            <span>资源搜索</span>
+          </router-link>
           <router-link class="nav_item" to="/history">
             <icon-history :style="{ fontSize: '18px' }" />
             <span>播放历史</span>

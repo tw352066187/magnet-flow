@@ -17,6 +17,7 @@ const DEFAULT_SETTINGS = {
   deleteOnExit: false,
   playerPath: '',
   maxConcurrentDownloads: 3,
+  torrentClawApiKey: '',
 }
 
 function dataDir() {
