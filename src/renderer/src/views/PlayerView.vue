@@ -97,7 +97,10 @@ import { Message } from "@arco-design/web-vue";
 import VideoPlayer from "@renderer/components/VideoPlayer.vue";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { useSettingStore } from "@renderer/stores/setting";
-import { buildExternalSubtitleOptions } from "@renderer/utils/subtitle";
+import {
+  buildExternalSubtitleOptions,
+  pickPreferredChineseSubtitle,
+} from "@renderer/utils/subtitle";
 
 const route = useRoute();
 const router = useRouter();
@@ -195,6 +198,23 @@ function truncateLabel(text, max) {
   return `${value.slice(0, max)}…`;
 }
 
+async function applyPreferredChineseSubtitle() {
+  if (selectedSubtitle.value !== "off") {
+    return;
+  }
+  await nextTick();
+  const preferred = pickPreferredChineseSubtitle(subtitleOptions.value);
+  if (!preferred) {
+    return;
+  }
+  selectedSubtitle.value = preferred.id;
+  try {
+    await playerRef.value?.applySubtitleOption(preferred);
+  } catch {
+    selectedSubtitle.value = "off";
+  }
+}
+
 async function refreshEmbeddedTracks() {
   if (!canStartPlayer.value) {
     embeddedTracks.value = [];
@@ -207,6 +227,7 @@ async function refreshEmbeddedTracks() {
   } catch {
     embeddedTracks.value = [];
   }
+  await applyPreferredChineseSubtitle();
 }
 
 async function onSelectSubtitle(id) {
@@ -258,6 +279,9 @@ watch(
       waitTimer = setTimeout(() => {
         waitedOut.value = true;
       }, HEAD_WAIT_MS);
+    }
+    if (url && canStartPlayer.value) {
+      await refreshEmbeddedTracks();
     }
   },
   { immediate: true },
