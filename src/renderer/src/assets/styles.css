@@ -390,13 +390,7 @@ body {
 .page_header {
   flex-shrink: 0;
   margin-bottom: 0;
-  padding: 28px 36px 24px;
-}
-
-.page_view > .magnet_box {
-  flex-shrink: 0;
-  margin-left: 36px;
-  margin-right: 36px;
+  padding: 20px 36px 15px;
 }
 
 .page_body {

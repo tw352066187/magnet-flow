@@ -11,13 +11,13 @@
       </p>
     </header>
 
-    <MagnetInput
-      ref="magnetInputRef"
-      :adding="torrentStore.adding"
-      @add="onAdd"
-    />
-
     <div class="page_body">
+      <MagnetInput
+        ref="magnetInputRef"
+        :adding="torrentStore.adding"
+        @add="onAdd"
+      />
+
       <div v-if="torrentStore.tasks.length" class="task_section">
         <div class="task_section_header">
           <div class="task_tabs" role="tablist">
@@ -527,14 +527,23 @@ function onPasteFromClipboard() {
   flex-direction: column;
   gap: 14px;
 }
-
 .task_section_header {
+  position: sticky;
+  top: 0;
+  z-index: 6;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 4px;
+  margin: 0 -8px;
+  padding: 0px 8px 15px;
   min-height: 32px;
+  background-color: var(--paper-base);
+  background-image: radial-gradient(
+    rgba(37, 40, 48, 0.04) 1px,
+    transparent 1px
+  );
+  background-size: 16px 16px;
 }
 
 .task_tabs {
