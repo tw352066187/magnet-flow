@@ -1,5 +1,5 @@
 <template>
-  <section>
+  <section class="page_view">
     <header class="page_header">
       <h1 class="page_title">
         <icon-settings class="page_title_icon" />
@@ -10,203 +10,209 @@
       </p>
     </header>
 
-    <div class="setting_stack">
-      <!-- 存储与网络设置 -->
-      <div class="setting_card">
-        <div class="setting_section_title">
-          <icon-storage />
-          <span>存储与网络</span>
-        </div>
+    <div class="page_body">
+      <div class="setting_stack">
+        <!-- 存储与网络设置 -->
+        <div class="setting_card">
+          <div class="setting_section_title">
+            <icon-storage />
+            <span>存储与网络</span>
+          </div>
 
-        <div class="setting_row">
-          <div>
-            <div class="setting_label">下载保存目录</div>
-            <div class="setting_desc">
-              {{ settingStore.settings.downloadPath || "未指定目录" }}
+          <div class="setting_row">
+            <div>
+              <div class="setting_label">下载保存目录</div>
+              <div class="setting_desc">
+                {{ settingStore.settings.downloadPath || "未指定目录" }}
+              </div>
+            </div>
+            <div class="setting_row_actions">
+              <a-button
+                size="medium"
+                :disabled="!settingStore.settings.downloadPath"
+                @click="onOpenDownloadDir"
+              >
+                <template #icon><icon-launch /></template>
+                打开目录
+              </a-button>
+              <a-button size="medium" @click="settingStore.selectDownloadDir()">
+                <template #icon><icon-folder /></template>
+                更改目录
+              </a-button>
             </div>
           </div>
-          <div class="setting_row_actions">
-            <a-button
-              size="medium"
-              :disabled="!settingStore.settings.downloadPath"
-              @click="onOpenDownloadDir"
-            >
-              <template #icon><icon-launch /></template>
-              打开目录
-            </a-button>
-            <a-button size="medium" @click="settingStore.selectDownloadDir()">
-              <template #icon><icon-folder /></template>
-              更改目录
-            </a-button>
-          </div>
-        </div>
 
-        <div class="setting_row">
-          <div>
-            <div class="setting_label">上传速率限制</div>
-            <div class="setting_desc">
-              限制 P2P 上行带宽占用，设为 0 表示不限速（默认 1 MB/s）
+          <div class="setting_row">
+            <div>
+              <div class="setting_label">上传速率限制</div>
+              <div class="setting_desc">
+                限制 P2P 上行带宽占用，设为 0 表示不限速（默认 1 MB/s）
+              </div>
             </div>
-          </div>
-          <a-input-number
-            :model-value="
-              Math.round((settingStore.settings.uploadLimit || 0) / 1024)
-            "
-            :min="0"
-            :max="102400"
-            :step="64"
-            size="medium"
-            class="setting_number_input"
-            @change="onUploadLimit"
-          >
-            <template #suffix>KB/s</template>
-          </a-input-number>
-        </div>
-
-        <div class="setting_row">
-          <div>
-            <div class="setting_label">下载速率限制</div>
-            <div class="setting_desc">
-              限制 P2P 下行带宽占用，设为 0 表示不限速
-            </div>
-          </div>
-          <a-input-number
-            :model-value="
-              settingStore.settings.downloadLimit > 0
-                ? Math.round(settingStore.settings.downloadLimit / 1024)
-                : 0
-            "
-            :min="0"
-            :max="102400"
-            :step="64"
-            size="medium"
-            class="setting_number_input"
-            @change="onDownloadLimit"
-          >
-            <template #suffix>KB/s</template>
-          </a-input-number>
-        </div>
-
-        <div class="setting_row">
-          <div>
-            <div class="setting_label">同时下载任务数</div>
-            <div class="setting_desc">
-              超出数量的任务将排队等待，有空闲名额后自动开始（默认 3，最多 10）
-            </div>
-          </div>
-          <a-input-number
-            :model-value="settingStore.settings.maxConcurrentDownloads || 3"
-            :min="1"
-            :max="10"
-            :step="1"
-            :precision="0"
-            size="medium"
-            class="setting_number_input"
-            @change="onMaxConcurrentDownloads"
-          />
-        </div>
-
-        <div class="setting_row">
-          <div>
-            <div class="setting_label">BT 监听端口</div>
-            <div class="setting_desc">
-              固定端口有助于 UPnP 映射与被动入站连接（默认 4240）
-            </div>
-          </div>
-          <a-input-number
-            :model-value="settingStore.settings.listenPort || 4240"
-            :min="1024"
-            :max="65535"
-            :step="1"
-            size="medium"
-            class="setting_number_input"
-            @change="onListenPort"
-          />
-        </div>
-
-        <div class="setting_row">
-          <div>
-            <div class="setting_label">SOCKS5 代理</div>
-            <div class="setting_desc">
-              留空则自动检测 Clash / 系统代理；手动填写可覆盖自动检测
-            </div>
-          </div>
-          <a-input
-            :model-value="settingStore.settings.socksProxy || ''"
-            placeholder="留空自动检测"
-            allow-clear
-            size="medium"
-            class="setting_proxy_input"
-            @change="onSocksProxy"
-          />
-        </div>
-
-        <div class="setting_row">
-          <div>
-            <div class="setting_label">退出应用时清理临时缓存</div>
-            <div class="setting_desc">
-              适合仅在线观看、不需要保留已下载视频文件的场景
-            </div>
-          </div>
-          <a-switch
-            :model-value="settingStore.settings.deleteOnExit"
-            type="round"
-            @change="(value) => settingStore.update({ deleteOnExit: value })"
-          />
-        </div>
-      </div>
-
-      <!-- 外部播放器设置 -->
-      <div class="setting_card">
-        <div class="setting_section_title">
-          <icon-desktop />
-          <span>外部播放器联动</span>
-        </div>
-
-        <div class="setting_row">
-          <div>
-            <div class="setting_label">当前外部播放器路径</div>
-            <div class="setting_desc">
-              {{
-                settingStore.settings.playerPath || "尚未指定播放器可执行文件"
-              }}
-            </div>
-          </div>
-          <a-button size="medium" @click="pickPlayer">
-            <template #icon><icon-desktop /></template>
-            手动指定路径
-          </a-button>
-        </div>
-
-        <div class="setting_players_area">
-          <div class="setting_players_title">已检测到的系统播放器：</div>
-
-          <div v-if="settingStore.players.length" class="setting_players_list">
-            <a-button
-              v-for="player in settingStore.players"
-              :key="player.path"
-              size="medium"
-              :type="
-                settingStore.settings.playerPath === player.path
-                  ? 'primary'
-                  : 'secondary'
+            <a-input-number
+              :model-value="
+                Math.round((settingStore.settings.uploadLimit || 0) / 1024)
               "
-              class="setting_player_btn"
-              @click="settingStore.update({ playerPath: player.path })"
+              :min="0"
+              :max="102400"
+              :step="64"
+              size="medium"
+              class="setting_number_input"
+              @change="onUploadLimit"
             >
-              <template #icon>
-                <icon-check
-                  v-if="settingStore.settings.playerPath === player.path"
-                />
-                <icon-play-arrow v-else />
-              </template>
-              使用 {{ player.name }}
+              <template #suffix>KB/s</template>
+            </a-input-number>
+          </div>
+
+          <div class="setting_row">
+            <div>
+              <div class="setting_label">下载速率限制</div>
+              <div class="setting_desc">
+                限制 P2P 下行带宽占用，设为 0 表示不限速
+              </div>
+            </div>
+            <a-input-number
+              :model-value="
+                settingStore.settings.downloadLimit > 0
+                  ? Math.round(settingStore.settings.downloadLimit / 1024)
+                  : 0
+              "
+              :min="0"
+              :max="102400"
+              :step="64"
+              size="medium"
+              class="setting_number_input"
+              @change="onDownloadLimit"
+            >
+              <template #suffix>KB/s</template>
+            </a-input-number>
+          </div>
+
+          <div class="setting_row">
+            <div>
+              <div class="setting_label">同时下载任务数</div>
+              <div class="setting_desc">
+                超出数量的任务将排队等待，有空闲名额后自动开始（默认 3，最多
+                10）
+              </div>
+            </div>
+            <a-input-number
+              :model-value="settingStore.settings.maxConcurrentDownloads || 3"
+              :min="1"
+              :max="10"
+              :step="1"
+              :precision="0"
+              size="medium"
+              class="setting_number_input"
+              @change="onMaxConcurrentDownloads"
+            />
+          </div>
+
+          <div class="setting_row">
+            <div>
+              <div class="setting_label">BT 监听端口</div>
+              <div class="setting_desc">
+                固定端口有助于 UPnP 映射与被动入站连接（默认 4240）
+              </div>
+            </div>
+            <a-input-number
+              :model-value="settingStore.settings.listenPort || 4240"
+              :min="1024"
+              :max="65535"
+              :step="1"
+              size="medium"
+              class="setting_number_input"
+              @change="onListenPort"
+            />
+          </div>
+
+          <div class="setting_row">
+            <div>
+              <div class="setting_label">SOCKS5 代理</div>
+              <div class="setting_desc">
+                留空则自动检测 Clash / 系统代理；手动填写可覆盖自动检测
+              </div>
+            </div>
+            <a-input
+              :model-value="settingStore.settings.socksProxy || ''"
+              placeholder="留空自动检测"
+              allow-clear
+              size="medium"
+              class="setting_proxy_input"
+              @change="onSocksProxy"
+            />
+          </div>
+
+          <div class="setting_row">
+            <div>
+              <div class="setting_label">退出应用时清理临时缓存</div>
+              <div class="setting_desc">
+                适合仅在线观看、不需要保留已下载视频文件的场景
+              </div>
+            </div>
+            <a-switch
+              :model-value="settingStore.settings.deleteOnExit"
+              type="round"
+              @change="(value) => settingStore.update({ deleteOnExit: value })"
+            />
+          </div>
+        </div>
+
+        <!-- 外部播放器设置 -->
+        <div class="setting_card">
+          <div class="setting_section_title">
+            <icon-desktop />
+            <span>外部播放器联动</span>
+          </div>
+
+          <div class="setting_row">
+            <div>
+              <div class="setting_label">当前外部播放器路径</div>
+              <div class="setting_desc">
+                {{
+                  settingStore.settings.playerPath || "尚未指定播放器可执行文件"
+                }}
+              </div>
+            </div>
+            <a-button size="medium" @click="pickPlayer">
+              <template #icon><icon-desktop /></template>
+              手动指定路径
             </a-button>
           </div>
 
-          <div v-else class="setting_desc setting_empty_hint">
-            未在常见路径自动探测到 PotPlayer / VLC /
-            mpv，您可点击上方「手动指定路径」选择 exe 程序。
+          <div class="setting_players_area">
+            <div class="setting_players_title">已检测到的系统播放器：</div>
+
+            <div
+              v-if="settingStore.players.length"
+              class="setting_players_list"
+            >
+              <a-button
+                v-for="player in settingStore.players"
+                :key="player.path"
+                size="medium"
+                :type="
+                  settingStore.settings.playerPath === player.path
+                    ? 'primary'
+                    : 'secondary'
+                "
+                class="setting_player_btn"
+                @click="settingStore.update({ playerPath: player.path })"
+              >
+                <template #icon>
+                  <icon-check
+                    v-if="settingStore.settings.playerPath === player.path"
+                  />
+                  <icon-play-arrow v-else />
+                </template>
+                使用 {{ player.name }}
+              </a-button>
+            </div>
+
+            <div v-else class="setting_desc setting_empty_hint">
+              未在常见路径自动探测到 PotPlayer / VLC /
+              mpv，您可点击上方「手动指定路径」选择 exe 程序。
+            </div>
           </div>
         </div>
       </div>

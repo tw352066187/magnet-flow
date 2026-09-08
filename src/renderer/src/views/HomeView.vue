@@ -1,5 +1,5 @@
 <template>
-  <section>
+  <section class="page_view">
     <header class="page_header">
       <h1 class="page_title">
         <icon-play-circle-fill class="page_title_icon" />
@@ -17,216 +17,222 @@
       @add="onAdd"
     />
 
-    <div v-if="torrentStore.tasks.length" class="task_section">
-      <div class="task_section_header">
-        <div class="task_tabs" role="tablist">
-          <button
-            type="button"
-            class="task_tab"
-            :class="{ is_active: activeTab === 'downloading' }"
-            role="tab"
-            :aria-selected="activeTab === 'downloading'"
-            @click="activeTab = 'downloading'"
-          >
-            正在下载
-            <span class="task_tab_count">{{ downloadingTasks.length }}</span>
-          </button>
-          <button
-            type="button"
-            class="task_tab"
-            :class="{ is_active: activeTab === 'done' }"
-            role="tab"
-            :aria-selected="activeTab === 'done'"
-            @click="activeTab = 'done'"
-          >
-            已完成
-            <span class="task_tab_count">{{ doneTasks.length }}</span>
-          </button>
-        </div>
-        <div class="task_header_actions">
-          <div v-if="visibleSelectedHashes.length" class="task_batch_bar">
-            <a-button
-              v-if="activeTab === 'downloading'"
-              size="mini"
-              :disabled="!pausableSelected.length"
-              @click="onBatchPause"
+    <div class="page_body">
+      <div v-if="torrentStore.tasks.length" class="task_section">
+        <div class="task_section_header">
+          <div class="task_tabs" role="tablist">
+            <button
+              type="button"
+              class="task_tab"
+              :class="{ is_active: activeTab === 'downloading' }"
+              role="tab"
+              :aria-selected="activeTab === 'downloading'"
+              @click="activeTab = 'downloading'"
             >
-              <template #icon><icon-pause /></template>
-              暂停
-            </a-button>
+              正在下载
+              <span class="task_tab_count">{{ downloadingTasks.length }}</span>
+            </button>
+            <button
+              type="button"
+              class="task_tab"
+              :class="{ is_active: activeTab === 'done' }"
+              role="tab"
+              :aria-selected="activeTab === 'done'"
+              @click="activeTab = 'done'"
+            >
+              已完成
+              <span class="task_tab_count">{{ doneTasks.length }}</span>
+            </button>
+          </div>
+          <div class="task_header_actions">
+            <div v-if="visibleSelectedHashes.length" class="task_batch_bar">
+              <a-button
+                v-if="activeTab === 'downloading'"
+                size="mini"
+                :disabled="!pausableSelected.length"
+                @click="onBatchPause"
+              >
+                <template #icon><icon-pause /></template>
+                暂停
+              </a-button>
+              <a-button
+                v-if="activeTab === 'downloading'"
+                size="mini"
+                :disabled="!resumableSelected.length"
+                @click="onBatchResume"
+              >
+                <template #icon><icon-download /></template>
+                下载
+              </a-button>
+              <a-popconfirm
+                :content="`确定删除选中的 ${visibleSelectedHashes.length} 个任务并清除已下载的临时文件吗？`"
+                ok-text="确认删除"
+                cancel-text="取消"
+                type="warning"
+                @ok="onBatchRemove"
+              >
+                <a-button size="mini" status="danger">
+                  <template #icon><icon-delete /></template>
+                  删除
+                </a-button>
+              </a-popconfirm>
+              <span class="task_batch_count"
+                >已选 {{ visibleSelectedHashes.length }}</span
+              >
+            </div>
+            <label v-if="visibleTasks.length" class="task_select_all">
+              <a-checkbox
+                :model-value="isAllSelected"
+                :indeterminate="isPartialSelected"
+                @change="onSelectAllChange"
+              />
+              <span>全选</span>
+            </label>
+          </div>
+        </div>
+
+        <div v-if="visibleTasks.length" class="task_list">
+          <TaskCard
+            v-for="task in visibleTasks"
+            :key="task.infoHash"
+            :task="task"
+            :selected="isSelected(task.infoHash)"
+            @update:selected="(value) => setSelected(task.infoHash, value)"
+            @play="goPlay"
+            @pause="onPause"
+            @resume="onResume"
+            @remove="onRemove"
+            @retry="onRetry"
+            @open-external="onOpenExternal"
+            @pause-file="onPauseFile"
+            @resume-file="onResumeFile"
+            @remove-file="onRemoveFile"
+          />
+        </div>
+
+        <!-- Tab 切换空状态（复古漫画纸张卡片） -->
+        <div v-else class="task_tab_empty">
+          <div class="task_empty_tape">
+            {{
+              activeTab === "done"
+                ? "ARCHIVE EMPTY"
+                : doneTasks.length
+                  ? "ALL TRANSFERS FINISHED"
+                  : "STANDBY"
+            }}
+          </div>
+
+          <div
+            class="task_empty_icon_box"
+            :class="{ is_done: activeTab === 'done' }"
+          >
+            <icon-check-circle-fill v-if="activeTab === 'done'" />
+            <icon-cloud-download v-else-if="doneTasks.length" />
+            <icon-download v-else />
+          </div>
+
+          <div class="task_empty_title">
+            {{
+              activeTab === "done"
+                ? downloadingTasks.length
+                  ? "还没有已完成的任务"
+                  : "暂无已完成的视频任务"
+                : doneTasks.length
+                  ? "所有下载任务已全部就绪"
+                  : "当前没有正在下载的任务"
+            }}
+          </div>
+
+          <div class="task_empty_desc">
+            <template v-if="activeTab === 'downloading'">
+              <span v-if="doneTasks.length">
+                当前下载队列已清空，已有
+                <strong>{{ doneTasks.length }}</strong>
+                个视频完成下载，可切换查看即刻播放，或在上方粘贴新磁力继续添加。
+              </span>
+              <span v-else>
+                在上方粘贴磁力链接或种子特征码，内置高性能内核解析后即可秒级起播并加入下载队列。
+              </span>
+            </template>
+            <template v-else>
+              <span v-if="downloadingTasks.length">
+                当前有
+                <strong>{{ downloadingTasks.length }}</strong>
+                个任务正在后台全力传输中，下载完成后将自动归档至已完成列表。
+              </span>
+              <span v-else>
+                下载完成的视频将会在此留存，方便随时离线回放与文件管理。
+              </span>
+            </template>
+          </div>
+
+          <div class="task_empty_actions">
             <a-button
-              v-if="activeTab === 'downloading'"
-              size="mini"
-              :disabled="!resumableSelected.length"
-              @click="onBatchResume"
+              v-if="activeTab === 'downloading' && doneTasks.length"
+              type="primary"
+              size="medium"
+              class="task_empty_btn"
+              @click="activeTab = 'done'"
+            >
+              <template #icon><icon-check-circle /></template>
+              前往已完成任务 ({{ doneTasks.length }})
+              <template #suffix><icon-arrow-right /></template>
+            </a-button>
+
+            <a-button
+              v-else-if="activeTab === 'done' && downloadingTasks.length"
+              type="primary"
+              size="medium"
+              class="task_empty_btn"
+              @click="activeTab = 'downloading'"
             >
               <template #icon><icon-download /></template>
-              下载
+              查看正在下载 ({{ downloadingTasks.length }})
+              <template #suffix><icon-arrow-right /></template>
             </a-button>
-            <a-popconfirm
-              :content="`确定删除选中的 ${visibleSelectedHashes.length} 个任务并清除已下载的临时文件吗？`"
-              ok-text="确认删除"
-              cancel-text="取消"
-              type="warning"
-              @ok="onBatchRemove"
+
+            <a-button
+              size="medium"
+              class="task_empty_btn"
+              @click="onFillTestMagnet"
             >
-              <a-button size="mini" status="danger">
-                <template #icon><icon-delete /></template>
-                删除
-              </a-button>
-            </a-popconfirm>
-            <span class="task_batch_count"
-              >已选 {{ visibleSelectedHashes.length }}</span
-            >
+              <template #icon><icon-play-arrow /></template>
+              填入测试磁力试播
+            </a-button>
           </div>
-          <label v-if="visibleTasks.length" class="task_select_all">
-            <a-checkbox
-              :model-value="isAllSelected"
-              :indeterminate="isPartialSelected"
-              @change="onSelectAllChange"
-            />
-            <span>全选</span>
-          </label>
         </div>
       </div>
 
-      <div v-if="visibleTasks.length" class="task_list">
-        <TaskCard
-          v-for="task in visibleTasks"
-          :key="task.infoHash"
-          :task="task"
-          :selected="isSelected(task.infoHash)"
-          @update:selected="(value) => setSelected(task.infoHash, value)"
-          @play="goPlay"
-          @pause="onPause"
-          @resume="onResume"
-          @remove="onRemove"
-          @retry="onRetry"
-          @open-external="onOpenExternal"
-          @pause-file="onPauseFile"
-          @resume-file="onResumeFile"
-          @remove-file="onRemoveFile"
-        />
-      </div>
-
-      <!-- Tab 切换空状态（复古漫画纸张卡片） -->
-      <div v-else class="task_tab_empty">
-        <div class="task_empty_tape">
-          {{
-            activeTab === "done"
-              ? "ARCHIVE EMPTY"
-              : doneTasks.length
-                ? "ALL TRANSFERS FINISHED"
-                : "STANDBY"
-          }}
+      <!-- 暂无任务的优雅复古空状态 -->
+      <div v-else class="empty_state magnet_box">
+        <div class="empty_tape">MAGNET ARCHIVE / 待命</div>
+        <div class="empty_icon_box">
+          <icon-play-circle-fill />
         </div>
-
-        <div
-          class="task_empty_icon_box"
-          :class="{ is_done: activeTab === 'done' }"
-        >
-          <icon-check-circle-fill v-if="activeTab === 'done'" />
-          <icon-cloud-download v-else-if="doneTasks.length" />
-          <icon-download v-else />
+        <div class="empty_title">暂无正在进行的播放任务</div>
+        <div class="empty_desc">
+          在上方输入框粘贴磁力链接，或点击快捷样片，内置高性能 mpv
+          渲染内核将即刻解析起播。
         </div>
-
-        <div class="task_empty_title">
-          {{
-            activeTab === "done"
-              ? downloadingTasks.length
-                ? "还没有已完成的任务"
-                : "暂无已完成的视频任务"
-              : doneTasks.length
-                ? "所有下载任务已全部就绪"
-                : "当前没有正在下载的任务"
-          }}
-        </div>
-
-        <div class="task_empty_desc">
-          <template v-if="activeTab === 'downloading'">
-            <span v-if="doneTasks.length">
-              当前下载队列已清空，已有
-              <strong>{{ doneTasks.length }}</strong>
-              个视频完成下载，可切换查看即刻播放，或在上方粘贴新磁力继续添加。
-            </span>
-            <span v-else>
-              在上方粘贴磁力链接或种子特征码，内置高性能内核解析后即可秒级起播并加入下载队列。
-            </span>
-          </template>
-          <template v-else>
-            <span v-if="downloadingTasks.length">
-              当前有
-              <strong>{{ downloadingTasks.length }}</strong>
-              个任务正在后台全力传输中，下载完成后将自动归档至已完成列表。
-            </span>
-            <span v-else>
-              下载完成的视频将会在此留存，方便随时离线回放与文件管理。
-            </span>
-          </template>
-        </div>
-
-        <div class="task_empty_actions">
+        <div class="empty_actions">
           <a-button
-            v-if="activeTab === 'downloading' && doneTasks.length"
             type="primary"
             size="medium"
-            class="task_empty_btn"
-            @click="activeTab = 'done'"
-          >
-            <template #icon><icon-check-circle /></template>
-            前往已完成任务 ({{ doneTasks.length }})
-            <template #suffix><icon-arrow-right /></template>
-          </a-button>
-
-          <a-button
-            v-else-if="activeTab === 'done' && downloadingTasks.length"
-            type="primary"
-            size="medium"
-            class="task_empty_btn"
-            @click="activeTab = 'downloading'"
-          >
-            <template #icon><icon-download /></template>
-            查看正在下载 ({{ downloadingTasks.length }})
-            <template #suffix><icon-arrow-right /></template>
-          </a-button>
-
-          <a-button
-            size="medium"
-            class="task_empty_btn"
-            @click="onFillTestMagnet"
+            class="empty_btn"
+            @click="onFillSample"
           >
             <template #icon><icon-play-arrow /></template>
-            填入测试磁力试播
+            填入 Sintel 样片体验
+          </a-button>
+          <a-button
+            size="medium"
+            class="empty_btn"
+            @click="onPasteFromClipboard"
+          >
+            <template #icon><icon-copy /></template>
+            从剪贴板粘贴
           </a-button>
         </div>
-      </div>
-    </div>
-
-    <!-- 暂无任务的优雅复古空状态 -->
-    <div v-else class="empty_state magnet_box">
-      <div class="empty_tape">MAGNET ARCHIVE / 待命</div>
-      <div class="empty_icon_box">
-        <icon-play-circle-fill />
-      </div>
-      <div class="empty_title">暂无正在进行的播放任务</div>
-      <div class="empty_desc">
-        在上方输入框粘贴磁力链接，或点击快捷样片，内置高性能 mpv
-        渲染内核将即刻解析起播。
-      </div>
-      <div class="empty_actions">
-        <a-button
-          type="primary"
-          size="medium"
-          class="empty_btn"
-          @click="onFillSample"
-        >
-          <template #icon><icon-play-arrow /></template>
-          填入 Sintel 样片体验
-        </a-button>
-        <a-button size="medium" class="empty_btn" @click="onPasteFromClipboard">
-          <template #icon><icon-copy /></template>
-          从剪贴板粘贴
-        </a-button>
       </div>
     </div>
   </section>
