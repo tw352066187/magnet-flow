@@ -136,7 +136,9 @@ async function resume(item) {
       torrentStore.requestPlayAfterPick(item.infoHash);
       Message.info(
         task?.needsFilePick
-          ? "请选择要下载的视频"
+          ? task.filePickConfirmed
+            ? "请选择要追加的视频"
+            : "请选择要下载的视频"
           : "正在获取元数据，就绪后自动起播",
       );
       return;

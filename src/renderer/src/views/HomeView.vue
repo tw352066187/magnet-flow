@@ -392,7 +392,9 @@ async function onAdd(magnetUri, playNow) {
         torrentStore.requestPlayAfterPick(task.infoHash);
         Message.info(
           task.needsFilePick
-            ? "请选择要下载的视频"
+            ? task.filePickConfirmed
+              ? "请选择要追加的视频，就绪后自动起播"
+              : "请选择要下载的视频"
             : "正在获取元数据，就绪后自动起播",
         );
         return;
@@ -401,7 +403,9 @@ async function onAdd(magnetUri, playNow) {
     } else if (task.needsFilePick) {
       Message.info(
         task.reused
-          ? "任务已在列表中，请选择要下载的视频"
+          ? task.filePickConfirmed
+            ? "任务已在列表中，请选择要追加的视频"
+            : "任务已在列表中，请选择要下载的视频"
           : "请选择要下载的视频",
       );
     } else if (task.reused) {

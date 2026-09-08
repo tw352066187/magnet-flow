@@ -1,9 +1,9 @@
 <template>
   <a-modal
     :visible="Boolean(task)"
-    :title="task?.name || '选择要下载的视频'"
+    :title="modalTitle"
     :ok-text="okText"
-    :ok-button-props="{ disabled: !selectedIndexes.length || confirming }"
+    :ok-button-props="{ disabled: !canConfirm || confirming }"
     :confirm-loading="confirming"
     unmount-on-close
     render-to-body
@@ -14,16 +14,27 @@
     @cancel="onCancel"
   >
     <div v-if="task" class="pick_body">
+      <div v-if="isMerge" class="pick_hint">
+        已加入的分集会保留，勾选新文件后追加到当前任务。
+      </div>
       <div class="pick_toolbar" @click="onToggleAll(!isAllSelected)">
         <a-checkbox
           :model-value="isAllSelected"
           :indeterminate="isPartialSelected"
           @click.stop="onToggleAll(!isAllSelected)"
         />
-        <span class="pick_toolbar_label">全选</span>
+        <span class="pick_toolbar_label">{{
+          isMerge ? "全选剩余" : "全选"
+        }}</span>
         <span class="pick_toolbar_meta">
-          已选 {{ selectedIndexes.length }}/{{ videos.length }} ·
-          {{ formatBytes(selectedBytes) }}
+          <template v-if="isMerge">
+            已加入 {{ lockedIndexes.length }} · 追加 {{ addedCount }} ·
+            {{ formatBytes(addedBytes) }}
+          </template>
+          <template v-else>
+            已选 {{ selectedIndexes.length }}/{{ videos.length }} ·
+            {{ formatBytes(selectedBytes) }}
+          </template>
         </span>
       </div>
 
@@ -32,19 +43,26 @@
           v-for="file in videos"
           :key="file.index"
           class="pick_row"
-          :class="{ is_checked: selectedIndexes.includes(file.index) }"
+          :class="{
+            is_checked: selectedIndexes.includes(file.index),
+            is_locked: isLocked(file.index),
+          }"
           @click="onToggle(file.index)"
         >
           <a-checkbox
             :model-value="selectedIndexes.includes(file.index)"
+            :disabled="isLocked(file.index)"
             @click.stop="onToggle(file.index)"
           />
           <span class="pick_name" :title="file.path || file.name">{{
             file.path || file.name
           }}</span>
-          <span class="pick_size tabular_num">{{
-            formatBytes(file.length)
-          }}</span>
+          <span class="pick_meta">
+            <span v-if="isLocked(file.index)" class="pick_badge">已加入</span>
+            <span class="pick_size tabular_num">{{
+              formatBytes(file.length)
+            }}</span>
+          </span>
         </div>
       </div>
     </div>
@@ -72,6 +90,25 @@ const selectedIndexes = ref([]);
 
 const videos = computed(() => props.task?.videos || []);
 
+const isMerge = computed(() => Boolean(props.task?.filePickConfirmed));
+
+const lockedIndexes = computed(() => {
+  if (!isMerge.value) {
+    return [];
+  }
+  return Array.isArray(props.task?.selectedFileIndexes)
+    ? props.task.selectedFileIndexes.filter((index) => index >= 0)
+    : [];
+});
+
+const lockedSet = computed(() => new Set(lockedIndexes.value));
+
+const addedIndexes = computed(() =>
+  selectedIndexes.value.filter((index) => !lockedSet.value.has(index)),
+);
+
+const addedCount = computed(() => addedIndexes.value.length);
+
 const isAllSelected = computed(
   () =>
     videos.value.length > 0 &&
@@ -92,7 +129,36 @@ const selectedBytes = computed(() => {
   );
 });
 
-const okText = computed(() => `下载已选 (${selectedIndexes.value.length})`);
+const addedBytes = computed(() => {
+  const chosen = new Set(addedIndexes.value);
+  return videos.value.reduce(
+    (sum, file) => (chosen.has(file.index) ? sum + (file.length || 0) : sum),
+    0,
+  );
+});
+
+const modalTitle = computed(() => {
+  if (isMerge.value) {
+    return props.task?.name
+      ? `${props.task.name} · 追加视频`
+      : "追加要下载的视频";
+  }
+  return props.task?.name || "选择要下载的视频";
+});
+
+const okText = computed(() =>
+  isMerge.value
+    ? `追加已选 (${addedCount.value})`
+    : `下载已选 (${selectedIndexes.value.length})`,
+);
+
+const canConfirm = computed(() =>
+  isMerge.value ? addedCount.value > 0 : selectedIndexes.value.length > 0,
+);
+
+function isLocked(index) {
+  return lockedSet.value.has(index);
+}
 
 watch(
   () => props.task?.infoHash,
@@ -112,6 +178,9 @@ watch(
 );
 
 function onToggle(index) {
+  if (isLocked(index)) {
+    return;
+  }
   if (selectedIndexes.value.includes(index)) {
     selectedIndexes.value = selectedIndexes.value.filter(
       (item) => item !== index,
@@ -122,11 +191,15 @@ function onToggle(index) {
 }
 
 function onToggleAll(checked) {
-  selectedIndexes.value = checked ? videos.value.map((file) => file.index) : [];
+  if (checked) {
+    selectedIndexes.value = videos.value.map((file) => file.index);
+    return;
+  }
+  selectedIndexes.value = [...lockedIndexes.value];
 }
 
 function onBeforeOk() {
-  if (!selectedIndexes.value.length) {
+  if (!canConfirm.value) {
     return false;
   }
   emit("confirm", [...selectedIndexes.value]);
@@ -144,6 +217,17 @@ function onCancel() {
   flex-direction: column;
   gap: 10px;
   min-height: 240px;
+}
+
+.pick_hint {
+  padding: 8px 10px;
+  background: var(--paper-warm);
+  border: 1.5px dashed var(--ink-black);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-medium);
+  line-height: 1.5;
 }
 
 .pick_toolbar {
@@ -194,6 +278,22 @@ function onCancel() {
   border-color: var(--ink-black);
 }
 
+.pick_row.is_locked {
+  cursor: default;
+  opacity: 0.78;
+}
+
+.pick_badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border: 1px solid var(--ink-black);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-black);
+  white-space: nowrap;
+}
+
 .pick_name {
   min-width: 0;
   overflow: hidden;
@@ -202,6 +302,13 @@ function onCancel() {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink-black);
+}
+
+.pick_meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .pick_size {

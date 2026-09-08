@@ -1,6 +1,6 @@
 <template>
   <article class="task_card" :class="{ is_selected: selected }">
-    <label class="task_check_wrap" @click.stop>
+    <label class="task_check_wrap pdt" @click.stop>
       <a-checkbox v-model="selected" />
     </label>
 
@@ -155,7 +155,7 @@
     </div>
 
     <!-- 右侧操作栏：严格固定宽度 212px，3 槽位标准对齐 -->
-    <div class="task_actions">
+    <div class="task_actions pdt">
       <!-- 槽位 1：主行动按钮（固定 80px） -->
       <a-button
         type="primary"
@@ -345,6 +345,9 @@ function onToggleFile(file) {
 .task_card {
   height: auto;
   align-items: start;
+}
+.pdt {
+  padding-top: 25px;
 }
 .task_check_wrap {
   display: flex;

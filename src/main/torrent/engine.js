@@ -565,22 +565,44 @@ function resolveFileStatus(
   return "downloading";
 }
 
-async function applyDownloadSelection(record, videoIndexes) {
+function unselectedVideoIndexes(record) {
   const classified = classifyFiles(record.files || []);
-  const indexSet = new Set(videoIndexes);
-  const selectedVideos = classified.videos.filter((item) =>
-    indexSet.has(item.index),
+  const selected = new Set(
+    normalizeSelectedIndexes(
+      record.selectedFileIndexes,
+      record.selectedFileIndex,
+    ),
   );
-  if (!selectedVideos.length) {
-    throw new Error("请至少选择一个视频文件");
-  }
+  return classified.videos
+    .map((item) => item.index)
+    .filter((index) => !selected.has(index));
+}
+
+async function applyDownloadSelection(
+  record,
+  videoIndexes,
+  { merge = false } = {},
+) {
+  const classified = classifyFiles(record.files || []);
   const prevSelected = new Set(
     normalizeSelectedIndexes(
       record.selectedFileIndexes,
       record.selectedFileIndex,
     ),
   );
-  const playIndex = selectedVideos[0].index;
+  const indexSet = new Set(
+    merge ? [...prevSelected, ...videoIndexes] : videoIndexes,
+  );
+  const selectedVideos = classified.videos.filter((item) =>
+    indexSet.has(item.index),
+  );
+  if (!selectedVideos.length) {
+    throw new Error("请至少选择一个视频文件");
+  }
+  const keepPlayIndex = Number(record.selectedFileIndex);
+  const playIndex = selectedVideos.some((item) => item.index === keepPlayIndex)
+    ? keepPlayIndex
+    : selectedVideos[0].index;
 
   record.selectedFileIndexes = selectedVideos.map((item) => item.index);
   record.selectedFileIndex = playIndex;
@@ -904,7 +926,7 @@ function snapshotOf(record, stats) {
     errorMessage: record.errorMessage || mapped.error || "",
     ready:
       !record._preparing &&
-      !record.needsFilePick &&
+      !(record.needsFilePick && !record.filePickConfirmed) &&
       mapped.state !== "initializing" &&
       Boolean(record.files?.length),
     selectedDownloaded,
@@ -1140,11 +1162,12 @@ export async function addMagnet(
     if (!skipFilePick) {
       const classified = classifyFiles(existing.files || []);
       if (classified.videos.length > 1) {
-        existing.needsFilePick = true;
-        existing._static = null;
         if (!existing.filePickConfirmed) {
+          existing._static = null;
           await enterFilePick(existing);
-        } else {
+        } else if (unselectedVideoIndexes(existing).length) {
+          existing.needsFilePick = true;
+          existing._static = null;
           pushUpdate();
         }
       }
@@ -1404,7 +1427,9 @@ export async function confirmFiles(infoHash, indexes) {
   if (!videoIndexes.length) {
     throw new Error("请至少选择一个视频文件");
   }
-  await applyDownloadSelection(record, videoIndexes);
+  await applyDownloadSelection(record, videoIndexes, {
+    merge: Boolean(record.filePickConfirmed),
+  });
   record.userPaused = false;
   await enforceDownloadSlots({ preferHash: record.infoHash });
   const stats = await getClient()
