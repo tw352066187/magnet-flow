@@ -20,6 +20,12 @@ import {
 } from "./ipc.js";
 import { closePlayerWindow, initPlayerWindow } from "./player-window.js";
 import { forceKillRqbit } from "./torrent/rqbit-process.js";
+import {
+  createTray,
+  destroyTray,
+  hideMainWindow,
+  showMainWindow,
+} from "./tray.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -42,18 +48,9 @@ if (!gotSingleInstanceLock) {
       app.exit(0);
       return;
     }
-    const windows = BrowserWindow.getAllWindows().filter(
-      (window) => !window.isDestroyed(),
-    );
-    const mainWindow = windows[0];
-    if (!mainWindow) {
+    if (!showMainWindow()) {
       createWindow();
-      return;
     }
-    if (mainWindow.isMinimized()) {
-      mainWindow.restore();
-    }
-    mainWindow.focus();
   });
 }
 
@@ -78,8 +75,17 @@ function createWindow() {
   initPlayerWindow(mpv);
   mpv.attachWindow(mainWindow);
 
-  // 主窗口关闭时先停掉播放窗里的 mpv，再销毁窗口，避免声音残留
-  mainWindow.on("close", () => {
+  // 主窗口 ×：默认藏到托盘；播放窗不受影响，仍直接关闭
+  mainWindow.on("close", (event) => {
+    if (isQuitting) {
+      void closePlayerWindow();
+      return;
+    }
+    if (getSettings()?.closeToTray !== false) {
+      event.preventDefault();
+      hideMainWindow();
+      return;
+    }
     void closePlayerWindow();
   });
 
@@ -135,6 +141,7 @@ app.whenReady().then(async () => {
 
   registerIpc(ipcMain);
   createWindow();
+  createTray(icon, { onQuit: () => app.quit() });
 
   restoreTasks(loadTasks(), settings.downloadPath)
     .then(() => {
@@ -145,13 +152,19 @@ app.whenReady().then(async () => {
     });
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (!showMainWindow()) {
       createWindow();
     }
   });
 });
 
 app.on("window-all-closed", () => {
+  if (isQuitting) {
+    return;
+  }
+  if (getSettings()?.closeToTray !== false) {
+    return;
+  }
   if (process.platform !== "darwin") {
     app.quit();
   }
@@ -179,6 +192,8 @@ app.on("before-quit", (event) => {
   } catch (error) {
     console.error("[app] 退出时保存任务失败", error);
   }
+
+  destroyTray();
 
   // 先同步杀掉 sidecar，避免后续 await 卡住后 rqbit 成为孤儿进程
   forceKillRqbit();

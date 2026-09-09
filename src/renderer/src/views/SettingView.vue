@@ -177,6 +177,33 @@
           </div>
         </div>
 
+        <!-- 窗口与托盘 -->
+        <div class="setting_card">
+          <div class="setting_section_title">
+            <icon-close />
+            <span>窗口与托盘</span>
+          </div>
+
+          <div class="setting_row">
+            <div>
+              <div class="setting_label">点击右上角 × 时</div>
+              <div class="setting_desc">
+                默认隐藏到系统托盘，下载任务继续后台运行。播放窗口不受此项影响，关闭播放窗只会关掉当前视频
+              </div>
+            </div>
+            <a-radio-group
+              :model-value="settingStore.settings.closeToTray !== false"
+              type="button"
+              size="medium"
+              class="setting_close_action"
+              @change="onCloseToTray"
+            >
+              <a-radio :value="true">隐藏到托盘</a-radio>
+              <a-radio :value="false">退出应用</a-radio>
+            </a-radio-group>
+          </div>
+        </div>
+
         <!-- 外部播放器设置 -->
         <div class="setting_card">
           <div class="setting_section_title">
@@ -307,6 +334,10 @@ function onApiKey(value) {
   settingStore.update({ torrentClawApiKey: String(value || "").trim() });
 }
 
+function onCloseToTray(value) {
+  settingStore.update({ closeToTray: value !== false && value !== "false" });
+}
+
 onUnmounted(() => {
   persistDrafts();
 });
@@ -372,5 +403,13 @@ async function pickPlayer() {
 
 .setting_empty_hint {
   color: var(--ink-muted);
+}
+
+.setting_close_action {
+  flex-shrink: 0;
+}
+
+.setting_close_action :deep(.arco-radio-button) {
+  font-weight: 700;
 }
 </style>

@@ -9,6 +9,7 @@ export const useSettingStore = defineStore("setting", () => {
     listenPort: 4240,
     socksProxy: "",
     deleteOnExit: false,
+    closeToTray: true,
     playerPath: "",
     maxConcurrentDownloads: 3,
     torrentClawApiKey: "",
