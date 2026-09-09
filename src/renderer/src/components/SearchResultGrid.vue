@@ -192,13 +192,13 @@ function onImageError(e) {
 
 .search_card:hover,
 .search_card:focus-visible {
-  transform: translateY(-4px);
+  /* transform: translateY(-4px); */
   border-color: var(--ink-black);
   box-shadow: var(--shadow-comic-hover);
 }
 
 .search_card:active {
-  transform: translateY(-1px);
+  /* transform: translateY(-1px); */
   box-shadow: var(--shadow-comic-press);
 }
 
