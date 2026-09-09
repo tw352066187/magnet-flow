@@ -143,6 +143,51 @@ function isFileComplete(file, fileProgress = []) {
   return length > 0 && downloaded >= length * 0.999;
 }
 
+function hasSettledStats(stats) {
+  return Boolean(stats) && !isInitializingStats(stats);
+}
+
+function isProgressFinished(record, fileProgress = [], stats = null) {
+  const selected = selectedVideoEntries(record);
+  if (!selected.length) {
+    return Boolean(stats?.finished || stats?.state === "done");
+  }
+  return selected.every((file) => isFileComplete(file, fileProgress));
+}
+
+/** 初始化/校验期间沿用上次落盘的进度，避免已完成任务被当成还在下 */
+function effectiveFileProgress(record, stats) {
+  const live = stats?.file_progress || [];
+  if (hasSettledStats(stats) && live.length) {
+    return live;
+  }
+  if (record?.persistedFinished && record.files?.length) {
+    return record.files.map((file) => Number(file.length) || 0);
+  }
+  if (
+    Array.isArray(record?.persistedFileProgress) &&
+    record.persistedFileProgress.length
+  ) {
+    return record.persistedFileProgress;
+  }
+  return live;
+}
+
+function rememberFinishedState(record) {
+  const stats = record?._lastStats;
+  if (!hasSettledStats(stats)) {
+    return;
+  }
+  record.persistedFinished = isProgressFinished(
+    record,
+    stats.file_progress || [],
+    stats,
+  );
+  if (Array.isArray(stats.file_progress)) {
+    record.persistedFileProgress = stats.file_progress;
+  }
+}
+
 function pausedFileSet(record) {
   return new Set(normalizeSelectedIndexes(record?.pausedFileIndexes, -1));
 }
@@ -175,13 +220,17 @@ function planFileDownloads(record, fileProgress = []) {
 }
 
 function isRecordFinished(record) {
-  const selected = selectedVideoEntries(record);
-  if (!selected.length) {
-    const stats = record?._lastStats;
-    return Boolean(stats?.finished || stats?.state === "done");
+  const stats = record?._lastStats;
+  if (hasSettledStats(stats)) {
+    return isProgressFinished(record, stats.file_progress || [], stats);
   }
-  const progress = record._lastStats?.file_progress || [];
-  return selected.every((file) => isFileComplete(file, progress));
+  if (record?.persistedFinished) {
+    return true;
+  }
+  if (record?.persistedFileProgress?.length) {
+    return isProgressFinished(record, record.persistedFileProgress, stats);
+  }
+  return false;
 }
 
 function wantsDownloadSlot(record) {
@@ -196,7 +245,7 @@ function wantsDownloadSlot(record) {
   }
   const plan = planFileDownloads(
     record,
-    record._lastStats?.file_progress || [],
+    effectiveFileProgress(record, record._lastStats),
   );
   return plan.waitingCount > 0;
 }
@@ -321,6 +370,9 @@ function mapStatus({
   if (needsFilePick) {
     return "paused";
   }
+  if (finished || state === "done") {
+    return "done";
+  }
   if (userPaused) {
     return "paused";
   }
@@ -329,9 +381,6 @@ function mapStatus({
   }
   if (state === "paused") {
     return "paused";
-  }
-  if (finished || state === "done") {
-    return "done";
   }
   if (state === "initializing") {
     return "metadata";
@@ -512,7 +561,7 @@ async function syncFileDownloadSelection(record, { waitReady = false } = {}) {
   }
   const plan = planFileDownloads(
     record,
-    record._lastStats?.file_progress || [],
+    effectiveFileProgress(record, record._lastStats),
   );
   const key = plan.onlyFiles.join(",");
   if (key === record._onlyFilesKey) {
@@ -614,6 +663,8 @@ async function applyDownloadSelection(
   record.needsFilePick = false;
   record.filePickConfirmed = true;
   record.errorMessage = "";
+  record.persistedFinished = false;
+  record.persistedFileProgress = undefined;
   record.tailReady = !isHtml5Friendly(record.files?.[playIndex]?.name);
   record._static = null;
   record._onlyFilesKey = undefined;
@@ -863,7 +914,7 @@ function buildStaticSnapshot(record) {
 
 function snapshotOf(record, stats) {
   const mapped = RqbitClient.mapStats(stats);
-  const fileProgress = stats?.file_progress || [];
+  const fileProgress = effectiveFileProgress(record, stats);
   const selectedVideos = selectedVideoEntries(record);
   const selectedLength = selectedVideos.reduce(
     (sum, item) => sum + (item.length || 0),
@@ -881,13 +932,20 @@ function snapshotOf(record, stats) {
     record._static = staticPart;
   }
 
-  const tailReady =
-    !staticPart.html5Friendly || mapped.finished || Boolean(record.tailReady);
-
-  const finished =
+  const finishedFromProgress =
     selectedLength > 0
       ? selectedDownloaded >= selectedLength
       : Boolean(mapped.finished || mapped.state === "done");
+  const initializing = !hasSettledStats(stats);
+  const finished = initializing
+    ? Boolean(record.persistedFinished || finishedFromProgress)
+    : finishedFromProgress;
+
+  const tailReady =
+    !staticPart.html5Friendly ||
+    finished ||
+    mapped.finished ||
+    Boolean(record.tailReady);
 
   const torrentStatus = record._preparing
     ? "metadata"
@@ -928,7 +986,7 @@ function snapshotOf(record, stats) {
     ready:
       !record._preparing &&
       !(record.needsFilePick && !record.filePickConfirmed) &&
-      mapped.state !== "initializing" &&
+      (mapped.state !== "initializing" || finished) &&
       Boolean(record.files?.length),
     selectedDownloaded,
     needsFilePick: Boolean(record.needsFilePick),
@@ -960,18 +1018,25 @@ export function listTasks() {
 }
 
 export function persistableTasks() {
-  return [...records.values()].map((record) => ({
-    infoHash: record.infoHash,
-    magnetUri: record.magnetUri,
-    name: record.name,
-    selectedFileIndex: record.selectedFileIndex,
-    selectedFileIndexes: normalizeSelectedIndexes(
-      record.selectedFileIndexes,
-      record.selectedFileIndex,
-    ),
-    pausedFileIndexes: normalizeSelectedIndexes(record.pausedFileIndexes, -1),
-    userPaused: Boolean(record.userPaused),
-  }));
+  return [...records.values()].map((record) => {
+    const stats = record._lastStats;
+    return {
+      infoHash: record.infoHash,
+      magnetUri: record.magnetUri,
+      name: record.name,
+      selectedFileIndex: record.selectedFileIndex,
+      selectedFileIndexes: normalizeSelectedIndexes(
+        record.selectedFileIndexes,
+        record.selectedFileIndex,
+      ),
+      pausedFileIndexes: normalizeSelectedIndexes(record.pausedFileIndexes, -1),
+      userPaused: Boolean(record.userPaused),
+      finished: isRecordFinished(record),
+      fileProgress: hasSettledStats(stats)
+        ? stats.file_progress || []
+        : record.persistedFileProgress || [],
+    };
+  });
 }
 
 async function refreshStats() {
@@ -995,6 +1060,7 @@ async function refreshStats() {
       const prevError = Boolean(record.errorMessage);
       record.name = remote.name || record.name;
       record._lastStats = remote.stats || null;
+      rememberFinishedState(record);
       if (remote.stats?.error) {
         record.errorMessage = remote.stats.error;
       }
@@ -1017,6 +1083,43 @@ async function refreshStats() {
     pushUpdate();
   } catch (error) {
     console.error("[engine] 刷新任务状态失败", error);
+  }
+}
+
+/** 等 rqbit fastresume 出结果，避免已完成任务首屏被标成下载中 */
+async function settleRestoredTorrents(timeoutMs = 2000) {
+  const client = getRqbitClient();
+  if (!client || !records.size) {
+    return;
+  }
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const torrents = await client
+      .listTorrents({ withStats: true })
+      .catch(() => []);
+    const byHash = new Map(
+      torrents.map((item) => [normalizeHash(item.info_hash), item]),
+    );
+    let pending = 0;
+    for (const record of records.values()) {
+      const remote = byHash.get(normalizeHash(record.infoHash));
+      if (remote?.stats) {
+        record.name = remote.name || record.name;
+        record._lastStats = remote.stats;
+        rememberFinishedState(record);
+      }
+      if (
+        isInitializingStats(record._lastStats) &&
+        !record.persistedFinished &&
+        !record.persistedFileProgress?.length
+      ) {
+        pending += 1;
+      }
+    }
+    if (!pending) {
+      return;
+    }
+    await sleep(200);
   }
 }
 
@@ -1045,6 +1148,9 @@ async function syncExistingTorrents(savedTasks = []) {
     const selectedFileIndex =
       selectedFileIndexes[0] ?? defaultVideo?.index ?? 0;
 
+    const remoteFinished = Boolean(
+      remote.stats?.finished || remote.stats?.state === "done",
+    );
     records.set(infoHash, {
       infoHash,
       magnetUri:
@@ -1063,6 +1169,10 @@ async function syncExistingTorrents(savedTasks = []) {
         ? Boolean(saved.userPaused)
         : remote.stats?.state === "paused",
       errorMessage: remote.stats?.error || "",
+      persistedFinished: Boolean(saved?.finished) || remoteFinished,
+      persistedFileProgress: Array.isArray(saved?.fileProgress)
+        ? saved.fileProgress
+        : remote.stats?.file_progress || [],
       tailReady: !isHtml5Friendly(files[selectedFileIndex]?.name),
       _lastStats: remote.stats || null,
       _static: null,
@@ -1071,6 +1181,7 @@ async function syncExistingTorrents(savedTasks = []) {
     if (
       saved &&
       !saved.userPaused &&
+      !saved.finished &&
       remote.stats?.state === "paused" &&
       !remote.stats?.finished
     ) {
@@ -1105,6 +1216,7 @@ export async function initEngine({
   listenPort: btPort,
   socksProxy: proxy,
   maxConcurrentDownloads: concurrent,
+  savedTasks = [],
   onBroadcast,
 }) {
   broadcast = onBroadcast || (() => {});
@@ -1131,7 +1243,8 @@ export async function initEngine({
     downloadBps: downloadLimit > 0 ? downloadLimit : null,
   });
 
-  await syncExistingTorrents();
+  await syncExistingTorrents(savedTasks);
+  await settleRestoredTorrents();
   pushUpdate();
 
   statsTimer = setInterval(() => {
@@ -1330,7 +1443,7 @@ export async function resumeFile(infoHash, fileIndex) {
 }
 
 function pauseAllIncompleteFiles(record) {
-  const progress = record._lastStats?.file_progress || [];
+  const progress = effectiveFileProgress(record, record._lastStats);
   const paused = pausedFileSet(record);
   for (const file of selectedVideoEntries(record)) {
     if (!isFileComplete(file, progress)) {
@@ -1563,6 +1676,12 @@ export async function restoreTasks(savedTasks, path) {
           -1,
         );
       }
+      if (existing && item.finished != null) {
+        existing.persistedFinished = Boolean(item.finished);
+      }
+      if (existing && Array.isArray(item.fileProgress)) {
+        existing.persistedFileProgress = item.fileProgress;
+      }
       continue;
     }
     try {
@@ -1611,6 +1730,7 @@ export async function restoreTasks(savedTasks, path) {
     }
   }
 
+  await settleRestoredTorrents();
   await enforceDownloadSlots();
   pushUpdate();
 }

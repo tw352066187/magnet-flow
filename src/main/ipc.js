@@ -133,9 +133,11 @@ let persistTimer = null;
 export function createBroadcast() {
   return (channel, payload) => {
     broadcast(channel, payload);
-    if (channel === "torrent:update") {
-      clearTimeout(persistTimer);
-      persistTimer = setTimeout(persistTasks, 3000);
+    if (channel === "torrent:update" && !persistTimer) {
+      persistTimer = setTimeout(() => {
+        persistTimer = null;
+        persistTasks();
+      }, 3000);
     }
   };
 }

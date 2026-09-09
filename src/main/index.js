@@ -4,8 +4,13 @@ import { fileURLToPath } from "node:url";
 import { electronApp, optimizer, is } from "@electron-toolkit/utils";
 import { createMpvMain } from "electron-mpv-video/main";
 import icon from "../../resources/icon.png?asset";
-import { loadSettings, saveSettings, loadTasks } from "./store.js";
-import { initEngine, restoreTasks, destroyEngine } from "./torrent/engine.js";
+import { loadSettings, saveSettings, loadTasks, saveTasks } from "./store.js";
+import {
+  initEngine,
+  restoreTasks,
+  destroyEngine,
+  persistableTasks,
+} from "./torrent/engine.js";
 import {
   registerIpc,
   setMainWindow,
@@ -120,8 +125,10 @@ app.whenReady().then(async () => {
       listenPort: settings.listenPort,
       socksProxy: settings.socksProxy,
       maxConcurrentDownloads: settings.maxConcurrentDownloads,
+      savedTasks: loadTasks(),
       onBroadcast: createBroadcast(),
     });
+    saveTasks(persistableTasks());
   } catch (error) {
     console.error("[engine] 初始化失败", error);
   }
@@ -129,9 +136,13 @@ app.whenReady().then(async () => {
   registerIpc(ipcMain);
   createWindow();
 
-  restoreTasks(loadTasks(), settings.downloadPath).catch((error) => {
-    console.error("恢复历史任务失败", error);
-  });
+  restoreTasks(loadTasks(), settings.downloadPath)
+    .then(() => {
+      saveTasks(persistableTasks());
+    })
+    .catch((error) => {
+      console.error("恢复历史任务失败", error);
+    });
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -162,6 +173,12 @@ app.on("before-quit", (event) => {
   }
   event.preventDefault();
   isQuitting = true;
+
+  try {
+    saveTasks(persistableTasks());
+  } catch (error) {
+    console.error("[app] 退出时保存任务失败", error);
+  }
 
   // 先同步杀掉 sidecar，避免后续 await 卡住后 rqbit 成为孤儿进程
   forceKillRqbit();

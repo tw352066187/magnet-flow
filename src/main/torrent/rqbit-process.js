@@ -191,6 +191,8 @@ function buildArgs({
     "start",
     "--persistence-location",
     persistence,
+    // 用上次 bitfield 快速恢复，已完成任务重启时不必再全量哈希校验
+    "--fastresume",
     outputFolder,
   );
 
