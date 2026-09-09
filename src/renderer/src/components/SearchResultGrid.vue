@@ -266,7 +266,7 @@ function onImageError(e) {
 
 .ticket_card:hover,
 .ticket_card:focus-visible {
-  transform: translateY(-5px) rotate(-0.5deg);
+  /* transform: translateY(-5px) rotate(-0.5deg); */
   border-color: var(--ink-black);
   box-shadow: var(--shadow-comic-hover);
 }
@@ -445,7 +445,7 @@ function onImageError(e) {
   width: 94px;
   height: 60px;
   border: 2px solid var(--ink-black);
-  border-radius: 50%;
+  border-radius: var(--radius-lg);
   background: #ffffff;
   color: var(--ink-black);
   box-shadow: 2px 2px 0 var(--ink-black);
