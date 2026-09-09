@@ -22,6 +22,7 @@ const SEARCH_KEYS = [
   "year_max",
   "season",
   "episode",
+  "include",
 ];
 
 const POPULAR_KEYS = ["limit", "page", "locale", "type"];

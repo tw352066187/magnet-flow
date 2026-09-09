@@ -1,13 +1,12 @@
 <template>
   <a-drawer
     :visible="visible"
-    :width="540"
+    :width="600"
     unmount-on-close
     :footer="false"
     class="vintage_torrent_drawer"
     @update:visible="$emit('update:visible', $event)"
   >
-    <!-- 自定义抽屉头部 -->
     <template #title>
       <div class="drawer_custom_header">
         <icon-film class="drawer_header_icon" />
@@ -17,7 +16,6 @@
     </template>
 
     <div v-if="item" class="drawer_content_body">
-      <!-- 影片摘要档案卡片 (Film Archive Banner) -->
       <div class="film_banner_card">
         <div class="banner_poster_box">
           <img
@@ -60,7 +58,6 @@
             </span>
           </div>
 
-          <!-- 剧情简介（可折叠） -->
           <div v-if="item.overview" class="banner_overview_wrap">
             <p
               class="banner_overview_text"
@@ -85,188 +82,201 @@
         时，服务端只会返回片名与做种信息。请到「应用设置」填写免费 Key。
       </div>
 
-      <!-- 磁力源列表小标题栏 -->
-      <div class="sources_section_header">
-        <div class="sources_header_left">
-          <span class="sources_section_title">可用磁力源</span>
-          <span v-if="torrents.length" class="sources_count_pill">
-            共 {{ torrents.length }} 条
-          </span>
-        </div>
-        <div class="sources_header_right">
-          <span class="sources_sort_tip">按质量评分智能排序</span>
-        </div>
-      </div>
-
-      <!-- 加载中指示 -->
-      <div v-if="loading" class="sources_loading_state">
-        <div class="loading_spinner_box">
-          <icon-sync spin class="loading_spin_icon" />
-        </div>
-        <div class="loading_text">正在从 30+ 索引站点调度可用磁力…</div>
-        <div class="loading_sub">TrueSpec 校验编码格式与做种健康度</div>
-      </div>
-
-      <!-- 暂无磁力空状态 -->
-      <div v-else-if="!torrents.length" class="sources_empty_box">
-        <div class="empty_tape_sm">NO SEEDS / 暂无资源</div>
-        <icon-cloud-download class="empty_sources_icon" />
-        <div class="empty_sources_title">暂未检索到该影片的可用磁力</div>
-        <div class="empty_sources_desc">
-          建议稍后重试，或尝试搜索影片的原名 / 英文别名以获取更多发布组源。
-        </div>
-      </div>
-
-      <!-- 磁力源列表 -->
-      <ul v-else class="torrent_list">
-        <li
-          v-for="(torrent, idx) in torrents"
-          :key="torrent.infoHash || idx"
-          class="torrent_card"
-          :class="{ is_top_score: (torrent.qualityScore || 0) >= 80 }"
-        >
-          <!-- 卡片顶层特性徽章栏 -->
-          <div class="torrent_header_row">
-            <div class="torrent_primary_badges">
-              <!-- 剧集分集标志 -->
-              <span
-                v-if="episodeLabel(torrent)"
-                class="spec_badge episode_badge"
-              >
-                {{ episodeLabel(torrent) }}
-              </span>
-
-              <!-- 清晰度胶囊 -->
-              <span
-                v-if="torrent.quality"
-                class="spec_badge quality_badge"
-                :class="qualityClass(torrent.quality)"
-              >
-                {{ torrent.quality }}
-              </span>
-
-              <!-- 媒介来源 -->
-              <span v-if="torrent.sourceType" class="spec_badge source_badge">
-                {{ formatSource(torrent.sourceType) }}
-              </span>
-
-              <!-- 编码 -->
-              <span v-if="torrent.codec" class="spec_badge codec_badge">
-                {{ torrent.codec }}
-              </span>
-
-              <!-- 质量评分 -->
-              <span
-                v-if="torrent.qualityScore != null"
-                class="spec_badge score_badge"
-                :class="{ high_score: torrent.qualityScore >= 80 }"
-              >
-                ★ {{ torrent.qualityScore }}分
-              </span>
-            </div>
-
-            <!-- 体积与做种健康度 -->
-            <div class="torrent_metrics">
-              <span class="torrent_size_text">
-                {{ formatSize(torrent.sizeBytes) }}
-              </span>
-              <span
-                class="torrent_seeders_badge"
-                :class="{
-                  fast_seeders: (torrent.seeders || 0) >= 30,
-                  medium_seeders:
-                    (torrent.seeders || 0) >= 5 && (torrent.seeders || 0) < 30,
-                }"
-              >
-                ↑ {{ torrent.seeders ?? 0 }} 做种
-              </span>
-            </div>
-          </div>
-
-          <!-- 原始发布标题 -->
-          <div class="torrent_raw_title" :title="torrent.rawTitle">
-            {{ torrent.rawTitle }}
-          </div>
-
-          <!-- 次要特性标签栏：音轨、HDR、字幕、发布组 -->
-          <div class="torrent_secondary_tags">
-            <!-- 中文/国配特殊高光 -->
-            <span
-              v-if="hasChinese(torrent)"
-              class="feature_badge chinese_badge"
-            >
-              🇨🇳 中文字幕/音轨
-            </span>
-
-            <span v-if="torrent.hdrType" class="feature_badge hdr_badge">
-              {{ torrent.hdrType }}
-            </span>
-
-            <span v-if="torrent.audioCodec" class="feature_badge">
-              {{ torrent.audioCodec }}
-            </span>
-
-            <span v-if="torrent.releaseGroup" class="feature_badge group_badge">
-              GRP: {{ torrent.releaseGroup }}
-            </span>
-
-            <span v-if="torrent.source" class="feature_badge site_badge">
-              源: {{ cleanSource(torrent.source) }}
+      <!-- 剧集：季 / 集分层 -->
+      <template v-if="isShowBrowse">
+        <div class="sources_section_header">
+          <div class="sources_header_left">
+            <span class="sources_section_title">按季选集</span>
+            <span v-if="seasonList.length" class="sources_count_pill">
+              {{ seasonList.length }} 季
             </span>
           </div>
+          <div class="sources_header_right">
+            <span class="sources_sort_tip">点开一集后按质量评分排序</span>
+          </div>
+        </div>
 
-          <!-- 卡片动作栏 -->
-          <div class="torrent_card_actions">
+        <div v-if="loading" class="sources_loading_state">
+          <div class="loading_spinner_box">
+            <icon-sync spin class="loading_spin_icon" />
+          </div>
+          <div class="loading_text">正在载入季集目录…</div>
+          <div class="loading_sub">拉取分季分集与播出信息</div>
+        </div>
+
+        <template v-else>
+          <div class="season_tabs">
             <button
+              v-for="season in seasonList"
+              :key="season.season"
               type="button"
-              class="copy_magnet_btn"
-              title="复制磁力链接到剪贴板"
-              @click="onCopyMagnet(torrent)"
+              class="season_tab_btn"
+              :class="{ is_active: selectedSeason === season.season }"
+              @click="onSelectSeason(season.season)"
             >
-              <icon-copy />
-              <span>复制磁力</span>
+              {{ seasonTabLabel(season) }}
             </button>
-
-            <div class="action_buttons_right">
-              <a-button
-                size="small"
-                class="download_action_btn"
-                :loading="
-                  actingHash === torrent.infoHash && actingMode === 'add'
-                "
-                :disabled="Boolean(actingHash)"
-                @click="$emit('add', torrent)"
-              >
-                <template #icon><icon-download /></template>
-                加入下载
-              </a-button>
-
-              <a-button
-                type="primary"
-                size="small"
-                class="play_action_btn"
-                :loading="
-                  actingHash === torrent.infoHash && actingMode === 'play'
-                "
-                :disabled="Boolean(actingHash)"
-                @click="$emit('play', torrent)"
-              >
-                <template #icon><icon-play-arrow /></template>
-                立即播放
-              </a-button>
-            </div>
           </div>
-        </li>
-      </ul>
+
+          <button
+            type="button"
+            class="season_pack_btn"
+            :class="{ is_open: packOpen }"
+            @click="toggleSeasonPacks"
+          >
+            <icon-folder />
+            <span>整季资源</span>
+            <span v-if="packTorrents.length" class="pack_count">
+              {{ packTorrents.length }}
+            </span>
+            <icon-loading v-if="packLoading" spin />
+          </button>
+
+          <div v-if="packOpen" class="episode_torrent_panel">
+            <div v-if="packLoading" class="inline_loading">
+              <icon-sync spin /> 正在检索整季合集包…
+            </div>
+            <div v-else-if="!packTorrents.length" class="inline_empty">
+              这一季暂未检索到整季合集包
+            </div>
+            <ul v-else class="torrent_list">
+              <TorrentSourceCard
+                v-for="(torrent, idx) in packTorrents"
+                :key="torrent.infoHash || `pack-${idx}`"
+                :torrent="torrent"
+                :acting-hash="actingHash"
+                :acting-mode="actingMode"
+                hide-episode
+                @play="$emit('play', torrent)"
+                @add="$emit('add', torrent)"
+              />
+            </ul>
+          </div>
+
+          <ul class="episode_list">
+            <li
+              v-for="episode in episodeList"
+              :key="episode.episode"
+              class="episode_row"
+              :class="{ is_open: expandedEpisode === episode.episode }"
+            >
+              <button
+                type="button"
+                class="episode_row_btn"
+                @click="toggleEpisode(episode.episode)"
+              >
+                <div class="episode_still">
+                  <img
+                    v-if="episode.stillUrl"
+                    :src="episode.stillUrl"
+                    :alt="episodeName(episode)"
+                    referrerpolicy="no-referrer"
+                    loading="lazy"
+                  />
+                  <icon-play-arrow v-else />
+                </div>
+                <div class="episode_meta">
+                  <div class="episode_title_line">
+                    <span class="episode_index">
+                      E{{ String(episode.episode).padStart(2, "0") }}
+                    </span>
+                    <span class="episode_name" :title="episodeName(episode)">
+                      {{ episodeName(episode) }}
+                    </span>
+                  </div>
+                  <div class="episode_sub_line">
+                    <span v-if="formatAirDate(episode.airDate)">{{
+                      formatAirDate(episode.airDate)
+                    }}</span>
+                    <span v-if="episode.runtime"
+                      >{{ episode.runtime }} 分钟</span
+                    >
+                    <span v-if="episode.voteAverage">
+                      ★ {{ Number(episode.voteAverage).toFixed(1) }}
+                    </span>
+                  </div>
+                </div>
+                <icon-down class="episode_chevron" />
+              </button>
+
+              <div
+                v-if="expandedEpisode === episode.episode"
+                class="episode_torrent_panel"
+              >
+                <div v-if="episodeLoading" class="inline_loading">
+                  <icon-sync spin /> 正在调度这一集的磁力源…
+                </div>
+                <div v-else-if="!episodeTorrents.length" class="inline_empty">
+                  这一集暂未检索到可用磁力
+                </div>
+                <ul v-else class="torrent_list">
+                  <TorrentSourceCard
+                    v-for="(torrent, idx) in episodeTorrents"
+                    :key="torrent.infoHash || `ep-${episode.episode}-${idx}`"
+                    :torrent="torrent"
+                    :acting-hash="actingHash"
+                    :acting-mode="actingMode"
+                    hide-episode
+                    @play="$emit('play', torrent)"
+                    @add="$emit('add', torrent)"
+                  />
+                </ul>
+              </div>
+            </li>
+          </ul>
+        </template>
+      </template>
+
+      <!-- 电影 / 无季集目录：扁平种子列表 -->
+      <template v-else>
+        <div class="sources_section_header">
+          <div class="sources_header_left">
+            <span class="sources_section_title">可用磁力源</span>
+            <span v-if="movieTorrents.length" class="sources_count_pill">
+              共 {{ movieTorrents.length }} 条
+            </span>
+          </div>
+          <div class="sources_header_right">
+            <span class="sources_sort_tip">按质量评分智能排序</span>
+          </div>
+        </div>
+
+        <div v-if="loading" class="sources_loading_state">
+          <div class="loading_spinner_box">
+            <icon-sync spin class="loading_spin_icon" />
+          </div>
+          <div class="loading_text">正在从 30+ 索引站点调度可用磁力…</div>
+          <div class="loading_sub">TrueSpec 校验编码格式与做种健康度</div>
+        </div>
+
+        <div v-else-if="!movieTorrents.length" class="sources_empty_box">
+          <div class="empty_tape_sm">NO SEEDS / 暂无资源</div>
+          <icon-cloud-download class="empty_sources_icon" />
+          <div class="empty_sources_title">暂未检索到该影片的可用磁力</div>
+          <div class="empty_sources_desc">
+            建议稍后重试，或尝试搜索影片的原名 / 英文别名以获取更多发布组源。
+          </div>
+        </div>
+
+        <ul v-else class="torrent_list">
+          <TorrentSourceCard
+            v-for="(torrent, idx) in movieTorrents"
+            :key="torrent.infoHash || idx"
+            :torrent="torrent"
+            :acting-hash="actingHash"
+            :acting-mode="actingMode"
+            @play="$emit('play', torrent)"
+            @add="$emit('add', torrent)"
+          />
+        </ul>
+      </template>
     </div>
   </a-drawer>
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
-import { Message } from "@arco-design/web-vue";
-import { formatBytes } from "@renderer/utils/format";
-import { resolveMagnetUri } from "@renderer/utils/magnet";
+import { computed, ref, watch } from "vue";
+import TorrentSourceCard from "@renderer/components/TorrentSourceCard.vue";
 
 const props = defineProps({
   visible: {
@@ -294,31 +304,137 @@ const props = defineProps({
 defineEmits(["update:visible", "play", "add"]);
 
 const overviewExpanded = ref(false);
+const selectedSeason = ref(null);
+const expandedEpisode = ref(null);
+const packOpen = ref(false);
+const episodeLoading = ref(false);
+const packLoading = ref(false);
+const episodeTorrents = ref([]);
+const packTorrents = ref([]);
+const torrentCache = new Map();
 
-const torrents = computed(() => {
-  const list = [...(props.item?.torrents || [])];
-  list.sort((a, b) => {
-    const scoreDiff = (b.qualityScore || 0) - (a.qualityScore || 0);
-    if (scoreDiff !== 0) {
-      return scoreDiff;
-    }
-    return (b.seeders || 0) - (a.seeders || 0);
-  });
-  return list;
+const seasonList = computed(() => {
+  const raw = props.item?.seasons;
+  if (!Array.isArray(raw) || !raw.length) {
+    return [];
+  }
+  return [...raw].sort((a, b) => Number(a.season) - Number(b.season));
+});
+
+const isShowBrowse = computed(
+  () => props.item?.contentType === "show" && seasonList.value.length > 0,
+);
+
+const currentSeasonMeta = computed(
+  () =>
+    seasonList.value.find((row) => row.season === selectedSeason.value) || null,
+);
+
+const episodeList = computed(() => {
+  const meta = currentSeasonMeta.value;
+  const list = meta?.episodes;
+  if (Array.isArray(list) && list.length) {
+    return [...list].sort((a, b) => Number(a.episode) - Number(b.episode));
+  }
+  const count = Number(meta?.episodeCount) || 0;
+  if (count <= 0) {
+    return [];
+  }
+  return Array.from({ length: count }, (_, index) => ({
+    episode: index + 1,
+    name: `第 ${index + 1} 集`,
+  }));
+});
+
+const movieTorrents = computed(() => sortTorrents(props.item?.torrents || []));
+
+const visibleTorrents = computed(() => {
+  if (!isShowBrowse.value) {
+    return movieTorrents.value;
+  }
+  if (packOpen.value) {
+    return packTorrents.value;
+  }
+  if (expandedEpisode.value != null) {
+    return episodeTorrents.value;
+  }
+  return [];
 });
 
 const missingMagnets = computed(() => {
-  if (props.loading || !torrents.value.length) {
+  if (props.loading || !visibleTorrents.value.length) {
     return false;
   }
-  return torrents.value.every(
+  return visibleTorrents.value.every(
     (torrent) => !torrent.magnetUrl && !torrent.magnet && !torrent.infoHash,
   );
 });
 
-function formatSize(sizeBytes) {
-  const n = Number(sizeBytes);
-  return formatBytes(Number.isFinite(n) ? n : 0);
+watch(
+  () => ({
+    visible: props.visible,
+    id: props.item?.id,
+    tmdbId: props.item?.tmdbId,
+    seasonCount: Array.isArray(props.item?.seasons)
+      ? props.item.seasons.length
+      : 0,
+  }),
+  (curr, prev) => {
+    if (!props.visible || !props.item) {
+      return;
+    }
+    const itemChanged =
+      !prev || curr.id !== prev.id || curr.tmdbId !== prev.tmdbId;
+    if (itemChanged) {
+      expandedEpisode.value = null;
+      packOpen.value = false;
+      episodeTorrents.value = [];
+      packTorrents.value = [];
+      torrentCache.clear();
+      selectedSeason.value = pickDefaultSeason(seasonList.value);
+      return;
+    }
+    if (selectedSeason.value == null && seasonList.value.length) {
+      selectedSeason.value = pickDefaultSeason(seasonList.value);
+    }
+  },
+  { immediate: true },
+);
+
+function pickDefaultSeason(seasons) {
+  if (!seasons.length) {
+    return null;
+  }
+  const regular = seasons.filter((row) => Number(row.season) > 0);
+  const pool = regular.length ? regular : seasons;
+  return pool.reduce((max, row) =>
+    Number(row.season) > Number(max.season) ? row : max,
+  ).season;
+}
+
+function seasonTabLabel(season) {
+  const count = season.episodeCount || season.episodes?.length || 0;
+  if (Number(season.season) === 0) {
+    return count ? `特别篇 · ${count} 集` : "特别篇";
+  }
+  return count
+    ? `第 ${season.season} 季 · ${count} 集`
+    : `第 ${season.season} 季`;
+}
+
+function episodeName(episode) {
+  return String(episode.name || `第 ${episode.episode} 集`).trim();
+}
+
+function formatAirDate(value) {
+  if (!value) {
+    return "";
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
 }
 
 function displayRating(item) {
@@ -337,74 +453,143 @@ function genreText(item) {
   return "";
 }
 
-function episodeLabel(torrent) {
-  if (torrent.season == null) {
-    return "";
-  }
-  const season = String(torrent.season).padStart(2, "0");
+function sortTorrents(list = []) {
+  return [...list].sort((a, b) => {
+    const scoreDiff = (b.qualityScore || 0) - (a.qualityScore || 0);
+    if (scoreDiff !== 0) {
+      return scoreDiff;
+    }
+    return (b.seeders || 0) - (a.seeders || 0);
+  });
+}
+
+function isSeasonPack(torrent) {
   if (torrent.episode == null) {
-    return `第 ${season} 季`;
+    return true;
   }
-  return `S${season}E${String(torrent.episode).padStart(2, "0")}`;
-}
-
-function qualityClass(q = "") {
-  const str = String(q).toLowerCase();
-  if (str.includes("2160") || str.includes("4k")) {
-    return "quality_4k";
+  const raw = String(torrent.rawTitle || "");
+  const hasEpisodeCode = /S\d{1,2}E\d{1,2}|\b\d{1,2}x\d{1,2}\b/i.test(raw);
+  if (hasEpisodeCode) {
+    return false;
   }
-  if (str.includes("1080")) {
-    return "quality_1080";
-  }
-  return "";
-}
-
-function formatSource(s = "") {
-  return String(s).toUpperCase();
-}
-
-function cleanSource(src = "") {
-  return String(src).replace(/^prowlarr:/i, "");
-}
-
-function hasChinese(torrent) {
-  const langs = (torrent.languages || []).map((l) => String(l).toLowerCase());
-  const subs = (torrent.subtitleLanguages || []).map((s) =>
-    String(s).toLowerCase(),
+  return /\b(season\s*\d+|complete|batch|整季|合集|pack)\b|\bS\d{1,2}(?!\s*E\d)/i.test(
+    raw,
   );
-  const isZh =
-    langs.includes("zh") ||
-    langs.includes("chi") ||
-    langs.includes("zho") ||
-    subs.includes("zh") ||
-    subs.includes("chi") ||
-    subs.includes("zho");
-  const raw = String(torrent.rawTitle || "").toLowerCase();
-  const rawZh =
-    raw.includes("chinese") ||
-    raw.includes("中字") ||
-    raw.includes("国配") ||
-    raw.includes("简繁");
-  return isZh || rawZh;
 }
 
-async function onCopyMagnet(torrent) {
-  const magnetUri = resolveMagnetUri(torrent);
-  if (!magnetUri) {
-    Message.error("未找到有效的磁力链接，请先在应用设置中配置 API Key");
+function cacheKey(season, episodeKey) {
+  const id = props.item?.tmdbId || props.item?.id || "x";
+  return `${id}:${season}:${episodeKey}`;
+}
+
+function buildLookupParams() {
+  const params = {
+    locale: "zh",
+    availability: "available",
+    limit: 50,
+  };
+  if (props.item?.tmdbId) {
+    params.tmdbid = props.item.tmdbId;
+  } else if (props.item?.imdbId) {
+    params.imdbid = props.item.imdbId;
+  } else {
+    params.q = props.item?.title;
+    params.type = "show";
+  }
+  return params;
+}
+
+async function fetchSeasonTorrents(season, episodeKey) {
+  const key = cacheKey(season, episodeKey);
+  if (torrentCache.has(key)) {
+    return torrentCache.get(key);
+  }
+  const params = {
+    ...buildLookupParams(),
+    season,
+  };
+  if (episodeKey !== "pack") {
+    params.episode = episodeKey;
+  }
+  const data = await window.magnetAPI.search(params);
+  const match =
+    (data.results || []).find((row) => row.id === props.item?.id) ||
+    data.results?.[0];
+  const list = sortTorrents(match?.torrents || []);
+  const filtered =
+    episodeKey === "pack"
+      ? list.filter(
+          (torrent) => isSeasonPack(torrent) || torrent.episode == null,
+        )
+      : list.filter((torrent) => !isSeasonPack(torrent));
+  torrentCache.set(key, filtered);
+  return filtered;
+}
+
+function onSelectSeason(season) {
+  if (selectedSeason.value === season) {
     return;
   }
+  selectedSeason.value = season;
+  expandedEpisode.value = null;
+  packOpen.value = false;
+  episodeTorrents.value = [];
+  packTorrents.value = [];
+}
+
+async function toggleEpisode(episode) {
+  if (expandedEpisode.value === episode) {
+    expandedEpisode.value = null;
+    return;
+  }
+  packOpen.value = false;
+  expandedEpisode.value = episode;
+  const cached = torrentCache.get(cacheKey(selectedSeason.value, episode));
+  if (cached) {
+    episodeTorrents.value = cached;
+    return;
+  }
+  episodeLoading.value = true;
+  episodeTorrents.value = [];
   try {
-    await navigator.clipboard.writeText(magnetUri);
-    Message.success("磁力链接已复制到剪贴板");
+    episodeTorrents.value = await fetchSeasonTorrents(
+      selectedSeason.value,
+      episode,
+    );
   } catch {
-    Message.error("复制失败，请手动选择复制");
+    episodeTorrents.value = [];
+  } finally {
+    episodeLoading.value = false;
+  }
+}
+
+async function toggleSeasonPacks() {
+  if (packOpen.value) {
+    packOpen.value = false;
+    return;
+  }
+  expandedEpisode.value = null;
+  packOpen.value = true;
+  const cached = torrentCache.get(cacheKey(selectedSeason.value, "pack"));
+  if (cached) {
+    packTorrents.value = cached;
+    return;
+  }
+  packLoading.value = true;
+  try {
+    packTorrents.value = await fetchSeasonTorrents(
+      selectedSeason.value,
+      "pack",
+    );
+  } catch {
+    packTorrents.value = [];
+  } finally {
+    packLoading.value = false;
   }
 }
 </script>
 
 <style scoped>
-/* 抽屉头部 */
 .drawer_custom_header {
   display: flex;
   align-items: center;
@@ -436,7 +621,6 @@ async function onCopyMagnet(torrent) {
   color: var(--ink-dark);
 }
 
-/* 主体内容 */
 .drawer_content_body {
   display: flex;
   flex-direction: column;
@@ -444,7 +628,6 @@ async function onCopyMagnet(torrent) {
   padding-bottom: 24px;
 }
 
-/* 顶部影片信息横幅 */
 .film_banner_card {
   display: flex;
   gap: 14px;
@@ -584,7 +767,7 @@ async function onCopyMagnet(torrent) {
 }
 
 .sources_key_notice {
-  margin-bottom: 14px;
+  margin-bottom: 4px;
   padding: 10px 12px;
   border: 1.5px dashed var(--ink-black);
   border-radius: var(--radius-md);
@@ -595,7 +778,6 @@ async function onCopyMagnet(torrent) {
   color: #78350f;
 }
 
-/* 磁力列表节标题 */
 .sources_section_header {
   display: flex;
   align-items: center;
@@ -632,7 +814,197 @@ async function onCopyMagnet(torrent) {
   color: var(--ink-medium);
 }
 
-/* 列表加载状态 */
+.season_tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.season_tab_btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line-light);
+  background: #ffffff;
+  color: var(--ink-dark);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.season_tab_btn:hover {
+  border-color: var(--ink-black);
+  color: var(--ink-black);
+}
+
+.season_tab_btn.is_active {
+  background: var(--ink-black);
+  color: #ffffff;
+  border-color: var(--ink-black);
+  box-shadow: var(--shadow-comic-xs);
+}
+
+.season_pack_btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border: var(--border-ink);
+  border-radius: var(--radius-md);
+  background: var(--paper-warm);
+  color: var(--ink-black);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.season_pack_btn.is_open {
+  background: #ffffff;
+  box-shadow: var(--shadow-comic-xs);
+}
+
+.pack_count {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ink-black);
+  color: #ffffff;
+}
+
+.episode_list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.episode_row {
+  background: #ffffff;
+  border: var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-comic-xs);
+  overflow: hidden;
+}
+
+.episode_row.is_open {
+  box-shadow: var(--shadow-comic-sm);
+}
+
+.episode_row_btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.episode_still {
+  width: 88px;
+  height: 50px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--paper-elevated);
+  border: 1px solid var(--ink-faint);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-medium);
+}
+
+.episode_still img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.episode_meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.episode_title_line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.episode_index {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 900;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--ink-black);
+  color: #ffffff;
+}
+
+.episode_name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-black);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.episode_sub_line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-medium);
+}
+
+.episode_chevron {
+  flex-shrink: 0;
+  color: var(--ink-dim);
+  transition: transform var(--transition-fast);
+}
+
+.episode_row.is_open .episode_chevron {
+  transform: rotate(180deg);
+}
+
+.episode_torrent_panel {
+  padding: 0 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.inline_loading,
+.inline_empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-medium);
+  background: var(--paper-warm);
+  border-radius: var(--radius-sm);
+}
+
 .sources_loading_state {
   padding: 40px 16px;
   display: flex;
@@ -675,7 +1047,6 @@ async function onCopyMagnet(torrent) {
   color: var(--ink-medium);
 }
 
-/* 列表空状态 */
 .sources_empty_box {
   padding: 36px 16px;
   position: relative;
@@ -722,7 +1093,6 @@ async function onCopyMagnet(torrent) {
   line-height: 1.5;
 }
 
-/* 磁力卡片列表 */
 .torrent_list {
   list-style: none;
   margin: 0;
@@ -730,233 +1100,5 @@ async function onCopyMagnet(torrent) {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.torrent_card {
-  padding: 12px 14px;
-  background: #ffffff;
-  border: var(--border-ink);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-comic-sm);
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  transition:
-    transform var(--anim-pop-duration) var(--ease-pop),
-    box-shadow var(--anim-pop-duration) var(--ease-pop),
-    border-color var(--transition-fast);
-}
-
-.torrent_card:hover {
-  transform: translateY(-2px);
-  border-color: var(--ink-black);
-  box-shadow: var(--shadow-comic);
-}
-
-.torrent_card.is_top_score {
-  border-left: 4px solid var(--ink-black);
-}
-
-/* 卡片顶栏徽章 */
-.torrent_header_row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.torrent_primary_badges {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.spec_badge {
-  font-size: 11px;
-  font-weight: 900;
-  padding: 2px 7px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--ink-black);
-  letter-spacing: 0.02em;
-}
-
-.episode_badge {
-  background: var(--ink-black);
-  color: #ffffff;
-}
-
-.quality_badge {
-  background: var(--paper-warm);
-  color: var(--ink-black);
-}
-
-.quality_badge.quality_4k {
-  background: var(--ink-black);
-  color: #ffffff;
-}
-
-.quality_badge.quality_1080 {
-  background: var(--paper-elevated);
-  color: var(--ink-black);
-}
-
-.source_badge {
-  background: #ffffff;
-  color: var(--ink-dark);
-}
-
-.codec_badge {
-  background: #ffffff;
-  color: var(--ink-medium);
-}
-
-.score_badge {
-  background: #ffffff;
-  color: var(--ink-dark);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-.score_badge.high_score {
-  background: #fffbeb;
-  border-color: #b45309;
-  color: #92400e;
-}
-
-.torrent_metrics {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.torrent_size_text {
-  font-size: 12px;
-  font-weight: 800;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  color: var(--ink-black);
-}
-
-.torrent_seeders_badge {
-  font-size: 11px;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--ink-black);
-  background: var(--paper-warm);
-  color: var(--ink-dark);
-  white-space: nowrap;
-}
-
-.torrent_seeders_badge.fast_seeders {
-  background: #ecfdf5;
-  border-color: #047857;
-  color: #065f46;
-}
-
-.torrent_seeders_badge.medium_seeders {
-  background: #f0fdf4;
-  color: #166534;
-}
-
-/* 原始发布文件名 */
-.torrent_raw_title {
-  font-size: 12px;
-  font-weight: 700;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  color: var(--ink-dark);
-  line-height: 1.45;
-  word-break: break-all;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  padding: 4px 6px;
-  background: var(--paper-warm);
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--line-light);
-}
-
-/* 次要标签栏 */
-.torrent_secondary_tags {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.feature_badge {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: #ffffff;
-  border: 1px solid var(--line-light);
-  color: var(--ink-medium);
-}
-
-.chinese_badge {
-  border-color: #dc2626;
-  background: #fef2f2;
-  color: #991b1b;
-  font-weight: 800;
-}
-
-.hdr_badge {
-  border-color: var(--ink-black);
-  color: var(--ink-black);
-  font-weight: 800;
-}
-
-.group_badge {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-}
-
-/* 操作栏 */
-.torrent_card_actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 2px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--line-light);
-}
-
-.copy_magnet_btn {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  border: 1px solid transparent;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-medium);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.copy_magnet_btn:hover {
-  background: var(--paper-warm);
-  border-color: var(--line-light);
-  color: var(--ink-black);
-}
-
-.action_buttons_right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.download_action_btn {
-  font-weight: 700 !important;
-}
-
-.play_action_btn {
-  font-weight: 900 !important;
-  letter-spacing: 0.03em;
 }
 </style>

@@ -351,49 +351,62 @@ function onSuggest(keyword) {
   }, 280);
 }
 
+function buildDetailParams(item) {
+  const isShow = item.contentType === "show";
+  const hasExactId = Boolean(item.tmdbId || item.imdbId);
+  const params = {
+    locale: "zh",
+    availability: "available",
+    limit: isShow && hasExactId ? 1 : 15,
+  };
+  if (isShow && hasExactId) {
+    params.include = "episodes";
+  }
+  if (item.tmdbId) {
+    params.tmdbid = item.tmdbId;
+  } else if (item.imdbId) {
+    params.imdbid = item.imdbId;
+  } else {
+    params.q = item.title;
+    if (item.contentType) {
+      params.type = item.contentType;
+    }
+    if (item.year) {
+      params.year_min = item.year;
+      params.year_max = item.year;
+    }
+  }
+  if (quality.value && !(isShow && hasExactId)) {
+    params.quality = quality.value;
+  }
+  return params;
+}
+
 async function onSelectCard(item) {
   suggestSeq += 1;
   suggestions.value = [];
-  if (item.torrents?.length) {
+  const isShow = item.contentType === "show";
+  // 剧集必须补拉季/集目录；电影若已带种子可直接打开
+  if (!isShow && item.torrents?.length) {
     selectedItem.value = item;
     drawerVisible.value = true;
     return;
   }
 
   loadingDetail.value = true;
-  selectedItem.value = { ...item, torrents: [] };
+  selectedItem.value = { ...item, torrents: item.torrents || [] };
   drawerVisible.value = true;
   try {
-    const params = {
-      locale: "zh",
-      availability: "available",
-      limit: 15,
-    };
-    if (item.tmdbId) {
-      params.tmdbid = item.tmdbId;
-    } else if (item.imdbId) {
-      params.imdbid = item.imdbId;
-    } else {
-      params.q = item.title;
-      if (item.contentType) {
-        params.type = item.contentType;
-      }
-      if (item.year) {
-        params.year_min = item.year;
-        params.year_max = item.year;
-      }
-    }
-    if (quality.value) {
-      params.quality = quality.value;
-    }
-    const data = await window.magnetAPI.search(params);
+    const data = await window.magnetAPI.search(buildDetailParams(item));
     const match =
       (data.results || []).find((row) => row.id === item.id) ||
       data.results?.[0];
-    selectedItem.value = match || { ...item, torrents: [] };
+    selectedItem.value = match
+      ? { ...item, ...match }
+      : { ...item, torrents: item.torrents || [] };
   } catch (err) {
     Message.error(err.message || "获取磁力失败");
-    selectedItem.value = { ...item, torrents: [] };
+    selectedItem.value = { ...item, torrents: item.torrents || [] };
   } finally {
     loadingDetail.value = false;
   }
