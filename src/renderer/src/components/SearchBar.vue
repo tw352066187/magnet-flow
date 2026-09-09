@@ -44,8 +44,10 @@
           placeholder="输入电影或剧集名称，如：星际穿越、奥本海默、绝命毒师..."
           autocomplete="off"
           spellcheck="false"
-          @input="onInputChange"
+          @input="onQueryInput"
+          @focus="onInputFocus"
           @keydown.enter.prevent="onSubmit"
+          @keydown.esc.prevent="closeSuggest"
         />
         <button
           v-if="query"
@@ -69,12 +71,16 @@
         <span>{{ searching ? "检索中..." : "检索资源" }}</span>
       </button>
 
-      <!-- 搜索建议下拉浮层 -->
+      <!-- 搜索建议下拉浮层：仅在主动联想且未提交检索时展示 -->
       <transition name="suggest-fade">
-        <ul v-if="suggestionOptions.length" class="search_suggest_popup">
+        <ul
+          v-if="suggestOpen && suggestionOptions.length"
+          class="search_suggest_popup"
+          @mousedown.prevent
+        >
           <li
             v-for="(item, idx) in suggestionOptions"
-            :key="item.value + idx"
+            :key="item.id || item.value + idx"
             class="suggest_item"
             @click="onSelectSuggestion(item)"
           >
@@ -86,7 +92,7 @@
               >
             </div>
             <span class="suggest_badge" :class="item.contentType">
-              {{ item.contentType === "show" ? "剧集" : "电影" }}
+              {{ contentTypeLabel(item.contentType) }}
             </span>
           </li>
         </ul>
@@ -141,7 +147,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 
 const query = defineModel("query", { type: String, default: "" });
 const type = defineModel("type", { type: String, default: "" });
@@ -161,6 +167,7 @@ const props = defineProps({
 const emit = defineEmits(["search", "suggest"]);
 
 const inputRef = ref(null);
+const suggestOpen = ref(false);
 
 const typeOptions = [
   { label: "全部", value: "all" },
@@ -186,6 +193,7 @@ const quickSearchTags = [
 
 const suggestionOptions = computed(() =>
   (props.suggestions || []).map((item) => ({
+    id: item.id,
     value: item.title,
     title: item.title,
     year: item.year,
@@ -193,26 +201,71 @@ const suggestionOptions = computed(() =>
   })),
 );
 
+function contentTypeLabel(contentType) {
+  if (contentType === "show") {
+    return "剧集";
+  }
+  if (contentType === "collection") {
+    return "合集";
+  }
+  return "电影";
+}
+
 const hasActiveFilters = computed(
   () =>
     (type.value && type.value !== "all") ||
     (quality.value && quality.value !== "any"),
 );
 
-watch(query, (value) => {
-  emit("suggest", String(value || "").trim());
-});
-
-function onInputChange(e) {
-  query.value = e.target.value;
+function closeSuggest() {
+  suggestOpen.value = false;
 }
 
+function clearSuggestResults() {
+  closeSuggest();
+  emit("suggest", "");
+}
+
+function onQueryInput() {
+  const keyword = String(query.value || "").trim();
+  if (keyword.length < 2) {
+    clearSuggestResults();
+    return;
+  }
+  suggestOpen.value = true;
+  emit("suggest", keyword);
+}
+
+function onInputFocus() {
+  if (suggestionOptions.value.length) {
+    suggestOpen.value = true;
+  }
+}
+
+function onDocumentPointerDown(event) {
+  const wrap = inputRef.value?.closest?.(".search_bar_input_row");
+  if (wrap && wrap.contains(event.target)) {
+    return;
+  }
+  closeSuggest();
+}
+
+onMounted(() => {
+  document.addEventListener("pointerdown", onDocumentPointerDown);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", onDocumentPointerDown);
+});
+
 function onSubmit() {
+  clearSuggestResults();
   emit("search");
 }
 
 function onClearInput() {
   query.value = "";
+  clearSuggestResults();
   emit("search");
   inputRef.value?.focus();
 }
@@ -221,12 +274,14 @@ function onResetAll() {
   query.value = "";
   type.value = "";
   quality.value = "";
+  clearSuggestResults();
   emit("search");
   inputRef.value?.focus();
 }
 
 function onSelectSuggestion(item) {
   query.value = item.value;
+  clearSuggestResults();
   emit("search");
 }
 
@@ -235,6 +290,7 @@ function onQuickTag(tag) {
   if (tag.type) {
     type.value = tag.type;
   }
+  clearSuggestResults();
   emit("search");
 }
 
@@ -532,6 +588,10 @@ function onQualityFilter(value) {
 
 .suggest_badge.show {
   background: var(--paper-elevated);
+}
+
+.suggest_badge.collection {
+  background: var(--paper-warm);
 }
 
 /* 底部筛选药丸栏 */

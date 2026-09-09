@@ -318,6 +318,7 @@ function loadMore() {
 function onSuggest(keyword) {
   clearTimeout(suggestTimer);
   if (!keyword || keyword.length < 2) {
+    suggestSeq += 1;
     suggestions.value = [];
     return;
   }
