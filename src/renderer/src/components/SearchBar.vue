@@ -86,7 +86,9 @@
           >
             <div class="suggest_main">
               <icon-video-camera class="suggest_icon" />
-              <span class="suggest_title">{{ item.title }}</span>
+              <span class="suggest_title">{{
+                item.matchedAlt || item.title
+              }}</span>
               <span v-if="item.year" class="suggest_year"
                 >({{ item.year }})</span
               >
@@ -148,6 +150,10 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import {
+  pickSuggestionDisplayTitle,
+  pickSuggestionSearchQuery,
+} from "@renderer/utils/torrentclawQuery";
 
 const query = defineModel("query", { type: String, default: "" });
 const type = defineModel("type", { type: String, default: "" });
@@ -196,6 +202,8 @@ const suggestionOptions = computed(() =>
     id: item.id,
     value: item.title,
     title: item.title,
+    titleOriginal: item.titleOriginal,
+    matchedAlt: item.matchedAlt,
     year: item.year,
     contentType: item.contentType,
   })),
@@ -280,9 +288,12 @@ function onResetAll() {
 }
 
 function onSelectSuggestion(item) {
-  query.value = item.value;
+  query.value = pickSuggestionDisplayTitle(item);
+  if (item.contentType === "movie" || item.contentType === "show") {
+    type.value = item.contentType;
+  }
   clearSuggestResults();
-  emit("search");
+  emit("search", { q: pickSuggestionSearchQuery(item) });
 }
 
 function onQuickTag(tag) {

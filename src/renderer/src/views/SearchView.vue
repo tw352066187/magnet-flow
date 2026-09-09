@@ -152,6 +152,7 @@ import TorrentPickDrawer from "@renderer/components/TorrentPickDrawer.vue";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
 import { useSettingStore } from "@renderer/stores/setting";
 import { resolveMagnetUri } from "@renderer/utils/magnet";
+import { normalizeSearchQuery } from "@renderer/utils/torrentclawQuery";
 
 const { addMagnet } = usePlayMagnet();
 const settingStore = useSettingStore();
@@ -180,6 +181,7 @@ const actingMode = ref("");
 
 let suggestTimer = null;
 let suggestSeq = 0;
+const activeSearchQ = ref("");
 
 const visibleItems = computed(() =>
   mode.value === "search" ? results.value : popular.value,
@@ -209,9 +211,11 @@ function buildSearchParams(extra = {}) {
     limit: 20,
     ...extra,
   };
-  const keyword = query.value.trim();
+  const keyword = normalizeSearchQuery(params.q || query.value);
   if (keyword) {
     params.q = keyword;
+  } else {
+    delete params.q;
   }
   if (type.value) {
     params.type = type.value;
@@ -246,8 +250,11 @@ async function loadPopular() {
   }
 }
 
-async function runSearch({ append = false } = {}) {
-  const keyword = query.value.trim();
+async function runSearch({ append = false, overrideQ } = {}) {
+  if (!append) {
+    activeSearchQ.value = String(overrideQ ?? query.value ?? "").trim();
+  }
+  const keyword = activeSearchQ.value.trim();
   if (!keyword) {
     mode.value = "popular";
     results.value = [];
@@ -268,7 +275,7 @@ async function runSearch({ append = false } = {}) {
   error.value = "";
   try {
     const data = await window.magnetAPI.search(
-      buildSearchParams({ page: nextPage }),
+      buildSearchParams({ page: nextPage, q: keyword }),
     );
     page.value = data.page || nextPage;
     total.value = data.total || 0;
@@ -286,13 +293,15 @@ async function runSearch({ append = false } = {}) {
   }
 }
 
-function onSearch() {
-  runSearch();
+function onSearch(payload) {
+  const overrideQ =
+    payload && typeof payload === "object" ? payload.q : undefined;
+  runSearch({ overrideQ });
 }
 
 function onRetry() {
   if (mode.value === "search") {
-    runSearch();
+    runSearch({ overrideQ: activeSearchQ.value });
   } else {
     loadPopular();
   }
@@ -302,6 +311,7 @@ function backToPopular() {
   query.value = "";
   type.value = "";
   quality.value = "";
+  activeSearchQ.value = "";
   mode.value = "popular";
   results.value = [];
   total.value = 0;

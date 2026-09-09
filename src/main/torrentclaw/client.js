@@ -65,6 +65,18 @@ function pickParams(input = {}, allowed) {
   return params;
 }
 
+/** 全角 ASCII 标点转半角，避免完整中文译名全文搜索空结果 */
+function normalizeSearchQuery(text = "") {
+  return String(text || "")
+    .replace(/\u3000/g, " ")
+    .replace(/[\uFF01-\uFF5E]/g, (ch) =>
+      String.fromCharCode(ch.charCodeAt(0) - 0xfee0),
+    )
+    .replace(/[\u301C\u3030\u2053]/g, "~")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function buildUrl(path, params) {
   const url = new URL(path, BASE_URL);
   for (const [key, value] of Object.entries(params)) {
@@ -146,6 +158,9 @@ async function getJson(path, params, apiKey) {
 
 export function searchContent(input = {}, apiKey = "") {
   const params = pickParams(input, SEARCH_KEYS);
+  if (params.q) {
+    params.q = normalizeSearchQuery(params.q);
+  }
   if (!params.locale) {
     params.locale = "zh";
   }
