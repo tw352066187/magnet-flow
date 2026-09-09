@@ -19,14 +19,14 @@
         >
           {{ tag.label }}
         </button>
-        <button
+        <!-- <button
           v-if="query || type || quality"
           type="button"
           class="quick_tag_btn clear_tag_btn"
           @click="onResetAll"
         >
           <icon-close /> 重置
-        </button>
+        </button> -->
       </div>
     </div>
 
@@ -479,16 +479,19 @@ function onQualityFilter(value) {
 /* 检索按钮 */
 .vintage_search_btn {
   height: 44px;
-  padding: 0 22px;
+  /* padding: 0 22px; */
+
   background: var(--ink-black);
   color: #ffffff;
   border: var(--border-ink-thick);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   font-size: 14px;
   font-weight: 900;
   letter-spacing: 0.04em;
   display: flex;
   align-items: center;
+  justify-content: center;
+  width: 120px;
   gap: 8px;
   cursor: pointer;
   box-shadow: var(--shadow-comic-sm);
@@ -500,7 +503,7 @@ function onQualityFilter(value) {
 }
 
 .vintage_search_btn:hover:not(:disabled) {
-  transform: translateY(-1.5px);
+  /* transform: translateY(-1.5px); */
   box-shadow: var(--shadow-comic);
 }
 
