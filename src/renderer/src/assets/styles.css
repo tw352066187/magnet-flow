@@ -683,7 +683,7 @@ textarea,
   z-index: 5;
   display: grid;
   place-items: center;
-  background: rgba(246, 244, 238, 0.94);
+  background: transparent;
   color: var(--ink-black);
   pointer-events: none;
 }
