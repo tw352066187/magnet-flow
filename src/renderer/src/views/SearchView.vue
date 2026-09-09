@@ -33,6 +33,21 @@
         @suggest="onSuggest"
       />
 
+      <!-- 未配置 API Key 时仍能浏览片源，但磁力字段会被服务端剥离 -->
+      <div v-if="needsApiKey" class="search_error_banner search_key_banner">
+        <icon-exclamation-circle-fill class="error_banner_icon" />
+        <div class="error_banner_content">
+          <div class="error_banner_title">尚未配置 TorrentClaw API Key</div>
+          <div class="error_banner_desc">
+            未填写 Key 时只能看到片源列表，加入下载 /
+            立即播放会提示没有磁力链接。
+          </div>
+        </div>
+        <router-link to="/settings" class="error_retry_btn">
+          去设置
+        </router-link>
+      </div>
+
       <!-- 异常状态提示条 -->
       <div v-if="error" class="search_error_banner">
         <icon-exclamation-circle-fill class="error_banner_icon" />
@@ -135,8 +150,14 @@ import SearchBar from "@renderer/components/SearchBar.vue";
 import SearchResultGrid from "@renderer/components/SearchResultGrid.vue";
 import TorrentPickDrawer from "@renderer/components/TorrentPickDrawer.vue";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
+import { useSettingStore } from "@renderer/stores/setting";
+import { resolveMagnetUri } from "@renderer/utils/magnet";
 
 const { addMagnet } = usePlayMagnet();
+const settingStore = useSettingStore();
+const needsApiKey = computed(
+  () => !String(settingStore.settings.torrentClawApiKey || "").trim(),
+);
 
 const query = ref("");
 const type = ref("");
@@ -368,14 +389,19 @@ async function onSelectCard(item) {
 }
 
 async function useTorrent(torrent, playNow) {
-  if (!torrent?.magnetUrl) {
-    Message.error("该资源没有磁力链接");
+  const magnetUri = resolveMagnetUri(torrent);
+  if (!magnetUri) {
+    Message.error(
+      needsApiKey.value
+        ? "未配置 API Key，无法获取磁力链接，请到应用设置中填写"
+        : "该资源没有磁力链接",
+    );
     return;
   }
-  actingHash.value = torrent.infoHash || torrent.magnetUrl;
+  actingHash.value = torrent.infoHash || magnetUri;
   actingMode.value = playNow ? "play" : "add";
   try {
-    await addMagnet(torrent.magnetUrl, { playNow });
+    await addMagnet(magnetUri, { playNow });
     if (playNow) {
       drawerVisible.value = false;
     }
@@ -475,6 +501,10 @@ onMounted(() => {
   margin-top: 2px;
 }
 
+.search_key_banner {
+  margin-top: 16px;
+}
+
 .error_retry_btn {
   display: flex;
   align-items: center;
@@ -487,6 +517,8 @@ onMounted(() => {
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
+  text-decoration: none;
+  flex-shrink: 0;
   transition: all var(--transition-fast);
 }
 

@@ -134,7 +134,7 @@
               </div>
             </div>
             <a-input
-              :model-value="settingStore.settings.socksProxy || ''"
+              v-model="socksProxyDraft"
               placeholder="留空自动检测"
               allow-clear
               size="medium"
@@ -147,16 +147,17 @@
             <div>
               <div class="setting_label">TorrentClaw API Key</div>
               <div class="setting_desc">
-                用于资源搜索；保存在本机，不会随应用打包。可在
-                torrentclaw.com 个人中心获取
+                未配置时只能浏览片源，无法获取磁力。保存在本机，可在
+                torrentclaw.com 注册免费获取
               </div>
             </div>
             <a-input-password
-              :model-value="settingStore.settings.torrentClawApiKey || ''"
+              v-model="apiKeyDraft"
               placeholder="tc_ 开头的 API Key"
               allow-clear
               size="medium"
               class="setting_key_input"
+              :input-attrs="{ autocomplete: 'off', spellcheck: false }"
               @change="onApiKey"
             />
           </div>
@@ -239,10 +240,44 @@
 </template>
 
 <script setup>
+import { onUnmounted, ref, watch } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { useSettingStore } from "@renderer/stores/setting";
 
 const settingStore = useSettingStore();
+
+// 本地草稿：避免受控 :model-value 被任务轮询重渲染清空，导致安装包里无法输入
+const socksProxyDraft = ref("");
+const apiKeyDraft = ref("");
+
+watch(
+  () => settingStore.settings.socksProxy,
+  (value) => {
+    socksProxyDraft.value = value || "";
+  },
+  { immediate: true },
+);
+
+watch(
+  () => settingStore.settings.torrentClawApiKey,
+  (value) => {
+    apiKeyDraft.value = value || "";
+  },
+  { immediate: true },
+);
+
+function persistDrafts() {
+  const socksProxy = String(socksProxyDraft.value || "").trim();
+  const torrentClawApiKey = String(apiKeyDraft.value || "").trim();
+  const current = settingStore.settings;
+  if (
+    socksProxy === (current.socksProxy || "") &&
+    torrentClawApiKey === (current.torrentClawApiKey || "")
+  ) {
+    return;
+  }
+  settingStore.update({ socksProxy, torrentClawApiKey });
+}
 
 function onUploadLimit(kb) {
   settingStore.update({ uploadLimit: Number(kb) * 1024 });
@@ -263,12 +298,18 @@ function onListenPort(port) {
 }
 
 function onSocksProxy(value) {
+  socksProxyDraft.value = String(value || "");
   settingStore.update({ socksProxy: String(value || "").trim() });
 }
 
 function onApiKey(value) {
+  apiKeyDraft.value = String(value || "");
   settingStore.update({ torrentClawApiKey: String(value || "").trim() });
 }
+
+onUnmounted(() => {
+  persistDrafts();
+});
 
 async function onOpenDownloadDir() {
   try {

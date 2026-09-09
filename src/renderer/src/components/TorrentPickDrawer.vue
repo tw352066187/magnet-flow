@@ -80,6 +80,11 @@
         </div>
       </div>
 
+      <div v-if="missingMagnets" class="sources_key_notice">
+        当前片源没有磁力链接。未配置 TorrentClaw API Key
+        时，服务端只会返回片名与做种信息。请到「应用设置」填写免费 Key。
+      </div>
+
       <!-- 磁力源列表小标题栏 -->
       <div class="sources_section_header">
         <div class="sources_header_left">
@@ -261,6 +266,7 @@
 import { computed, ref } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { formatBytes } from "@renderer/utils/format";
+import { resolveMagnetUri } from "@renderer/utils/magnet";
 
 const props = defineProps({
   visible: {
@@ -299,6 +305,15 @@ const torrents = computed(() => {
     return (b.seeders || 0) - (a.seeders || 0);
   });
   return list;
+});
+
+const missingMagnets = computed(() => {
+  if (props.loading || !torrents.value.length) {
+    return false;
+  }
+  return torrents.value.every(
+    (torrent) => !torrent.magnetUrl && !torrent.magnet && !torrent.infoHash,
+  );
 });
 
 function formatSize(sizeBytes) {
@@ -374,12 +389,13 @@ function hasChinese(torrent) {
 }
 
 async function onCopyMagnet(torrent) {
-  if (!torrent?.magnetUrl) {
-    Message.error("未找到有效的磁力链接");
+  const magnetUri = resolveMagnetUri(torrent);
+  if (!magnetUri) {
+    Message.error("未找到有效的磁力链接，请先在应用设置中配置 API Key");
     return;
   }
   try {
-    await navigator.clipboard.writeText(torrent.magnetUrl);
+    await navigator.clipboard.writeText(magnetUri);
     Message.success("磁力链接已复制到剪贴板");
   } catch {
     Message.error("复制失败，请手动选择复制");
@@ -565,6 +581,18 @@ async function onCopyMagnet(torrent) {
   margin-top: 2px;
   cursor: pointer;
   text-decoration: underline;
+}
+
+.sources_key_notice {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1.5px dashed var(--ink-black);
+  border-radius: var(--radius-md);
+  background: #fffbeb;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.55;
+  color: #78350f;
 }
 
 /* 磁力列表节标题 */

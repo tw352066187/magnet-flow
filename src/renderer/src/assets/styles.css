@@ -109,6 +109,14 @@ body {
   user-select: none;
 }
 
+/* Electron 打包后 body 的 user-select:none 会让 input[type=password] 无法输入 */
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+}
+
 /* 复古老报纸半色调细腻网点 (降低不透明度，温和不刺眼) */
 .page_shell {
   display: flex;
