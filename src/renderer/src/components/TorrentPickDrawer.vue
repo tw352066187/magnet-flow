@@ -50,16 +50,23 @@
         <div class="tc_container hero_content_inner">
           <!-- 海报 -->
           <div class="hero_poster_box">
+            <div class="hero_poster_fallback">
+              <div class="fallback_stamp">
+                <icon-film class="fallback_icon" />
+                <span class="fallback_char">{{
+                  posterLetter(item.title)
+                }}</span>
+              </div>
+              <span class="fallback_label">FILM REEL</span>
+            </div>
             <img
               v-if="item.posterUrl"
               :src="item.posterUrl"
               :alt="item.title"
               class="hero_poster_img"
               referrerpolicy="no-referrer"
+              @error="onImageError"
             />
-            <div v-else class="hero_poster_fallback">
-              <icon-film />
-            </div>
             <div v-if="displayRating(item)" class="hero_poster_rating_badge">
               ★ {{ displayRating(item) }}
             </div>
@@ -133,10 +140,22 @@
                 :key="season.season"
                 type="button"
                 class="season_poster_card"
-                :class="{ is_active: selectedSeason === season.season }"
+                :class="{
+                  is_active: selectedSeason === season.season,
+                  has_poster: Boolean(seasonPoster(season)),
+                }"
                 @click="onSelectSeason(season.season)"
               >
                 <div class="season_poster_img_box">
+                  <div class="season_poster_fallback">
+                    <div class="fallback_stamp">
+                      <icon-film class="fallback_icon" />
+                      <span class="fallback_char">{{
+                        seasonShortCode(season)
+                      }}</span>
+                    </div>
+                    <span class="fallback_label">SEASON</span>
+                  </div>
                   <img
                     v-if="seasonPoster(season)"
                     :src="seasonPoster(season)"
@@ -144,18 +163,22 @@
                     loading="lazy"
                     referrerpolicy="no-referrer"
                     class="season_poster_img"
+                    @error="onSeasonImageError"
                   />
-                  <div v-else class="season_poster_fallback">
-                    <icon-film />
-                  </div>
-                  <div class="season_poster_overlay" />
+                  <div
+                    v-if="seasonPoster(season)"
+                    class="season_poster_overlay"
+                  />
                   <div
                     v-if="selectedSeason === season.season"
                     class="season_active_indicator"
                   >
                     <icon-check />
                   </div>
-                  <div class="season_poster_caption">
+                  <div
+                    class="season_poster_caption"
+                    :class="{ is_fallback: !seasonPoster(season) }"
+                  >
                     <div class="season_caption_title">
                       {{ seasonTitle(season) }}
                     </div>
@@ -253,6 +276,12 @@
                 >
                   <!-- 剧照缩略图 -->
                   <div class="ep_still_box">
+                    <div class="ep_still_fallback">
+                      <div class="ep_fallback_stamp">
+                        <icon-film class="ep_fallback_icon" />
+                        <span class="ep_fallback_label">EPISODE</span>
+                      </div>
+                    </div>
                     <img
                       v-if="episode.stillUrl"
                       :src="episode.stillUrl"
@@ -260,10 +289,8 @@
                       loading="lazy"
                       referrerpolicy="no-referrer"
                       class="ep_still_img"
+                      @error="onImageError"
                     />
-                    <div v-else class="ep_still_fallback">
-                      <icon-play-arrow />
-                    </div>
                     <div class="ep_still_badge">
                       E{{ String(episode.episode).padStart(2, "0") }}
                     </div>
@@ -574,6 +601,38 @@ function pickDefaultSeason(seasons) {
   return pool.reduce((max, row) =>
     Number(row.season) > Number(max.season) ? row : max,
   ).season;
+}
+
+function posterLetter(title = "") {
+  const text = String(title).trim();
+  return text ? text.slice(0, 1).toUpperCase() : "M";
+}
+
+function seasonShortCode(season) {
+  const num = Number(season.season);
+  if (num === 0) {
+    return "SP";
+  }
+  return `S${num}`;
+}
+
+function onImageError(e) {
+  e.target.style.display = "none";
+}
+
+function onSeasonImageError(e) {
+  e.target.style.display = "none";
+  const parent = e.target.closest(".season_poster_card");
+  if (parent) {
+    const overlay = parent.querySelector(".season_poster_overlay");
+    if (overlay) {
+      overlay.style.display = "none";
+    }
+    const caption = parent.querySelector(".season_poster_caption");
+    if (caption) {
+      caption.classList.add("is_fallback");
+    }
+  }
 }
 
 function seasonPoster(season) {
@@ -944,28 +1003,62 @@ async function toggleSeasonPacks() {
   border: var(--border-ink-thick);
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: var(--ink-black);
+  background-color: var(--paper-warm);
+  background-image: radial-gradient(var(--ink-faint) 1.2px, transparent 1.2px);
+  background-size: 12px 12px;
   box-shadow: var(--shadow-comic);
   flex-shrink: 0;
   align-self: flex-start;
 }
 
 .hero_poster_img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  z-index: 1;
 }
 
 .hero_poster_fallback {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: var(--paper-warm);
+  background-image: radial-gradient(var(--ink-faint) 1.2px, transparent 1.2px);
+  background-size: 12px 12px;
+  color: var(--ink-medium);
+  z-index: 0;
+}
+
+.fallback_stamp {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
+}
+
+.fallback_icon {
+  font-size: 22px;
+  opacity: 0.65;
+}
+
+.fallback_char {
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--ink-dark);
+}
+
+.fallback_label {
+  font-size: 10px;
+  font-weight: 800;
   color: var(--ink-dim);
-  font-size: 40px;
-  background: var(--paper-warm);
+  letter-spacing: 0.06em;
 }
 
 .hero_poster_rating_badge {
@@ -1121,12 +1214,12 @@ async function toggleSeasonPacks() {
   aspect-ratio: 2 / 3;
   border-radius: var(--radius-md);
   border: var(--border-ink-thick);
-  background: var(--ink-black);
+  background: var(--paper-warm);
   cursor: pointer;
   overflow: hidden;
   flex-shrink: 0;
   padding: 0;
-  opacity: 0.82;
+  opacity: 0.85;
   box-shadow: var(--shadow-comic-xs);
   transition:
     opacity var(--transition-fast),
@@ -1153,25 +1246,35 @@ async function toggleSeasonPacks() {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: var(--ink-black);
+  background-color: var(--paper-warm);
+  background-image: radial-gradient(var(--ink-faint) 1.2px, transparent 1.2px);
+  background-size: 10px 10px;
 }
 
 .season_poster_img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  z-index: 1;
 }
 
 .season_poster_fallback {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: var(--ink-dim);
-  font-size: 32px;
-  background: var(--paper-warm);
+  gap: 4px;
+  padding-bottom: 24px;
+  background-color: var(--paper-warm);
+  background-image: radial-gradient(var(--ink-faint) 1.2px, transparent 1.2px);
+  background-size: 10px 10px;
+  color: var(--ink-medium);
+  z-index: 0;
 }
 
 .season_poster_overlay {
@@ -1184,6 +1287,7 @@ async function toggleSeasonPacks() {
     transparent 100%
   );
   pointer-events: none;
+  z-index: 1;
 }
 
 .season_active_indicator {
@@ -1202,7 +1306,7 @@ async function toggleSeasonPacks() {
   font-size: 11px;
   font-weight: 900;
   box-shadow: 1px 1px 0 var(--ink-black);
-  z-index: 2;
+  z-index: 3;
 }
 
 .season_poster_caption {
@@ -1229,6 +1333,24 @@ async function toggleSeasonPacks() {
   color: rgba(255, 255, 255, 0.78);
   margin-top: 2px;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+/* 占位状态下的文字样式（深墨色，确保米色底清晰可读） */
+.season_poster_caption.is_fallback {
+  background: rgba(255, 255, 255, 0.9);
+  border-top: 1px solid var(--border-color, rgba(37, 40, 48, 0.15));
+  backdrop-filter: blur(2px);
+  padding: 5px 8px;
+}
+
+.season_poster_caption.is_fallback .season_caption_title {
+  color: var(--ink-black);
+  text-shadow: none;
+}
+
+.season_poster_caption.is_fallback .season_caption_count {
+  color: var(--ink-medium);
+  text-shadow: none;
 }
 
 /* 整季合集卡片 */
@@ -1433,26 +1555,53 @@ async function toggleSeasonPacks() {
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-xs);
   overflow: hidden;
-  background: var(--ink-black);
+  background-color: var(--paper-warm);
+  background-image: radial-gradient(var(--ink-faint) 1.2px, transparent 1.2px);
+  background-size: 10px 10px;
   border: var(--border-ink-thin);
   flex-shrink: 0;
 }
 
 .ep_still_img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  z-index: 1;
 }
 
 .ep_still_fallback {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
-  font-size: 24px;
+  background-color: var(--paper-warm);
+  background-image: radial-gradient(var(--ink-faint) 1.2px, transparent 1.2px);
+  background-size: 10px 10px;
+  color: var(--ink-medium);
+  z-index: 0;
+}
+
+.ep_fallback_stamp {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ep_fallback_icon {
+  font-size: 18px;
+  opacity: 0.65;
+  color: var(--ink-dark);
+}
+
+.ep_fallback_label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-dim);
+  letter-spacing: 0.08em;
 }
 
 .ep_still_badge {
@@ -1466,6 +1615,7 @@ async function toggleSeasonPacks() {
   padding: 1px 6px;
   border-radius: 3px;
   letter-spacing: 0.05em;
+  z-index: 2;
 }
 
 .ep_info_box {
