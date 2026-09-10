@@ -219,13 +219,11 @@ async function onCopyMagnet(torrent) {
   gap: 9px;
   list-style: none;
   transition:
-    transform var(--anim-pop-duration) var(--ease-pop),
-    box-shadow var(--anim-pop-duration) var(--ease-pop),
-    border-color var(--transition-fast);
+    border-color var(--transition-fast),
+    box-shadow 180ms ease;
 }
 
 .torrent_card:hover {
-  transform: translateY(-2px);
   border-color: var(--ink-black);
   box-shadow: var(--shadow-comic);
 }

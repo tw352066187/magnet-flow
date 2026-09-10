@@ -1082,12 +1082,15 @@ async function toggleSeasonPacks() {
   cursor: pointer;
   white-space: nowrap;
   box-shadow: var(--shadow-comic-xs);
-  transition: all var(--transition-fast);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow 180ms ease;
 }
 
 .season_nav_btn:hover {
   background: var(--paper-warm);
-  transform: translateY(-1px);
+  box-shadow: var(--shadow-comic-sm);
 }
 
 .season_nav_btn.is_active {
@@ -1095,7 +1098,6 @@ async function toggleSeasonPacks() {
   color: #ffffff;
   border-color: var(--ink-black);
   box-shadow: var(--shadow-comic-sm);
-  transform: translateY(-1px);
 }
 
 /* 整季合集卡片 */
@@ -1415,12 +1417,14 @@ async function toggleSeasonPacks() {
   font-weight: 900;
   cursor: pointer;
   box-shadow: var(--shadow-comic-xs);
-  transition: all var(--transition-fast);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow 180ms ease;
 }
 
 .ep_toggle_btn:hover {
   background: #ffffff;
-  transform: translateY(-1px);
   box-shadow: var(--shadow-comic-sm);
 }
 
