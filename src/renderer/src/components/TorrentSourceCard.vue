@@ -360,7 +360,7 @@ async function onCopyMagnet(torrent) {
 }
 
 .feature_badge {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   padding: 1px 6px;
   border-radius: 999px;

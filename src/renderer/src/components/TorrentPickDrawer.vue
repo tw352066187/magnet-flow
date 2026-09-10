@@ -750,7 +750,7 @@ async function toggleSeasonPacks() {
 }
 
 .topbar_brand {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 900;
   color: var(--ink-black);
   letter-spacing: 0.05em;
@@ -792,7 +792,7 @@ async function toggleSeasonPacks() {
 }
 
 .topbar_film_title {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--ink-black);
   overflow: hidden;
@@ -978,7 +978,7 @@ async function toggleSeasonPacks() {
 }
 
 .meta_pill {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   padding: 3px 10px;
   border-radius: 999px;
@@ -1019,7 +1019,7 @@ async function toggleSeasonPacks() {
 
 .hero_overview_text {
   margin: 4px 0 0;
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.75;
   color: var(--ink-dark);
   max-width: 780px;
@@ -1073,7 +1073,7 @@ async function toggleSeasonPacks() {
   display: inline-flex;
   align-items: center;
   padding: 8px 18px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 800;
   border-radius: 999px;
   border: var(--border-ink-thick);
@@ -1183,7 +1183,7 @@ async function toggleSeasonPacks() {
   border: var(--border-ink-thin);
   background: #ffffff;
   color: var(--ink-black);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 800;
   cursor: pointer;
 }
@@ -1351,7 +1351,7 @@ async function toggleSeasonPacks() {
 
 .ep_title {
   margin: 0;
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 900;
   color: var(--ink-black);
   display: flex;
@@ -1413,7 +1413,7 @@ async function toggleSeasonPacks() {
   border: var(--border-ink-thick);
   background: var(--paper-warm);
   color: var(--ink-black);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 900;
   cursor: pointer;
   box-shadow: var(--shadow-comic-xs);
@@ -1462,7 +1462,7 @@ async function toggleSeasonPacks() {
   align-items: center;
   justify-content: center;
   padding: 28px 16px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--ink-dim);
 }
@@ -1486,7 +1486,7 @@ async function toggleSeasonPacks() {
 }
 
 .loading_text {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 900;
   color: var(--ink-black);
 }
@@ -1521,13 +1521,13 @@ async function toggleSeasonPacks() {
 }
 
 .empty_sources_title {
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 900;
   color: var(--ink-black);
 }
 
 .empty_sources_desc {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-dim);
   margin-top: 6px;
   max-width: 440px;

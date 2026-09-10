@@ -1,0 +1,48 @@
+---
+description: 前端 UI 规范与交互样式标准（复古手绘风、无位移悬停、整数像素字号）
+globs: src/renderer/**
+alwaysApply: true
+---
+
+# UI 规范与样式交互准则
+
+本应用采用 1930s 墨水手绘漫画 / 胶片档案复古风格（Ink & Paper）。
+
+## 1. 悬停交互规范（原地扎实沉静）
+- **禁止位移**：`:hover`、`:active` 等交互状态**严禁**使用 `transform: translateY(...)` 或 `translateX(...)` 产生浮动或抖动。
+- **纯属性过渡**：悬浮状态仅通过阴影（`box-shadow`）、边框色（`border-color`）、背景高光（`background`）进行原地反馈，保持厚重、沉稳质感（参考播放任务卡片 `.task_card`）。
+
+```css
+/* ❌ 错误示范：悬停位移漂浮 */
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-comic);
+}
+
+/* ✅ 正确规范：原地加深阴影与边框 */
+.card {
+  transition: border-color var(--transition-fast), box-shadow 180ms ease;
+}
+.card:hover {
+  border-color: var(--ink-black);
+  box-shadow: var(--shadow-comic-hover);
+}
+```
+
+## 2. 字体与排版规范（严禁小数字号）
+- **纯整数像素**：`font-size` 必须使用整数字号（如 `11px`, `12px`, `13px`, `14px`, `15px`, `16px`, `18px`, `20px`, `24px` 等）。
+- **严禁小数字号**：禁止出现 `12.5px`, `13.5px`, `14.5px`, `10.5px` 等浮点数字号。
+
+```css
+/* ❌ 错误示范 */
+font-size: 12.5px;
+font-size: 13.5px;
+
+/* ✅ 正确规范 */
+font-size: 12px; /* 或 13px */
+font-size: 14px;
+```
+
+## 3. 命名规范与样式体系
+- **CSS class**：统一使用 `snake_case`（如 `.vintage_card`, `.meta_pill`）。
+- **色彩与边框**：使用石墨炭墨色 `--ink-black: #252830`、做旧画纸底色 `--paper-base` / `--paper-warm`，边框采用 `--border-ink-thick` 或 `--border-ink-thin`。
