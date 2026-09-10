@@ -538,6 +538,8 @@ const seasonsTrackRef = ref(null);
 const canScrollLeft = ref(false);
 const canScrollRight = ref(false);
 let seasonsResizeObserver = null;
+let isWheelThrottled = false;
+let wheelTimer = null;
 
 function updateScrollButtonsState() {
   const el = seasonsTrackRef.value;
@@ -559,29 +561,40 @@ function onSeasonsScroll() {
 function onSeasonsWheel(event) {
   const el = seasonsTrackRef.value;
   if (!el) return;
-  // 未撑满一屏无需横向转换，保留默认纵向滚动
+  // 未撑满一屏无需横向翻页
   if (el.scrollWidth <= el.clientWidth) return;
 
   const delta =
     Math.abs(event.deltaX) > Math.abs(event.deltaY)
       ? event.deltaX
       : event.deltaY;
-  if (!delta) return;
 
-  // 阻断默认滚动，将滚轮平滑传递给横向轨道
+  // 过滤微小抖动
+  if (Math.abs(delta) < 15) return;
+
+  // 阻断默认页面垂直滚动，专供横向卡片翻页
   event.preventDefault();
-  el.scrollBy({
-    left: delta,
-    behavior: "auto",
-  });
-  updateScrollButtonsState();
+
+  // 若处于单次翻页冷却期内，拦截高频连续脉冲，确保“滚一下只翻一页”
+  if (isWheelThrottled) return;
+
+  // 滚一下等同于点一下翻页按钮效果（顺畅平滑翻一页）
+  const direction = delta > 0 ? 1 : -1;
+  scrollSeasons(direction);
+
+  // 约 350ms 冷却时间，与 smooth 翻页动画时长契合
+  isWheelThrottled = true;
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => {
+    isWheelThrottled = false;
+  }, 350);
 }
 
 function scrollSeasons(direction) {
   const el = seasonsTrackRef.value;
   if (!el) return;
-  // 翻动约一个视口可视区域（75% 可视宽度），平滑不失上下文
-  const scrollAmount = Math.max(el.clientWidth * 0.75, 200);
+  // 翻动约一个视口可视区域（80% 可视宽度），平滑不失上下文
+  const scrollAmount = Math.max(el.clientWidth * 0.8, 200);
   el.scrollBy({
     left: direction * scrollAmount,
     behavior: "smooth",
@@ -616,6 +629,10 @@ onBeforeUnmount(() => {
   if (seasonsResizeObserver) {
     seasonsResizeObserver.disconnect();
     seasonsResizeObserver = null;
+  }
+  if (wheelTimer) {
+    clearTimeout(wheelTimer);
+    wheelTimer = null;
   }
 });
 
