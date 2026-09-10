@@ -125,18 +125,48 @@
       <main class="tc_container tc_main_section">
         <!-- 剧集模式 -->
         <template v-if="isShowBrowse">
-          <!-- 季切换胶囊行 -->
-          <div class="seasons_nav_bar">
-            <div class="seasons_nav_pills">
+          <!-- 官网同款：分季海报横向挑选栏 -->
+          <div class="seasons_poster_section">
+            <div class="seasons_poster_track">
               <button
                 v-for="season in seasonList"
                 :key="season.season"
                 type="button"
-                class="season_nav_btn"
+                class="season_poster_card"
                 :class="{ is_active: selectedSeason === season.season }"
                 @click="onSelectSeason(season.season)"
               >
-                {{ seasonTabLabel(season) }}
+                <div class="season_poster_img_box">
+                  <img
+                    v-if="seasonPoster(season)"
+                    :src="seasonPoster(season)"
+                    :alt="seasonTitle(season)"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    class="season_poster_img"
+                  />
+                  <div v-else class="season_poster_fallback">
+                    <icon-film />
+                  </div>
+                  <div class="season_poster_overlay" />
+                  <div
+                    v-if="selectedSeason === season.season"
+                    class="season_active_indicator"
+                  >
+                    <icon-check />
+                  </div>
+                  <div class="season_poster_caption">
+                    <div class="season_caption_title">
+                      {{ seasonTitle(season) }}
+                    </div>
+                    <div
+                      v-if="seasonCountText(season)"
+                      class="season_caption_count"
+                    >
+                      {{ seasonCountText(season) }}
+                    </div>
+                  </div>
+                </div>
               </button>
             </div>
           </div>
@@ -544,6 +574,22 @@ function pickDefaultSeason(seasons) {
   return pool.reduce((max, row) =>
     Number(row.season) > Number(max.season) ? row : max,
   ).season;
+}
+
+function seasonPoster(season) {
+  return season.posterUrl || props.item?.posterUrl || "";
+}
+
+function seasonTitle(season) {
+  if (Number(season.season) === 0) {
+    return "特别篇";
+  }
+  return `第 ${season.season} 季`;
+}
+
+function seasonCountText(season) {
+  const count = season.episodeCount || season.episodes?.length || 0;
+  return count ? `${count} 集` : "";
 }
 
 function seasonTabLabel(season) {
@@ -1054,50 +1100,135 @@ async function toggleSeasonPacks() {
   gap: 20px;
 }
 
-/* 季切换药丸栏 */
-.seasons_nav_bar {
-  display: flex;
-  align-items: center;
+/* 官网同款：分季海报横向挑选栏 */
+.seasons_poster_section {
+  width: 100%;
   overflow-x: auto;
-  padding-bottom: 4px;
   scrollbar-width: thin;
+  padding-bottom: 4px;
 }
 
-.seasons_nav_pills {
+.seasons_poster_track {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: stretch;
+  gap: 12px;
+  padding: 2px 2px 8px;
 }
 
-.season_nav_btn {
-  display: inline-flex;
-  align-items: center;
-  padding: 8px 18px;
-  font-size: 14px;
-  font-weight: 800;
-  border-radius: 999px;
+.season_poster_card {
+  position: relative;
+  width: 110px;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--radius-md);
   border: var(--border-ink-thick);
-  background: #ffffff;
-  color: var(--ink-black);
+  background: var(--ink-black);
   cursor: pointer;
-  white-space: nowrap;
+  overflow: hidden;
+  flex-shrink: 0;
+  padding: 0;
+  opacity: 0.82;
   box-shadow: var(--shadow-comic-xs);
   transition:
-    background var(--transition-fast),
+    opacity var(--transition-fast),
     border-color var(--transition-fast),
     box-shadow 180ms ease;
 }
 
-.season_nav_btn:hover {
-  background: var(--paper-warm);
+.season_poster_card:hover {
+  opacity: 1;
+  border-color: var(--ink-black);
   box-shadow: var(--shadow-comic-sm);
 }
 
-.season_nav_btn.is_active {
-  background: var(--ink-black);
-  color: #ffffff;
+.season_poster_card.is_active {
+  opacity: 1;
   border-color: var(--ink-black);
-  box-shadow: var(--shadow-comic-sm);
+  box-shadow: var(--shadow-comic);
+  outline: 2px solid var(--ink-black);
+  outline-offset: 1px;
+}
+
+.season_poster_img_box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink-black);
+}
+
+.season_poster_img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.season_poster_fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-dim);
+  font-size: 32px;
+  background: var(--paper-warm);
+}
+
+.season_poster_overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(20, 22, 28, 0.92) 0%,
+    rgba(20, 22, 28, 0.35) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+.season_active_indicator {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #eab308;
+  color: #000000;
+  border: 1px solid var(--ink-black);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: 1px 1px 0 var(--ink-black);
+  z-index: 2;
+}
+
+.season_poster_caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 8px;
+  text-align: left;
+  z-index: 2;
+}
+
+.season_caption_title {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.25;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.season_caption_count {
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+  margin-top: 2px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
 /* 整季合集卡片 */
