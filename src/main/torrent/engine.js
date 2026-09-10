@@ -22,6 +22,7 @@ import { fetchTorrentByInfoHash, setMetadataProxy } from "./magnet-metadata.js";
 import { setSearchProxy } from "../torrentclaw/client.js";
 
 const STATS_INTERVAL = 1000;
+const HAVES_CACHE_MS = 500;
 const TAIL_PREFETCH_BYTES = 512 * 1024;
 const METADATA_TIMEOUT = 120_000;
 const MAGNET_ADD_TIMEOUT = 45_000;
@@ -61,6 +62,8 @@ const records = new Map();
 /** 因并发上限而排队等待的任务 */
 const queued = new Set();
 const tailPrefetches = new Map();
+/** @type {Map<string, { expires: number, promise: Promise<{ buffer: Buffer, bitLength: number }> }>} */
+const havesCache = new Map();
 let enforcingSlots = false;
 let pendingEnforcePreferHash = null;
 
@@ -124,6 +127,86 @@ function mapRqbitFiles(files = []) {
       attributes: file.attributes || null,
     };
   });
+}
+
+function applyTotalPieces(record, detail) {
+  const pieces = Number(detail?.total_pieces);
+  if (pieces > 0) {
+    record.totalPieces = pieces;
+  }
+}
+
+function derivePieceLength(totalLength, totalPieces) {
+  if (!(totalLength > 0) || !(totalPieces > 0)) {
+    return 0;
+  }
+  const guess = 2 ** Math.round(Math.log2(totalLength / totalPieces));
+  if (guess > 0 && Math.ceil(totalLength / guess) === totalPieces) {
+    return guess;
+  }
+  for (let exp = 14; exp <= 26; exp += 1) {
+    const size = 2 ** exp;
+    if (Math.ceil(totalLength / size) === totalPieces) {
+      return size;
+    }
+  }
+  return 0;
+}
+
+function fileOffsetInTorrent(files, fileIndex) {
+  let offset = 0;
+  for (const file of files || []) {
+    if (file.index === fileIndex) {
+      return offset;
+    }
+    offset += Number(file.length) || 0;
+  }
+  return 0;
+}
+
+function torrentTotalLength(files = []) {
+  return files.reduce((sum, file) => sum + (Number(file.length) || 0), 0);
+}
+
+function clearHavesCache(infoHash) {
+  if (infoHash) {
+    havesCache.delete(normalizeHash(infoHash));
+    return;
+  }
+  havesCache.clear();
+}
+
+function getHavesCached(infoHash) {
+  const hash = normalizeHash(infoHash);
+  const now = Date.now();
+  const cached = havesCache.get(hash);
+  if (cached && cached.expires > now) {
+    return cached.promise;
+  }
+  const promise = getClient()
+    .getHaves(hash)
+    .catch((error) => {
+      havesCache.delete(hash);
+      throw error;
+    });
+  havesCache.set(hash, {
+    expires: now + HAVES_CACHE_MS,
+    promise,
+  });
+  return promise;
+}
+
+async function ensureTotalPieces(record) {
+  if (Number(record?.totalPieces) > 0) {
+    return Number(record.totalPieces);
+  }
+  try {
+    const detail = await getClient().getTorrent(record.infoHash);
+    applyTotalPieces(record, detail);
+  } catch {
+    // ignore
+  }
+  return Number(record?.totalPieces) || 0;
 }
 
 function clampConcurrentDownloads(value) {
@@ -701,6 +784,7 @@ async function finalizeRecord(
   record.files = files;
   record.name = detail.name || record.name;
   record.infoHash = normalizeHash(detail.info_hash || record.infoHash);
+  applyTotalPieces(record, detail);
   record.errorMessage = "";
   record._preparing = false;
   record._static = null;
@@ -1174,6 +1258,7 @@ async function syncExistingTorrents(savedTasks = []) {
         ? saved.fileProgress
         : remote.stats?.file_progress || [],
       tailReady: !isHtml5Friendly(files[selectedFileIndex]?.name),
+      totalPieces: Number(detail.total_pieces) || 0,
       _lastStats: remote.stats || null,
       _static: null,
     });
@@ -1198,6 +1283,7 @@ async function ensureRecordFiles(record) {
   const detail = await client.getTorrent(record.infoHash);
   record.files = mapRqbitFiles(detail.files || []);
   record.name = detail.name || record.name;
+  applyTotalPieces(record, detail);
   record._static = null;
 }
 
@@ -1316,6 +1402,7 @@ export async function addMagnet(
       errorMessage: "",
       _preparing: !detail.files?.length,
       tailReady: true,
+      totalPieces: Number(detail.total_pieces) || 0,
       _lastStats: null,
       _static: null,
     };
@@ -1624,6 +1711,69 @@ export function getTorrentLocation(infoHash) {
   return null;
 }
 
+export async function getPlayableBytes(infoHash, fileIndex) {
+  const unknown = {
+    contiguousBytes: 0,
+    fileLength: 0,
+    complete: false,
+    unknown: true,
+  };
+  const record = findRecord(infoHash);
+  if (!record) {
+    return unknown;
+  }
+
+  const files = record.files || [];
+  const index = Number(fileIndex);
+  const file =
+    files.find((item) => item.index === index) ||
+    (Number.isFinite(index) && index >= 0 ? files[index] : null);
+  const fileLength = Number(file?.length) || 0;
+  if (!file || fileLength <= 0) {
+    return { ...unknown, fileLength };
+  }
+
+  const fileProgress = effectiveFileProgress(record, record._lastStats);
+  if (isFileComplete(file, fileProgress)) {
+    return {
+      contiguousBytes: fileLength,
+      fileLength,
+      complete: true,
+      unknown: false,
+    };
+  }
+
+  const totalPieces = await ensureTotalPieces(record);
+  const pieceLength = derivePieceLength(torrentTotalLength(files), totalPieces);
+  if (!pieceLength) {
+    return { contiguousBytes: 0, fileLength, complete: false, unknown: true };
+  }
+
+  try {
+    const haves = await getHavesCached(record.infoHash);
+    const bitLength = Number(haves?.bitLength) || totalPieces;
+    const offset = fileOffsetInTorrent(files, file.index);
+    const startPiece = Math.floor(offset / pieceLength);
+    const missing = RqbitClient.firstMissingPiece(
+      haves.buffer,
+      bitLength,
+      startPiece,
+    );
+    const contiguousBytes = Math.min(
+      fileLength,
+      Math.max(0, missing * pieceLength - offset),
+    );
+    return {
+      contiguousBytes,
+      fileLength,
+      complete: contiguousBytes >= fileLength,
+      unknown: false,
+    };
+  } catch {
+    return { contiguousBytes: 0, fileLength, complete: false, unknown: true };
+  }
+}
+
 export async function removeTorrent(infoHash, deleteFiles = false) {
   const record = findRecord(infoHash);
   if (!record) {
@@ -1645,6 +1795,7 @@ export async function removeTorrent(infoHash, deleteFiles = false) {
   }
   records.delete(record.infoHash);
   queued.delete(record.infoHash);
+  clearHavesCache(record.infoHash);
   await enforceDownloadSlots();
   pushUpdate();
   return { ok: true };
@@ -1795,6 +1946,7 @@ export async function destroyEngine({ deleteFiles = false } = {}) {
 
   records.clear();
   queued.clear();
+  clearHavesCache();
   await stopRqbit({ immediate: true });
 }
 

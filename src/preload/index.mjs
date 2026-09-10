@@ -34,6 +34,8 @@ const magnetAPI = {
   openPlayerWindow: (infoHash, fileIndex) =>
     ipcRenderer.invoke("player:openWindow", infoHash, fileIndex),
   closePlayerWindow: () => ipcRenderer.invoke("player:closeWindow"),
+  getPlayable: (infoHash, fileIndex) =>
+    ipcRenderer.invoke("player:playable", infoHash, fileIndex),
   listHistory: () => ipcRenderer.invoke("history:list"),
   saveHistory: (item) => ipcRenderer.invoke("history:save", item),
   saveHistorySync: (item) => ipcRenderer.sendSync("history:saveSync", item),

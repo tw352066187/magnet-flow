@@ -21,6 +21,30 @@ function parseBitfield(buffer, bitLength) {
   return have
 }
 
+/** 从 startPiece 起找第一个缺失的分片，全部齐备时返回 bitLength */
+function firstMissingPiece(buffer, bitLength, startPiece = 0) {
+  if (!buffer || !bitLength) {
+    return 0
+  }
+  let i = Math.max(0, Math.min(Number(startPiece) || 0, bitLength))
+  while (i < bitLength && (i & 7) !== 0) {
+    if ((buffer[i >> 3] & (0x80 >> (i & 7))) === 0) {
+      return i
+    }
+    i += 1
+  }
+  while (i + 8 <= bitLength && buffer[i >> 3] === 0xff) {
+    i += 8
+  }
+  while (i < bitLength) {
+    if ((buffer[i >> 3] & (0x80 >> (i & 7))) === 0) {
+      return i
+    }
+    i += 1
+  }
+  return bitLength
+}
+
 export class RqbitClient {
   constructor(baseUrl) {
     this.baseUrl = baseUrl.replace(/\/$/, '')
@@ -216,5 +240,9 @@ export class RqbitClient {
 
   static parseBitfield(buffer, bitLength) {
     return parseBitfield(buffer, bitLength)
+  }
+
+  static firstMissingPiece(buffer, bitLength, startPiece = 0) {
+    return firstMissingPiece(buffer, bitLength, startPiece)
   }
 }

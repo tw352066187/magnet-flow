@@ -107,11 +107,17 @@
         </div>
 
         <div class="progress_track">
-          <!-- 已缓冲 / 可播放进度（边下边播） -->
+          <!-- 真实连续下载进度 -->
           <span
-            v-if="cacheBufferRatio > 0"
+            v-if="downloadRatio > 0"
             class="progress_buffer"
-            :style="{ width: `${cacheBufferRatio * 100}%` }"
+            :style="{ width: `${downloadRatio * 100}%` }"
+          />
+          <!-- 可跳转上限刻度 -->
+          <span
+            v-if="showSeekLimitMark"
+            class="progress_limit_mark"
+            :style="{ left: `${seekLimitRatio * 100}%` }"
           />
           <!-- 已播放进度 -->
           <span
@@ -302,11 +308,24 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  playableRatio: {
+    type: Number,
+    default: 0,
+  },
+  playableKnown: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(["time", "fallback", "duration", "cache-duration"]);
 
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+const SEEK_SAFETY_SECONDS = 10;
+const SEEK_WATCHDOG_MS = 20000;
+const SEEK_ADVANCE_NEEDED = 2;
+const RECOVER_MAX = 2;
+const NEAR_END_SECONDS = 5;
 
 const mpvRef = ref(null);
 const shellRef = ref(null);
@@ -340,6 +359,7 @@ const displayVolumeRatio = computed(() => {
 // 进度条悬浮时间
 const hoverTime = ref(null);
 const hoverRatio = ref(0);
+const dragRatio = ref(null);
 
 // 居中 HUD 反馈（临时交互反馈与常驻暂停状态）
 const startedPlayback = ref(false);
@@ -351,6 +371,7 @@ let hudTimer = null;
 
 let hideTimer = null;
 let cacheTimer = null;
+let seekWatchdogTimer = null;
 let appliedStart = false;
 let expectingPlay = false;
 let awaitingStartSeek = false;
@@ -359,22 +380,51 @@ let lastNonMuteVolume = 0.8;
 let isDraggingSeek = false;
 let sourceToken = 0;
 let lastPlaybackTime = 0;
+let pendingResumeTime = null;
+let recoverCount = 0;
+let recovering = false;
+let advanceSinceSeek = 0;
 
 const playedRatio = computed(() => {
+  if (dragRatio.value !== null) {
+    return dragRatio.value;
+  }
   return duration.value > 0
     ? Math.min(1, Math.max(0, currentTime.value / duration.value))
     : 0;
 });
 
-const cacheBufferRatio = computed(() => {
-  if (duration.value <= 0) {
-    return 0;
+const downloadRatio = computed(() =>
+  props.playableKnown
+    ? Math.min(1, Math.max(0, Number(props.playableRatio) || 0))
+    : 0,
+);
+
+const isFullyDownloaded = computed(
+  () => props.playableKnown && downloadRatio.value >= 0.999,
+);
+
+// 已下载字节按 CBR 折算成秒，VBR 片源有偏差，故再退一段安全余量
+const seekLimitTime = computed(() => {
+  if (!props.playableKnown || duration.value <= 0 || isFullyDownloaded.value) {
+    return Infinity;
   }
-  return Math.min(
-    1,
-    Math.max(0, (currentTime.value + cacheAhead.value) / duration.value),
+  return Math.max(
+    0,
+    downloadRatio.value * duration.value - SEEK_SAFETY_SECONDS,
   );
 });
+
+const seekLimitRatio = computed(() => {
+  if (!Number.isFinite(seekLimitTime.value) || duration.value <= 0) {
+    return 1;
+  }
+  return Math.min(1, Math.max(0, seekLimitTime.value / duration.value));
+});
+
+const showSeekLimitMark = computed(
+  () => props.playableKnown && !isFullyDownloaded.value && duration.value > 0,
+);
 
 function playerEl() {
   const el = mpvRef.value;
@@ -514,7 +564,95 @@ function isProbeError(error) {
   return /shared.?texture|webgpu|GPUDevice|getContext|WebGL/i.test(text);
 }
 
-async function openSource(url) {
+function clearSeekWatchdog() {
+  clearTimeout(seekWatchdogTimer);
+  seekWatchdogTimer = null;
+  advanceSinceSeek = 0;
+}
+
+function armSeekWatchdog() {
+  clearTimeout(seekWatchdogTimer);
+  advanceSinceSeek = 0;
+  seekWatchdogTimer = setTimeout(() => {
+    seekWatchdogTimer = null;
+    if (failed.value || !startedPlayback.value) {
+      return;
+    }
+    // 用户主动暂停时不重开源，只在真正卡住（缓冲/等缓存）时恢复
+    if (paused.value && !pausedForCache.value && !buffering.value) {
+      return;
+    }
+    void recoverStream(lastPlaybackTime || currentTime.value);
+  }, SEEK_WATCHDOG_MS);
+}
+
+function noteSeekAdvance() {
+  if (!seekWatchdogTimer) {
+    recoverCount = 0;
+    return;
+  }
+  advanceSinceSeek += 1;
+  if (advanceSinceSeek >= SEEK_ADVANCE_NEEDED) {
+    clearSeekWatchdog();
+    recoverCount = 0;
+  }
+}
+
+function commitSeek(target) {
+  const el = playerEl();
+  if (!el) {
+    return false;
+  }
+  buffering.value = true;
+  el.seek(target);
+  currentTime.value = target;
+  emit("time", currentTime.value, duration.value);
+  armSeekWatchdog();
+  return true;
+}
+
+function requestSeek(target, { clamp = false } = {}) {
+  const el = playerEl();
+  const durationSec = duration.value || el?.duration || 0;
+  if (!el || durationSec <= 0) {
+    return false;
+  }
+  let next = Math.min(durationSec, Math.max(0, Number(target) || 0));
+  if (next > seekLimitTime.value + 0.05) {
+    if (!clamp) {
+      dragRatio.value = null;
+      showHud(IconExclamationCircleFill, "该位置尚未下载");
+      return false;
+    }
+    next = Number.isFinite(seekLimitTime.value)
+      ? Math.max(0, seekLimitTime.value)
+      : next;
+  }
+  return commitSeek(next);
+}
+
+async function recoverStream(resumeAt) {
+  if (recovering || failed.value || !props.src) {
+    return;
+  }
+  if (recoverCount >= RECOVER_MAX) {
+    failed.value = true;
+    buffering.value = false;
+    errorMessage.value = "播放卡住，请关闭后重试";
+    emit("fallback");
+    return;
+  }
+  recoverCount += 1;
+  recovering = true;
+  clearSeekWatchdog();
+  try {
+    await openSource(props.src, { resumeTime: resumeAt });
+  } finally {
+    recovering = false;
+  }
+}
+
+async function openSource(url, { resumeTime } = {}) {
   const token = ++sourceToken;
   await nextTick();
   const el = playerEl();
@@ -528,6 +666,9 @@ async function openSource(url) {
   pausedForCache.value = false;
   awaitingStartSeek = false;
   cachePollReady = false;
+  pendingResumeTime =
+    Number.isFinite(resumeTime) && resumeTime > 0 ? resumeTime : null;
+  clearSeekWatchdog();
   if (!el || typeof el.open !== "function") {
     failed.value = true;
     buffering.value = false;
@@ -594,6 +735,7 @@ function onState(event) {
       !paused.value &&
       startedPlayback.value
     ) {
+      noteSeekAdvance();
       maybeClearBuffering(true);
     }
     lastPlaybackTime = state.time;
@@ -601,15 +743,13 @@ function onState(event) {
   if (Number.isFinite(state.duration) && state.duration > 0) {
     duration.value = state.duration;
     emit("duration", state.duration);
-    if (
-      !appliedStart &&
-      props.startTime > 0 &&
-      props.startTime < state.duration - 2
-    ) {
+    const resumeAt =
+      pendingResumeTime != null ? pendingResumeTime : props.startTime;
+    if (!appliedStart && resumeAt > 0 && resumeAt < state.duration - 2) {
       appliedStart = true;
+      pendingResumeTime = null;
       awaitingStartSeek = true;
-      buffering.value = true;
-      playerEl()?.seek(props.startTime);
+      requestSeek(resumeAt, { clamp: true });
     } else {
       maybeClearBuffering();
     }
@@ -638,6 +778,15 @@ function onState(event) {
     }
   } else if (state.status === "Opening") {
     buffering.value = true;
+  } else if (state.status === "Ended") {
+    const nearEnd =
+      duration.value > 0 &&
+      lastPlaybackTime >= duration.value - NEAR_END_SECONDS;
+    if (nearEnd) {
+      paused.value = true;
+    } else {
+      void recoverStream(lastPlaybackTime || currentTime.value);
+    }
   }
   emit("time", currentTime.value, duration.value);
 }
@@ -684,18 +833,16 @@ function handleShellClick(event) {
 }
 
 function seekDelta(seconds) {
-  const el = playerEl();
-  if (!el?.duration) {
+  if (!duration.value) {
     return;
   }
   const target = Math.min(
-    el.duration,
+    duration.value,
     Math.max(0, currentTime.value + seconds),
   );
-  buffering.value = true;
-  el.seek(target);
-  currentTime.value = target;
-  emit("time", currentTime.value, duration.value);
+  if (!requestSeek(target)) {
+    return;
+  }
   if (seconds > 0) {
     showHud(IconForward, `+${seconds}s`);
   } else {
@@ -717,37 +864,34 @@ function onProgressHover(event) {
 }
 
 function startProgressSeek(event) {
-  const el = playerEl();
-  if (!el?.duration || !progressAreaRef.value) {
+  if (!duration.value || !progressAreaRef.value) {
     return;
   }
   isDraggingSeek = true;
   const rect = progressAreaRef.value.getBoundingClientRect();
-  const ratio = Math.min(
-    1,
-    Math.max(0, (event.clientX - rect.left) / rect.width),
-  );
-  const targetTime = ratio * el.duration;
-  buffering.value = true;
-  el.seek(targetTime);
-  currentTime.value = targetTime;
+  const ratioFromEvent = (clientX) =>
+    Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+
+  dragRatio.value = ratioFromEvent(event.clientX);
+  hoverRatio.value = dragRatio.value;
+  hoverTime.value = dragRatio.value * duration.value;
 
   const onMouseMove = (moveEvent) => {
     if (!isDraggingSeek) {
       return;
     }
-    const moveRatio = Math.min(
-      1,
-      Math.max(0, (moveEvent.clientX - rect.left) / rect.width),
-    );
-    const moveTargetTime = moveRatio * el.duration;
-    el.seek(moveTargetTime);
-    currentTime.value = moveTargetTime;
+    const moveRatio = ratioFromEvent(moveEvent.clientX);
+    dragRatio.value = moveRatio;
+    hoverRatio.value = moveRatio;
+    hoverTime.value = moveRatio * duration.value;
   };
 
-  const onMouseUp = () => {
+  const onMouseUp = (upEvent) => {
     isDraggingSeek = false;
-    emit("time", currentTime.value, duration.value);
+    const upRatio = ratioFromEvent(upEvent.clientX);
+    dragRatio.value = null;
+    hoverTime.value = null;
+    requestSeek(upRatio * duration.value);
     window.removeEventListener("mousemove", onMouseMove);
     window.removeEventListener("mouseup", onMouseUp);
   };
@@ -1011,6 +1155,7 @@ onMounted(() => {
 
 function destroy() {
   stopCachePolling();
+  clearSeekWatchdog();
   clearTimeout(hideTimer);
   clearTimeout(hudTimer);
   const el = playerEl();

@@ -19,6 +19,7 @@ import {
   applyMaxConcurrentDownloads,
   applySocksProxy,
   getTorrentLocation,
+  getPlayableBytes,
   retryTorrent,
 } from "./torrent/engine.js";
 import {
@@ -236,6 +237,9 @@ export function registerIpc(ipcMain) {
     await closePlayerWindow();
     return { ok: true };
   });
+  ipcMain.handle("player:playable", (_event, infoHash, fileIndex) =>
+    getPlayableBytes(infoHash, fileIndex),
+  );
 
   ipcMain.handle("settings:selectDir", async (event) => {
     const result = await dialog.showOpenDialog(parentWindow(event), {

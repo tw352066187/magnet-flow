@@ -850,7 +850,7 @@ textarea,
 }
 
 .video_hud_text {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.04em;
   color: var(--ink-black);
@@ -915,6 +915,19 @@ textarea,
   border-radius: var(--radius-full);
   pointer-events: none;
   transition: width 300ms ease;
+}
+
+.progress_limit_mark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  z-index: 4;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink-black);
+  border-radius: 1px;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
 }
 
 .progress_played {

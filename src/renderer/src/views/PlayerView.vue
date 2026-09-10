@@ -6,6 +6,8 @@
       ref="playerRef"
       :src="current.streamUrl"
       :start-time="startTime"
+      :playable-ratio="playableRatio"
+      :playable-known="playableKnown"
       @time="onTime"
       @fallback="onUnsupported"
       @duration="duration = $event"
@@ -108,6 +110,7 @@ const torrentStore = useTorrentStore();
 const settingStore = useSettingStore();
 const MIN_HEAD_BYTES = 256 * 1024;
 const HEAD_WAIT_MS = 20000;
+const PLAYABLE_POLL_MS = 1500;
 
 const playerRef = ref(null);
 const startTime = ref(0);
@@ -117,8 +120,12 @@ const selectedSubtitle = ref("off");
 const embeddedTracks = ref([]);
 const localSubtitleOptions = ref([]);
 const lastPlaybackTime = ref(0);
+const playableRatio = ref(0);
+const playableKnown = ref(false);
 let saveTimer = null;
 let waitTimer = null;
+let playableTimer = null;
+let playableRequestId = 0;
 let stopBeforeUnload = null;
 let handleVisibilityChange = null;
 
@@ -300,6 +307,7 @@ watch(
 watch(
   () => [infoHash.value, fileIndex.value],
   async () => {
+    startPlayablePolling();
     if (!infoHash.value) {
       return;
     }
@@ -312,6 +320,58 @@ watch(
   },
   { immediate: true },
 );
+
+async function refreshPlayable() {
+  const hash = infoHash.value;
+  const index = fileIndex.value;
+  if (!hash) {
+    playableRatio.value = 0;
+    playableKnown.value = false;
+    return;
+  }
+  const requestId = ++playableRequestId;
+  try {
+    const result = await window.magnetAPI.getPlayable(hash, index);
+    if (requestId !== playableRequestId) {
+      return;
+    }
+    if (!result || result.unknown) {
+      playableRatio.value = 0;
+      playableKnown.value = false;
+      return;
+    }
+    const length = Number(result.fileLength) || 0;
+    const bytes = Number(result.contiguousBytes) || 0;
+    playableRatio.value =
+      result.complete || length <= 0 ? 1 : Math.min(1, Math.max(0, bytes / length));
+    playableKnown.value = true;
+  } catch {
+    if (requestId !== playableRequestId) {
+      return;
+    }
+    playableRatio.value = 0;
+    playableKnown.value = false;
+  }
+}
+
+function stopPlayablePolling() {
+  clearInterval(playableTimer);
+  playableTimer = null;
+}
+
+function startPlayablePolling() {
+  stopPlayablePolling();
+  playableRequestId += 1;
+  if (!infoHash.value) {
+    playableRatio.value = 0;
+    playableKnown.value = false;
+    return;
+  }
+  void refreshPlayable();
+  playableTimer = setInterval(() => {
+    void refreshPlayable();
+  }, PLAYABLE_POLL_MS);
+}
 
 async function onSelectFile(index) {
   await torrentStore.selectFile(infoHash.value, Number(index));
@@ -457,6 +517,7 @@ onBeforeUnmount(() => {
   if (handleVisibilityChange) {
     document.removeEventListener("visibilitychange", handleVisibilityChange);
   }
+  stopPlayablePolling();
   clearTimeout(waitTimer);
   clearTimeout(saveTimer);
   flushHistorySync();
