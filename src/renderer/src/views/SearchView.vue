@@ -438,9 +438,6 @@ async function useTorrent(torrent, playNow) {
   actingMode.value = playNow ? "play" : "add";
   try {
     await addMagnet(magnetUri, { playNow });
-    if (playNow) {
-      drawerVisible.value = false;
-    }
   } catch (err) {
     Message.error(err.message || (playNow ? "播放失败" : "添加失败"));
   } finally {
