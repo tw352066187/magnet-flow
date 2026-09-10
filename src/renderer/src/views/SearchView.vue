@@ -21,7 +21,7 @@
     </header>
 
     <!-- 页面正文滚动区 -->
-    <div class="page_body">
+    <div ref="pageBodyRef" class="page_body">
       <!-- 搜索卡片与筛选器 -->
       <SearchBar
         v-model:query="query"
@@ -144,44 +144,54 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import { storeToRefs } from "pinia";
 import { Message } from "@arco-design/web-vue";
 import SearchBar from "@renderer/components/SearchBar.vue";
 import SearchResultGrid from "@renderer/components/SearchResultGrid.vue";
 import TorrentPickDrawer from "@renderer/components/TorrentPickDrawer.vue";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
+import { useSearchStore } from "@renderer/stores/search";
 import { useSettingStore } from "@renderer/stores/setting";
 import { resolveMagnetUri } from "@renderer/utils/magnet";
 import { normalizeSearchQuery } from "@renderer/utils/torrentclawQuery";
 
+defineOptions({
+  name: "SearchView",
+});
+
 const { addMagnet } = usePlayMagnet();
 const settingStore = useSettingStore();
+const searchStore = useSearchStore();
+const {
+  query,
+  type,
+  quality,
+  mode,
+  results,
+  popular,
+  page,
+  total,
+  error,
+  activeSearchQ,
+} = storeToRefs(searchStore);
 const needsApiKey = computed(
   () => !String(settingStore.settings.torrentClawApiKey || "").trim(),
 );
 
-const query = ref("");
-const type = ref("");
-const quality = ref("");
-const mode = ref("popular");
 const searching = ref(false);
 const loadingPopular = ref(false);
 const loadingMore = ref(false);
 const loadingDetail = ref(false);
-const error = ref("");
-const results = ref([]);
-const popular = ref([]);
-const page = ref(1);
-const total = ref(0);
 const suggestions = ref([]);
 const drawerVisible = ref(false);
 const selectedItem = ref(null);
 const actingHash = ref("");
 const actingMode = ref("");
+const pageBodyRef = ref(null);
 
 let suggestTimer = null;
 let suggestSeq = 0;
-const activeSearchQ = ref("");
 
 const visibleItems = computed(() =>
   mode.value === "search" ? results.value : popular.value,
@@ -315,7 +325,10 @@ function backToPopular() {
   mode.value = "popular";
   results.value = [];
   total.value = 0;
-  loadPopular();
+  error.value = "";
+  if (!popular.value.length) {
+    loadPopular();
+  }
 }
 
 function loadMore() {
@@ -445,8 +458,36 @@ function onAddTorrent(torrent) {
   useTorrent(torrent, false);
 }
 
+function saveScroll() {
+  if (pageBodyRef.value) {
+    searchStore.scrollTop = pageBodyRef.value.scrollTop;
+  }
+}
+
+function restoreScroll() {
+  requestAnimationFrame(() => {
+    if (pageBodyRef.value) {
+      pageBodyRef.value.scrollTop = searchStore.scrollTop;
+    }
+  });
+}
+
 onMounted(() => {
-  loadPopular();
+  if (searchStore.hasCachedList()) {
+    restoreScroll();
+    return;
+  }
+  if (mode.value === "popular") {
+    loadPopular();
+  }
+});
+
+onActivated(() => {
+  restoreScroll();
+});
+
+onDeactivated(() => {
+  saveScroll();
 });
 </script>
 

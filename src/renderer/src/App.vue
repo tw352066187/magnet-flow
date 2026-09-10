@@ -79,7 +79,11 @@
     </aside>
 
     <main :class="['page_main', { page_main_popup: isPlayerPopup }]">
-      <router-view />
+      <router-view v-slot="{ Component }">
+        <keep-alive include="SearchView">
+          <component :is="Component" />
+        </keep-alive>
+      </router-view>
     </main>
 
     <FilePickModal

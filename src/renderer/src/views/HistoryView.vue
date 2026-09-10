@@ -176,6 +176,7 @@ async function resume(item) {
 .history_actions {
   width: auto !important;
   min-width: 112px;
+  padding-top: 22px;
 }
 
 .history_resume_btn {
