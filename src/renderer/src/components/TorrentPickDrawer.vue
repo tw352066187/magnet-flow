@@ -741,18 +741,6 @@ watch(
     if (selectedSeason.value == null && seasonList.value.length) {
       selectedSeason.value = pickDefaultSeason(seasonList.value);
     }
-    // 目录加载完成且未打开任何分集时，自动展开第 1 集，对齐官网直观体验
-    if (
-      !curr.loading &&
-      isShowBrowse.value &&
-      expandedEpisode.value == null &&
-      !packOpen.value
-    ) {
-      const firstEp = episodeList.value[0]?.episode;
-      if (firstEp != null) {
-        toggleEpisode(firstEp);
-      }
-    }
   },
   { immediate: true },
 );
@@ -764,7 +752,13 @@ watch(selectedSeason, () => {
 watch(visible, (val) => {
   if (val) {
     scrollToActiveSeason();
+    return;
   }
+  // 关闭抽屉时收起分集/整季展开状态，下次打开默认不展示磁力列表
+  expandedEpisode.value = null;
+  packOpen.value = false;
+  episodeTorrents.value = [];
+  packTorrents.value = [];
 });
 
 function pickDefaultSeason(seasons) {
@@ -950,11 +944,6 @@ function onSelectSeason(season) {
   episodeTorrents.value = [];
   packTorrents.value = [];
 
-  // 切换季后自动展开第 1 集
-  const firstEp = episodeList.value[0]?.episode;
-  if (firstEp != null) {
-    toggleEpisode(firstEp);
-  }
   scrollToActiveSeason();
 }
 
