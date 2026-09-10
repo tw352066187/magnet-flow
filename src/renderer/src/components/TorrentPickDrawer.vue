@@ -132,66 +132,109 @@
       <main class="tc_container tc_main_section">
         <!-- 剧集模式 -->
         <template v-if="isShowBrowse">
-          <!-- 官网同款：分季海报横向挑选栏 -->
-          <div class="seasons_poster_section">
-            <div class="seasons_poster_track">
-              <button
-                v-for="season in seasonList"
-                :key="season.season"
-                type="button"
-                class="season_poster_card"
-                :class="{
-                  is_active: selectedSeason === season.season,
-                  has_poster: Boolean(seasonPoster(season)),
-                }"
-                @click="onSelectSeason(season.season)"
+          <!-- 官网同款：分季海报横向挑选栏（无原生滚动条，左右浮动翻页 + 鼠标滚轮翻页） -->
+          <div class="seasons_carousel_wrapper">
+            <!-- 左侧半浮动翻页按钮与微弱羽化遮罩 -->
+            <transition name="fade_nav">
+              <div
+                v-show="canScrollLeft"
+                class="carousel_nav_edge nav_edge_left"
               >
-                <div class="season_poster_img_box">
-                  <div class="season_poster_fallback">
-                    <div class="fallback_stamp">
-                      <icon-film class="fallback_icon" />
-                      <span class="fallback_char">{{
-                        seasonShortCode(season)
-                      }}</span>
+                <button
+                  type="button"
+                  class="carousel_nav_btn"
+                  title="向左翻页"
+                  aria-label="向左翻页"
+                  @click="scrollSeasons(-1)"
+                >
+                  <icon-left />
+                </button>
+              </div>
+            </transition>
+
+            <div
+              ref="seasonsTrackRef"
+              class="seasons_poster_section"
+              @scroll.passive="onSeasonsScroll"
+              @wheel="onSeasonsWheel"
+            >
+              <div class="seasons_poster_track">
+                <button
+                  v-for="season in seasonList"
+                  :key="season.season"
+                  type="button"
+                  class="season_poster_card"
+                  :class="{
+                    is_active: selectedSeason === season.season,
+                    has_poster: Boolean(seasonPoster(season)),
+                  }"
+                  @click="onSelectSeason(season.season)"
+                >
+                  <div class="season_poster_img_box">
+                    <div class="season_poster_fallback">
+                      <div class="fallback_stamp">
+                        <icon-film class="fallback_icon" />
+                        <span class="fallback_char">{{
+                          seasonShortCode(season)
+                        }}</span>
+                      </div>
+                      <span class="fallback_label">SEASON</span>
                     </div>
-                    <span class="fallback_label">SEASON</span>
-                  </div>
-                  <img
-                    v-if="seasonPoster(season)"
-                    :src="seasonPoster(season)"
-                    :alt="seasonTitle(season)"
-                    loading="lazy"
-                    referrerpolicy="no-referrer"
-                    class="season_poster_img"
-                    @error="onSeasonImageError"
-                  />
-                  <div
-                    v-if="seasonPoster(season)"
-                    class="season_poster_overlay"
-                  />
-                  <div
-                    v-if="selectedSeason === season.season"
-                    class="season_active_indicator"
-                  >
-                    <icon-check />
-                  </div>
-                  <div
-                    class="season_poster_caption"
-                    :class="{ is_fallback: !seasonPoster(season) }"
-                  >
-                    <div class="season_caption_title">
-                      {{ seasonTitle(season) }}
+                    <img
+                      v-if="seasonPoster(season)"
+                      :src="seasonPoster(season)"
+                      :alt="seasonTitle(season)"
+                      loading="lazy"
+                      referrerpolicy="no-referrer"
+                      class="season_poster_img"
+                      @error="onSeasonImageError"
+                    />
+                    <div
+                      v-if="seasonPoster(season)"
+                      class="season_poster_overlay"
+                    />
+                    <div
+                      v-if="selectedSeason === season.season"
+                      class="season_active_indicator"
+                    >
+                      <icon-check />
                     </div>
                     <div
-                      v-if="seasonCountText(season)"
-                      class="season_caption_count"
+                      class="season_poster_caption"
+                      :class="{ is_fallback: !seasonPoster(season) }"
                     >
-                      {{ seasonCountText(season) }}
+                      <div class="season_caption_title">
+                        {{ seasonTitle(season) }}
+                      </div>
+                      <div
+                        v-if="seasonCountText(season)"
+                        class="season_caption_count"
+                      >
+                        {{ seasonCountText(season) }}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </button>
+                </button>
+              </div>
             </div>
+
+            <!-- 右侧半浮动翻页按钮与微弱羽化遮罩 -->
+            <transition name="fade_nav">
+              <div
+                v-show="canScrollRight"
+                class="carousel_nav_edge nav_edge_right"
+              >
+                <button
+                  type="button"
+                  class="carousel_nav_btn"
+                  title="向右翻页"
+                  aria-label="向右翻页"
+                  @click="scrollSeasons(1)"
+                >
+                  <icon-right />
+                </button>
+              </div>
+            </transition>
           </div>
 
           <!-- 整季资源合集包卡片 (独立卡片，展开式) -->
@@ -445,7 +488,14 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import TorrentSourceCard from "@renderer/components/TorrentSourceCard.vue";
 
 const visible = defineModel("visible", {
@@ -482,6 +532,104 @@ const packLoading = ref(false);
 const episodeTorrents = ref([]);
 const packTorrents = ref([]);
 const torrentCache = new Map();
+
+// 季横轴 Carousel 滚动状态与控制器
+const seasonsTrackRef = ref(null);
+const canScrollLeft = ref(false);
+const canScrollRight = ref(false);
+let seasonsResizeObserver = null;
+
+function updateScrollButtonsState() {
+  const el = seasonsTrackRef.value;
+  if (!el) {
+    canScrollLeft.value = false;
+    canScrollRight.value = false;
+    return;
+  }
+  const { scrollLeft, scrollWidth, clientWidth } = el;
+  // 容差 2px
+  canScrollLeft.value = scrollLeft > 2;
+  canScrollRight.value = scrollLeft + clientWidth < scrollWidth - 2;
+}
+
+function onSeasonsScroll() {
+  updateScrollButtonsState();
+}
+
+function onSeasonsWheel(event) {
+  const el = seasonsTrackRef.value;
+  if (!el) return;
+  // 未撑满一屏无需横向转换，保留默认纵向滚动
+  if (el.scrollWidth <= el.clientWidth) return;
+
+  const delta =
+    Math.abs(event.deltaX) > Math.abs(event.deltaY)
+      ? event.deltaX
+      : event.deltaY;
+  if (!delta) return;
+
+  // 阻断默认滚动，将滚轮平滑传递给横向轨道
+  event.preventDefault();
+  el.scrollBy({
+    left: delta,
+    behavior: "auto",
+  });
+  updateScrollButtonsState();
+}
+
+function scrollSeasons(direction) {
+  const el = seasonsTrackRef.value;
+  if (!el) return;
+  // 翻动约一个视口可视区域（75% 可视宽度），平滑不失上下文
+  const scrollAmount = Math.max(el.clientWidth * 0.75, 200);
+  el.scrollBy({
+    left: direction * scrollAmount,
+    behavior: "smooth",
+  });
+}
+
+function scrollToActiveSeason() {
+  nextTick(() => {
+    const el = seasonsTrackRef.value;
+    if (!el) return;
+    const activeCard = el.querySelector(".season_poster_card.is_active");
+    if (activeCard) {
+      activeCard.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "center",
+      });
+    }
+    updateScrollButtonsState();
+  });
+}
+
+onMounted(() => {
+  if (typeof window !== "undefined" && window.ResizeObserver) {
+    seasonsResizeObserver = new ResizeObserver(() => {
+      updateScrollButtonsState();
+    });
+  }
+});
+
+onBeforeUnmount(() => {
+  if (seasonsResizeObserver) {
+    seasonsResizeObserver.disconnect();
+    seasonsResizeObserver = null;
+  }
+});
+
+watch(seasonsTrackRef, (el, oldEl) => {
+  if (oldEl && seasonsResizeObserver) {
+    seasonsResizeObserver.unobserve(oldEl);
+  }
+  if (el && seasonsResizeObserver) {
+    seasonsResizeObserver.observe(el);
+  }
+  nextTick(() => {
+    updateScrollButtonsState();
+  });
+});
 
 const heroBackdropUrl = computed(() => {
   return (
@@ -591,6 +739,16 @@ watch(
   },
   { immediate: true },
 );
+
+watch(selectedSeason, () => {
+  scrollToActiveSeason();
+});
+
+watch(visible, (val) => {
+  if (val) {
+    scrollToActiveSeason();
+  }
+});
 
 function pickDefaultSeason(seasons) {
   if (!seasons.length) {
@@ -780,6 +938,7 @@ function onSelectSeason(season) {
   if (firstEp != null) {
     toggleEpisode(firstEp);
   }
+  scrollToActiveSeason();
 }
 
 async function toggleEpisode(episode) {
@@ -1193,12 +1352,97 @@ async function toggleSeasonPacks() {
   gap: 20px;
 }
 
-/* 官网同款：分季海报横向挑选栏 */
+/* 官网同款：分季海报横向挑选栏（Carousel 横轴流） */
+.seasons_carousel_wrapper {
+  position: relative;
+  width: 100%;
+  margin-bottom: 4px;
+}
+
 .seasons_poster_section {
   width: 100%;
   overflow-x: auto;
-  scrollbar-width: thin;
+  overflow-y: hidden;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE 10+ */
   padding-bottom: 4px;
+}
+
+.seasons_poster_section::-webkit-scrollbar {
+  display: none; /* Chrome / Safari / Electron */
+}
+
+/* 左右两端半浮动微羽化遮罩 */
+.carousel_nav_edge {
+  position: absolute;
+  top: 0;
+  bottom: 12px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.nav_edge_left {
+  left: 0;
+  padding-left: 6px;
+  padding-right: 36px;
+  background: linear-gradient(
+    to right,
+    rgba(246, 243, 235, 0.95) 25%,
+    rgba(246, 243, 235, 0) 100%
+  );
+}
+
+.nav_edge_right {
+  right: 0;
+  padding-right: 6px;
+  padding-left: 36px;
+  background: linear-gradient(
+    to left,
+    rgba(246, 243, 235, 0.95) 25%,
+    rgba(246, 243, 235, 0) 100%
+  );
+}
+
+.carousel_nav_btn {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: var(--border-ink-thick);
+  background: var(--paper-warm);
+  color: var(--ink-black);
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: var(--shadow-comic-sm);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow 180ms ease,
+    background var(--transition-fast);
+}
+
+.carousel_nav_btn:hover {
+  border-color: var(--ink-black);
+  box-shadow: var(--shadow-comic);
+  background: var(--paper-base);
+}
+
+.carousel_nav_btn:active {
+  box-shadow: var(--shadow-comic-xs);
+}
+
+.fade_nav-enter-active,
+.fade_nav-leave-active {
+  transition: opacity 180ms ease;
+}
+
+.fade_nav-enter-from,
+.fade_nav-leave-to {
+  opacity: 0;
 }
 
 .seasons_poster_track {
