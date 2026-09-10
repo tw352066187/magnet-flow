@@ -131,12 +131,11 @@
 
     <!-- 选源抽屉 -->
     <TorrentPickDrawer
-      :visible="drawerVisible"
+      v-model:visible="drawerVisible"
       :item="selectedItem"
       :loading="loadingDetail"
       :acting-hash="actingHash"
       :acting-mode="actingMode"
-      @update:visible="drawerVisible = $event"
       @play="onPlayTorrent"
       @add="onAddTorrent"
     />
