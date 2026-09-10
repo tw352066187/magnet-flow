@@ -19,14 +19,6 @@
         >
           {{ tag.label }}
         </button>
-        <!-- <button
-          v-if="query || type || quality"
-          type="button"
-          class="quick_tag_btn clear_tag_btn"
-          @click="onResetAll"
-        >
-          <icon-close /> 重置
-        </button> -->
       </div>
     </div>
 
@@ -142,7 +134,15 @@
 
       <!-- 活跃筛选指示 -->
       <div v-if="hasActiveFilters" class="filter_hint">
-        <span>已开启过滤</span>
+        <!-- <span>已开启过滤</span> -->
+        <button
+          v-if="query || type || quality"
+          type="button"
+          class="quick_tag_btn clear_tag_btn"
+          @click="onResetAll"
+        >
+          <icon-close /> 重置
+        </button>
       </div>
     </div>
   </div>
@@ -381,10 +381,10 @@ function onQualityFilter(value) {
   border: 1.5px solid var(--ink-black);
   background: #ffffff;
   color: var(--ink-black);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
   transition: all var(--transition-fast);
@@ -392,12 +392,12 @@ function onQualityFilter(value) {
 
 .quick_tag_btn:hover {
   background: var(--paper-warm);
-  transform: translateY(-1px);
+  /* transform: translateY(-1px); */
   box-shadow: 2px 2px 0 var(--shadow-color);
 }
 
 .quick_tag_btn:active {
-  transform: translateY(0);
+  /* transform: translateY(0); */
   box-shadow: 0.5px 0.5px 0 var(--shadow-color);
 }
 
@@ -405,6 +405,8 @@ function onQualityFilter(value) {
   background: var(--paper-warm);
   color: var(--ink-medium);
   border-style: dashed;
+  padding: 4px 8px;
+  font-size: 14px;
 }
 
 .clear_tag_btn:hover {
