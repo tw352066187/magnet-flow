@@ -1566,11 +1566,10 @@ textarea,
   background: #ffffff !important;
   box-shadow: var(--shadow-comic-xs) !important;
   cursor: pointer !important;
-  transition: all var(--transition-fast) !important;
+  transition: background var(--transition-fast), box-shadow 180ms ease !important;
 }
 
 .vintage_torrent_drawer .arco-drawer-close-btn:hover {
   background: var(--paper-warm) !important;
   box-shadow: var(--shadow-comic-sm) !important;
-  transform: translateY(-1px) !important;
 }
