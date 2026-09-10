@@ -109,13 +109,11 @@ const router = useRouter();
 const torrentStore = useTorrentStore();
 const settingStore = useSettingStore();
 const MIN_HEAD_BYTES = 256 * 1024;
-const HEAD_WAIT_MS = 20000;
 const PLAYABLE_POLL_MS = 1500;
 
 const playerRef = ref(null);
 const startTime = ref(0);
 const duration = ref(0);
-const waitedOut = ref(false);
 const selectedSubtitle = ref("off");
 const embeddedTracks = ref([]);
 const localSubtitleOptions = ref([]);
@@ -123,7 +121,6 @@ const lastPlaybackTime = ref(0);
 const playableRatio = ref(0);
 const playableKnown = ref(false);
 let saveTimer = null;
-let waitTimer = null;
 let playableTimer = null;
 let playableRequestId = 0;
 let stopBeforeUnload = null;
@@ -144,6 +141,24 @@ const playableVideos = computed(() => {
   return videos.filter((file) => allowed.has(file.index));
 });
 
+const currentVideo = computed(() => {
+  const videos = current.value?.videos || [];
+  return (
+    videos.find((item) => item.index === fileIndex.value) ||
+    videos.find((item) => item.index === current.value?.selectedFileIndex) ||
+    null
+  );
+});
+
+const headReady = computed(() => {
+  const file = currentVideo.value;
+  if (playableKnown.value) {
+    const length = Number(file?.length) || 0;
+    return playableRatio.value * length >= MIN_HEAD_BYTES;
+  }
+  return (Number(file?.downloaded) || 0) >= MIN_HEAD_BYTES;
+});
+
 const canStartPlayer = computed(() => {
   const task = current.value;
   if (!task?.streamUrl) {
@@ -152,14 +167,13 @@ const canStartPlayer = computed(() => {
   if (task.status === "done") {
     return true;
   }
-  const headOk = (task.selectedDownloaded || 0) >= MIN_HEAD_BYTES;
+  if (!headReady.value) {
+    return false;
+  }
   if (task.html5Friendly) {
-    return headOk && Boolean(task.tailReady);
+    return Boolean(task.tailReady);
   }
-  if (waitedOut.value) {
-    return headOk;
-  }
-  return headOk;
+  return true;
 });
 
 const subtitleOptions = computed(() => {
@@ -277,16 +291,9 @@ async function onSelectSubtitle(id) {
 watch(
   () => current.value?.streamUrl,
   async (url) => {
-    waitedOut.value = false;
-    clearTimeout(waitTimer);
     selectedSubtitle.value = "off";
     localSubtitleOptions.value = [];
     embeddedTracks.value = [];
-    if (url) {
-      waitTimer = setTimeout(() => {
-        waitedOut.value = true;
-      }, HEAD_WAIT_MS);
-    }
     if (url && canStartPlayer.value) {
       await refreshEmbeddedTracks();
     }
@@ -343,7 +350,9 @@ async function refreshPlayable() {
     const length = Number(result.fileLength) || 0;
     const bytes = Number(result.contiguousBytes) || 0;
     playableRatio.value =
-      result.complete || length <= 0 ? 1 : Math.min(1, Math.max(0, bytes / length));
+      result.complete || length <= 0
+        ? 1
+        : Math.min(1, Math.max(0, bytes / length));
     playableKnown.value = true;
   } catch {
     if (requestId !== playableRequestId) {
@@ -518,7 +527,6 @@ onBeforeUnmount(() => {
     document.removeEventListener("visibilitychange", handleVisibilityChange);
   }
   stopPlayablePolling();
-  clearTimeout(waitTimer);
   clearTimeout(saveTimer);
   flushHistorySync();
   destroyPlayer();

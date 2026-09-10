@@ -23,6 +23,7 @@ import { setSearchProxy } from "../torrentclaw/client.js";
 
 const STATS_INTERVAL = 1000;
 const HAVES_CACHE_MS = 500;
+const HEAD_PREFETCH_BYTES = 4 * 1024 * 1024;
 const TAIL_PREFETCH_BYTES = 512 * 1024;
 const METADATA_TIMEOUT = 120_000;
 const MAGNET_ADD_TIMEOUT = 45_000;
@@ -62,6 +63,7 @@ const records = new Map();
 /** 因并发上限而排队等待的任务 */
 const queued = new Set();
 const tailPrefetches = new Map();
+const headPrefetches = new Map();
 /** @type {Map<string, { expires: number, promise: Promise<{ buffer: Buffer, bitLength: number }> }>} */
 const havesCache = new Map();
 let enforcingSlots = false;
@@ -396,7 +398,7 @@ async function enforceDownloadSlots({ preferHash } = {}) {
         !record._preparing
       ) {
         queued.delete(record.infoHash);
-        stopTailPrefetch(record.infoHash);
+        stopPlayPrefetch(record.infoHash);
         // 选片阶段不要在 initializing 时 pause，否则 rqbit 会卡死
         if (
           record.needsFilePick &&
@@ -417,15 +419,15 @@ async function enforceDownloadSlots({ preferHash } = {}) {
           (wasQueued || record._lastStats?.state === "paused")
         ) {
           await client.startTorrent(record.infoHash).catch(() => {});
-          startTailPrefetch(record);
         }
+        startPlayPrefetch(record);
         continue;
       }
       if (record._preparing) {
         continue;
       }
       queued.add(record.infoHash);
-      stopTailPrefetch(record.infoHash);
+      stopPlayPrefetch(record.infoHash);
       await client.pauseTorrent(record.infoHash).catch(() => {});
     }
   } finally {
@@ -749,6 +751,9 @@ async function applyDownloadSelection(
   record.persistedFinished = false;
   record.persistedFileProgress = undefined;
   record.tailReady = !isHtml5Friendly(record.files?.[playIndex]?.name);
+  if (record.headPrefetchKey !== playIndex) {
+    record.headPrefetchKey = undefined;
+  }
   record._static = null;
   record._onlyFilesKey = undefined;
 
@@ -890,22 +895,103 @@ async function prepareMagnet(record, magnetUri, options = {}) {
   }
 }
 
-function stopTailPrefetch(infoHash) {
-  const controller = tailPrefetches.get(infoHash);
-  if (!controller) {
+function abortPrefetchMap(map, infoHash) {
+  const entry = map.get(infoHash);
+  if (!entry) {
     return;
   }
   try {
-    controller.abort();
+    entry.controller.abort();
   } catch {
     // ignore
   }
-  tailPrefetches.delete(infoHash);
+  map.delete(infoHash);
+}
+
+function stopHeadPrefetch(infoHash) {
+  abortPrefetchMap(headPrefetches, infoHash);
+}
+
+function stopTailPrefetch(infoHash) {
+  abortPrefetchMap(tailPrefetches, infoHash);
+}
+
+function stopPlayPrefetch(infoHash) {
+  stopHeadPrefetch(infoHash);
+  stopTailPrefetch(infoHash);
+}
+
+async function readStreamRange(url, start, end, signal) {
+  const response = await fetch(url, {
+    headers: { Range: `bytes=${start}-${end}` },
+    signal,
+  });
+  if (!response.ok && response.status !== 206) {
+    return false;
+  }
+  const reader = response.body?.getReader();
+  if (!reader) {
+    return false;
+  }
+  while (true) {
+    const { done } = await reader.read();
+    if (done) {
+      break;
+    }
+  }
+  return true;
+}
+
+function shouldSkipPrefetch(map, record, fileIndex) {
+  const entry = map.get(record.infoHash);
+  return Boolean(entry && entry.fileIndex === fileIndex);
+}
+
+async function startHeadPrefetch(record) {
+  const fileIndex = record.selectedFileIndex;
+  const file = record.files?.[fileIndex];
+  if (!file || !(file.length > 0)) {
+    return;
+  }
+  if (record.headPrefetchKey === fileIndex) {
+    return;
+  }
+  if (shouldSkipPrefetch(headPrefetches, record, fileIndex)) {
+    return;
+  }
+  if (isFileComplete(file, effectiveFileProgress(record, record._lastStats))) {
+    record.headPrefetchKey = fileIndex;
+    stopHeadPrefetch(record.infoHash);
+    return;
+  }
+
+  stopHeadPrefetch(record.infoHash);
+  const bytes = Math.min(HEAD_PREFETCH_BYTES, file.length);
+  const client = getClient();
+  const url = client.buildStreamUrl(record.infoHash, fileIndex, file.name);
+  const controller = new AbortController();
+  headPrefetches.set(record.infoHash, { controller, fileIndex });
+
+  try {
+    const ok = await readStreamRange(url, 0, bytes - 1, controller.signal);
+    if (ok) {
+      record.headPrefetchKey = fileIndex;
+    }
+  } catch (error) {
+    if (error?.name !== "AbortError") {
+      // 片头预拉失败不阻断主流程
+    }
+  } finally {
+    const current = headPrefetches.get(record.infoHash);
+    if (current?.controller === controller) {
+      headPrefetches.delete(record.infoHash);
+    }
+  }
 }
 
 async function startTailPrefetch(record) {
-  stopTailPrefetch(record.infoHash);
-  const file = record.files?.[record.selectedFileIndex];
+  const fileIndex = record.selectedFileIndex;
+  const file = record.files?.[fileIndex];
   if (
     !file ||
     !isHtml5Friendly(file.name) ||
@@ -914,45 +1000,57 @@ async function startTailPrefetch(record) {
     record.tailReady = true;
     return;
   }
+  if (shouldSkipPrefetch(tailPrefetches, record, fileIndex)) {
+    return;
+  }
+  if (isFileComplete(file, effectiveFileProgress(record, record._lastStats))) {
+    record.tailReady = true;
+    stopTailPrefetch(record.infoHash);
+    return;
+  }
 
+  stopTailPrefetch(record.infoHash);
   record.tailReady = false;
-  const client = getClient();
   const start = Math.max(0, file.length - TAIL_PREFETCH_BYTES);
-  const url = client.buildStreamUrl(
-    record.infoHash,
-    record.selectedFileIndex,
-    file.name,
-  );
+  const client = getClient();
+  const url = client.buildStreamUrl(record.infoHash, fileIndex, file.name);
   const controller = new AbortController();
-  tailPrefetches.set(record.infoHash, controller);
+  tailPrefetches.set(record.infoHash, { controller, fileIndex });
 
   try {
-    const response = await fetch(url, {
-      headers: { Range: `bytes=${start}-${file.length - 1}` },
-      signal: controller.signal,
-    });
-    if (!response.ok && response.status !== 206) {
-      return;
+    const ok = await readStreamRange(
+      url,
+      start,
+      file.length - 1,
+      controller.signal,
+    );
+    if (ok) {
+      record.tailReady = true;
     }
-    const reader = response.body?.getReader();
-    if (!reader) {
-      return;
-    }
-    while (true) {
-      const { done } = await reader.read();
-      if (done) {
-        break;
-      }
-    }
-    record.tailReady = true;
   } catch (error) {
     if (error?.name !== "AbortError") {
       // 尾部预拉失败不阻断主流程
     }
   } finally {
-    tailPrefetches.delete(record.infoHash);
+    const current = tailPrefetches.get(record.infoHash);
+    if (current?.controller === controller) {
+      tailPrefetches.delete(record.infoHash);
+    }
     pushUpdate();
   }
+}
+
+function startPlayPrefetch(record) {
+  if (
+    !record ||
+    record.userPaused ||
+    (record.needsFilePick && !record.filePickConfirmed) ||
+    queued.has(record.infoHash)
+  ) {
+    return;
+  }
+  void startHeadPrefetch(record);
+  void startTailPrefetch(record);
 }
 
 function buildStaticSnapshot(record) {
@@ -1290,9 +1388,10 @@ async function ensureRecordFiles(record) {
 async function applyPlaybackFile(record, fileIndex) {
   record.selectedFileIndex = fileIndex;
   record.tailReady = !isHtml5Friendly(record.files?.[fileIndex]?.name);
+  record.headPrefetchKey = undefined;
   await ensureRecordFiles(record);
   record._static = null;
-  startTailPrefetch(record);
+  startPlayPrefetch(record);
 }
 
 export async function initEngine({
@@ -1647,7 +1746,7 @@ export async function pauseTorrent(infoHash) {
   if (!record) {
     throw new Error("任务不存在");
   }
-  stopTailPrefetch(record.infoHash);
+  stopPlayPrefetch(record.infoHash);
   pauseAllIncompleteFiles(record);
   record.userPaused = true;
   queued.delete(record.infoHash);
@@ -1779,7 +1878,7 @@ export async function removeTorrent(infoHash, deleteFiles = false) {
   if (!record) {
     return { ok: true };
   }
-  stopTailPrefetch(record.infoHash);
+  stopPlayPrefetch(record.infoHash);
   const client = getClient();
   try {
     if (deleteFiles) {
@@ -1930,7 +2029,7 @@ export async function destroyEngine({ deleteFiles = false } = {}) {
   }
 
   for (const hash of records.keys()) {
-    stopTailPrefetch(hash);
+    stopPlayPrefetch(hash);
   }
 
   // 退出时不要逐个 await HTTP：rqbit 一旦无响应就会把主进程卡死，窗口关掉后进程还在
