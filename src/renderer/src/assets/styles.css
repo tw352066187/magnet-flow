@@ -917,17 +917,19 @@ textarea,
   transition: width 300ms ease;
 }
 
-.progress_limit_mark {
+.progress_hatch {
   position: absolute;
-  top: -3px;
-  bottom: -3px;
-  z-index: 4;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--ink-black);
-  border-radius: 1px;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
   pointer-events: none;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(37, 40, 48, 0.35) 0,
+    rgba(37, 40, 48, 0.35) 1px,
+    transparent 1px,
+    transparent 4px
+  );
 }
 
 .progress_played {

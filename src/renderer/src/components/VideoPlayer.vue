@@ -113,11 +113,14 @@
             class="progress_buffer"
             :style="{ width: `${downloadRatio * 100}%` }"
           />
-          <!-- 可跳转上限刻度 -->
+          <!-- 未下载区间：轨道内斜线底纹 -->
           <span
-            v-if="showSeekLimitMark"
-            class="progress_limit_mark"
-            :style="{ left: `${seekLimitRatio * 100}%` }"
+            v-if="showDownloadHatch"
+            class="progress_hatch"
+            :style="{
+              left: `${downloadRatio * 100}%`,
+              width: `${(1 - downloadRatio) * 100}%`,
+            }"
           />
           <!-- 已播放进度 -->
           <span
@@ -415,14 +418,7 @@ const seekLimitTime = computed(() => {
   );
 });
 
-const seekLimitRatio = computed(() => {
-  if (!Number.isFinite(seekLimitTime.value) || duration.value <= 0) {
-    return 1;
-  }
-  return Math.min(1, Math.max(0, seekLimitTime.value / duration.value));
-});
-
-const showSeekLimitMark = computed(
+const showDownloadHatch = computed(
   () => props.playableKnown && !isFullyDownloaded.value && duration.value > 0,
 );
 
