@@ -47,6 +47,9 @@ jobs:
             Where-Object { $_.FullName -match '[\\/]esbuild[\\/]install\.js$' } |
             ForEach-Object { node $_.FullName }
 
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
       - name: Setup libmpv SDK
         run: pnpm setup:libmpv
 
