@@ -136,7 +136,7 @@ defineExpose({
   align-items: center;
   gap: 8px;
   font-weight: 800;
-  font-size: 14.5px;
+  font-size: 15px;
   color: var(--ink-black);
 }
 
@@ -155,7 +155,7 @@ defineExpose({
 }
 
 .magnet_hint {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-medium);
   font-weight: 600;
 }

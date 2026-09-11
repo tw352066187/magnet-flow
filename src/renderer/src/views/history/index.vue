@@ -107,10 +107,11 @@ import { Message } from "@arco-design/web-vue";
 import { useSettingStore } from "@renderer/stores/setting";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { formatDuration } from "@renderer/utils/format";
-import { openPlayer } from "@renderer/utils/player";
+import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
 
 const settingStore = useSettingStore();
 const torrentStore = useTorrentStore();
+const { addMagnet, goPlay } = usePlayMagnet();
 
 onMounted(async () => {
   await settingStore.refreshHistory();
@@ -132,12 +133,16 @@ async function resume(item) {
   try {
     let task = torrentStore.getTask(item.infoHash);
     if (!task && item.magnetUri) {
-      task = await torrentStore.addMagnet(item.magnetUri);
+      task = await addMagnet(item.magnetUri);
     }
-    if (task?.needsFilePick || task?.status === "metadata" || !task?.ready) {
+    if (!task) {
+      Message.error("无法恢复播放");
+      return;
+    }
+    if (task.needsFilePick || task.status === "metadata" || !task.ready) {
       torrentStore.requestPlayAfterPick(item.infoHash);
       Message.info(
-        task?.needsFilePick
+        task.needsFilePick
           ? task.filePickConfirmed
             ? "请选择要追加的视频"
             : "请选择要下载的视频"
@@ -145,7 +150,7 @@ async function resume(item) {
       );
       return;
     }
-    await openPlayer(item.infoHash, item.fileIndex || 0);
+    await goPlay(task, item.fileIndex || 0);
   } catch (error) {
     Message.error(error.message || "恢复播放失败");
   }

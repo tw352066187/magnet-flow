@@ -32,26 +32,8 @@ export function formatDuration(seconds = 0, forceHours = false) {
   return `${mm}:${ss}`;
 }
 
-export function formatEta(ms = 0) {
-  if (!ms || !Number.isFinite(ms) || ms < 0 || ms === Number.MAX_SAFE_INTEGER) {
-    return "--";
-  }
-  return formatDuration(ms / 1000);
-}
-
 export function formatPercent(progress = 0) {
   return `${Math.min(100, Math.max(0, progress * 100)).toFixed(1)}%`;
-}
-
-export function srtToVtt(srt = "") {
-  const body = srt
-    .replace(/\r+/g, "")
-    .replace(/^\uFEFF/, "")
-    .replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
-  if (body.trim().startsWith("WEBVTT")) {
-    return body;
-  }
-  return `WEBVTT\n\n${body}`;
 }
 
 export const STATUS_TEXT = {

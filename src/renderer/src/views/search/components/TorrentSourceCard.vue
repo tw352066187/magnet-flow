@@ -87,9 +87,9 @@
         <a-button
           size="small"
           class="download_action_btn"
-          :loading="actingHash === torrent.infoHash && actingMode === 'add'"
-          :disabled="Boolean(actingHash)"
-          @click="$emit('add', torrent)"
+          :loading="actingMode === 'add'"
+          :disabled="Boolean(actingMode)"
+          @click="onUseTorrent(false)"
         >
           <template #icon><icon-download /></template>
           加入下载
@@ -98,9 +98,9 @@
           type="primary"
           size="small"
           class="play_action_btn"
-          :loading="actingHash === torrent.infoHash && actingMode === 'play'"
-          :disabled="Boolean(actingHash)"
-          @click="$emit('play', torrent)"
+          :loading="actingMode === 'play'"
+          :disabled="Boolean(actingMode)"
+          @click="onUseTorrent(true)"
         >
           <template #icon><icon-play-arrow /></template>
           立即播放
@@ -111,22 +111,17 @@
 </template>
 
 <script setup>
+import { computed, ref } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { formatBytes } from "@renderer/utils/format";
 import { resolveMagnetUri } from "@renderer/utils/magnet";
+import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
+import { useSettingStore } from "@renderer/stores/setting";
 
-defineProps({
+const props = defineProps({
   torrent: {
     type: Object,
     required: true,
-  },
-  actingHash: {
-    type: String,
-    default: "",
-  },
-  actingMode: {
-    type: String,
-    default: "",
   },
   hideEpisode: {
     type: Boolean,
@@ -134,7 +129,12 @@ defineProps({
   },
 });
 
-defineEmits(["play", "add"]);
+const { addMagnet } = usePlayMagnet();
+const settingStore = useSettingStore();
+const actingMode = ref("");
+const needsApiKey = computed(
+  () => !String(settingStore.settings.torrentClawApiKey || "").trim(),
+);
 
 function formatSize(sizeBytes) {
   const n = Number(sizeBytes);
@@ -190,6 +190,26 @@ function hasChinese(torrent) {
     raw.includes("国配") ||
     raw.includes("简繁");
   return isZh || rawZh;
+}
+
+async function onUseTorrent(playNow) {
+  const magnetUri = resolveMagnetUri(props.torrent);
+  if (!magnetUri) {
+    Message.error(
+      needsApiKey.value
+        ? "未配置 API Key，无法获取磁力链接，请到应用设置中填写"
+        : "该资源没有磁力链接",
+    );
+    return;
+  }
+  actingMode.value = playNow ? "play" : "add";
+  try {
+    await addMagnet(magnetUri, { playNow });
+  } catch (err) {
+    Message.error(err.message || (playNow ? "播放失败" : "添加失败"));
+  } finally {
+    actingMode.value = "";
+  }
 }
 
 async function onCopyMagnet(torrent) {

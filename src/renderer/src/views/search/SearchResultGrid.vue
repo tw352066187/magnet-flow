@@ -1,0 +1,169 @@
+<template>
+  <div class="search_grid_container">
+    <div v-if="loading && !items.length" class="search_grid skeleton_grid">
+      <div v-for="n in 12" :key="n" class="skeleton_ticket">
+        <div class="skeleton_ticket_head" />
+        <div class="skeleton_poster" />
+        <div class="skeleton_tear">
+          <span class="skeleton_tear_line" />
+        </div>
+        <div class="skeleton_meta">
+          <div class="skeleton_line title" />
+          <div class="skeleton_line subtitle" />
+          <div class="skeleton_line barcode" />
+        </div>
+      </div>
+    </div>
+
+    <div v-else-if="!items.length" class="empty_state magnet_box">
+      <div class="empty_tape">NO REELS FOUND / 留白档案</div>
+      <div class="empty_icon_box">
+        <icon-film />
+      </div>
+      <div class="empty_title">未能找到相关胶卷资源</div>
+      <div class="empty_desc">
+        {{
+          emptyText ||
+          "尝试更换更通用的影片译名，或在上方调整类型与清晰度筛选条件。"
+        }}
+      </div>
+      <div class="empty_actions">
+        <a-button
+          type="primary"
+          size="medium"
+          class="empty_btn"
+          @click="$emit('reset')"
+        >
+          <template #icon><icon-refresh /></template>
+          重置筛选并探索热门
+        </a-button>
+      </div>
+    </div>
+
+    <div v-else class="search_grid">
+      <SearchTicketCard
+        v-for="item in items"
+        :key="cardKey(item)"
+        :item="item"
+        @select="$emit('select', $event)"
+      />
+    </div>
+  </div>
+</template>
+
+<script setup>
+import SearchTicketCard from "./components/SearchTicketCard.vue";
+
+defineProps({
+  items: {
+    type: Array,
+    default: () => [],
+  },
+  loading: {
+    type: Boolean,
+    default: false,
+  },
+  emptyText: {
+    type: String,
+    default: "",
+  },
+});
+
+defineEmits(["select", "reset"]);
+
+function cardKey(item) {
+  return `${item.contentType || "movie"}-${item.id || item.tmdbId || item.title}`;
+}
+</script>
+
+<style scoped>
+.search_grid_container {
+  width: 100%;
+}
+
+.search_grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 18px 16px;
+}
+
+.skeleton_grid {
+  pointer-events: none;
+}
+
+.skeleton_ticket {
+  display: flex;
+  flex-direction: column;
+  background: #fdfcf9;
+  border: var(--border-ink);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-comic-sm);
+  overflow: hidden;
+}
+
+.skeleton_ticket_head {
+  height: 22px;
+  background: var(--paper-warm);
+  animation: pulse-paper 1.4s ease-in-out infinite;
+}
+
+.skeleton_poster {
+  width: 100%;
+  aspect-ratio: 2 / 2.85;
+  background: var(--paper-elevated);
+  animation: pulse-paper 1.4s ease-in-out infinite;
+}
+
+.skeleton_tear {
+  position: relative;
+  height: 16px;
+  background: #fdfcf9;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+}
+
+.skeleton_tear_line {
+  flex: 1;
+  border-top: 2px dashed var(--ink-faint);
+}
+
+.skeleton_meta {
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.skeleton_line {
+  height: 11px;
+  border-radius: 3px;
+  background: var(--paper-warm);
+  animation: pulse-paper 1.4s ease-in-out infinite;
+}
+
+.skeleton_line.title {
+  width: 85%;
+  height: 13px;
+}
+
+.skeleton_line.subtitle {
+  width: 50%;
+}
+
+.skeleton_line.barcode {
+  width: 40%;
+  height: 10px;
+  margin-top: 2px;
+}
+
+@keyframes pulse-paper {
+  0%,
+  100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+</style>

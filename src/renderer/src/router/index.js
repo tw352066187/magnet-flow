@@ -1,9 +1,9 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import HomeView from '@renderer/views/HomeView.vue'
-import SearchView from '@renderer/views/SearchView.vue'
-import PlayerView from '@renderer/views/PlayerView.vue'
-import HistoryView from '@renderer/views/HistoryView.vue'
-import SettingView from '@renderer/views/SettingView.vue'
+import HomeView from '@renderer/views/home/index.vue'
+import SearchView from '@renderer/views/search/index.vue'
+import PlayerView from '@renderer/views/player/index.vue'
+import HistoryView from '@renderer/views/history/index.vue'
+import SettingView from '@renderer/views/setting/index.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),

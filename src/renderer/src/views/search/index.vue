@@ -1,0 +1,316 @@
+<template>
+  <section id="search_page_view" class="page_view search_page_view">
+    <Header />
+
+    <div ref="pageBodyRef" class="page_body">
+      <SearchBar />
+
+      <!-- 未配置 API Key 时仍能浏览片源，但磁力字段会被服务端剥离 -->
+      <div v-if="needsApiKey" class="search_error_banner search_key_banner">
+        <icon-exclamation-circle-fill class="error_banner_icon" />
+        <div class="error_banner_content">
+          <div class="error_banner_title">尚未配置 TorrentClaw API Key</div>
+          <div class="error_banner_desc">
+            未填写 Key 时只能看到片源列表，加入下载 /
+            立即播放会提示没有磁力链接。
+          </div>
+        </div>
+        <router-link to="/settings" class="error_retry_btn">
+          去设置
+        </router-link>
+      </div>
+
+      <!-- 异常状态提示条 -->
+      <div v-if="searchStore.error" class="search_error_banner">
+        <icon-exclamation-circle-fill class="error_banner_icon" />
+        <div class="error_banner_content">
+          <div class="error_banner_title">检索遇到问题</div>
+          <div class="error_banner_desc">{{ searchStore.error }}</div>
+        </div>
+        <button type="button" class="error_retry_btn" @click="searchStore.retry()">
+          <icon-refresh /> 重试
+        </button>
+      </div>
+
+      <SearchSectionHead />
+
+      <SearchResultGrid
+        :items="searchStore.visibleItems"
+        :loading="searchStore.gridLoading"
+        :empty-text="emptyText"
+        @select="onSelectCard"
+        @reset="searchStore.backToPopular()"
+      />
+
+      <div
+        v-if="searchStore.mode === 'search' && searchStore.hasMore"
+        class="search_more_section"
+      >
+        <button
+          type="button"
+          class="load_more_reel_btn"
+          :disabled="searchStore.loadingMore"
+          @click="searchStore.loadMore()"
+        >
+          <icon-loading v-if="searchStore.loadingMore" spin />
+          <icon-arrow-down v-else />
+          <span>
+            {{
+              searchStore.loadingMore
+                ? "正在调度下一卷档案..."
+                : `翻阅更多结果 (已加载 ${searchStore.results.length} / ${searchStore.total})`
+            }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 选源抽屉：点卡片补详情后打开 -->
+    <TorrentPickDrawer
+      v-model:visible="drawerVisible"
+      popup-container="#search_page_view"
+      :item="selectedItem"
+      :loading="loadingDetail"
+    />
+  </section>
+</template>
+
+<script setup>
+import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import { Message } from "@arco-design/web-vue";
+import Header from "./Header.vue";
+import SearchBar from "./SearchBar.vue";
+import SearchSectionHead from "./SearchSectionHead.vue";
+import SearchResultGrid from "./SearchResultGrid.vue";
+import TorrentPickDrawer from "./TorrentPickDrawer.vue";
+import { useSearchStore } from "@renderer/stores/search";
+import { useSettingStore } from "@renderer/stores/setting";
+
+defineOptions({
+  name: "SearchView",
+});
+
+const settingStore = useSettingStore();
+const searchStore = useSearchStore();
+
+const needsApiKey = computed(
+  () => !String(settingStore.settings.torrentClawApiKey || "").trim(),
+);
+
+const loadingDetail = ref(false);
+const drawerVisible = ref(false);
+const selectedItem = ref(null);
+const pageBodyRef = ref(null);
+
+const emptyText = computed(() => {
+  if (searchStore.error) {
+    return "网络连接失败或响应超时，请检查网络设置或稍后重试。";
+  }
+  return searchStore.mode === "search"
+    ? "未能检索到符合条件的磁力资源，请尝试精简关键词或调整清晰度筛选。"
+    : "暂未获取到热门影视列表，请点击右上角刷新重试。";
+});
+
+function buildDetailParams(item) {
+  const isShow = item.contentType === "show";
+  const hasExactId = Boolean(item.tmdbId || item.imdbId);
+  const params = {
+    locale: "zh",
+    availability: "available",
+    limit: isShow && hasExactId ? 1 : 15,
+  };
+  if (isShow && hasExactId) {
+    params.include = "episodes";
+  }
+  if (item.tmdbId) {
+    params.tmdbid = item.tmdbId;
+  } else if (item.imdbId) {
+    params.imdbid = item.imdbId;
+  } else {
+    params.q = item.title;
+    if (item.contentType) {
+      params.type = item.contentType;
+    }
+    if (item.year) {
+      params.year_min = item.year;
+      params.year_max = item.year;
+    }
+  }
+  if (searchStore.quality && !(isShow && hasExactId)) {
+    params.quality = searchStore.quality;
+  }
+  return params;
+}
+
+async function onSelectCard(item) {
+  const isShow = item.contentType === "show";
+  // 剧集必须补拉季/集目录；电影若已带种子可直接打开
+  if (!isShow && item.torrents?.length) {
+    selectedItem.value = item;
+    drawerVisible.value = true;
+    return;
+  }
+
+  loadingDetail.value = true;
+  selectedItem.value = { ...item, torrents: item.torrents || [] };
+  drawerVisible.value = true;
+  try {
+    const data = await window.magnetAPI.search(buildDetailParams(item));
+    const match =
+      (data.results || []).find((row) => row.id === item.id) ||
+      data.results?.[0];
+    selectedItem.value = match
+      ? { ...item, ...match }
+      : { ...item, torrents: item.torrents || [] };
+  } catch (err) {
+    Message.error(err.message || "获取磁力失败");
+    selectedItem.value = { ...item, torrents: item.torrents || [] };
+  } finally {
+    loadingDetail.value = false;
+  }
+}
+
+function saveScroll() {
+  if (pageBodyRef.value) {
+    searchStore.scrollTop = pageBodyRef.value.scrollTop;
+  }
+}
+
+function restoreScroll() {
+  requestAnimationFrame(() => {
+    if (pageBodyRef.value) {
+      pageBodyRef.value.scrollTop = searchStore.scrollTop;
+    }
+  });
+}
+
+onMounted(() => {
+  if (searchStore.hasCachedList()) {
+    restoreScroll();
+    return;
+  }
+  if (searchStore.mode === "popular") {
+    searchStore.loadPopular();
+  }
+});
+
+onActivated(() => {
+  restoreScroll();
+});
+
+onDeactivated(() => {
+  saveScroll();
+});
+</script>
+
+<style scoped>
+.search_page_view {
+  position: relative;
+  overflow: hidden;
+}
+
+.search_page_view :deep(.page_body) {
+  isolation: isolate;
+}
+
+.search_error_banner {
+  margin: -8px 0 18px;
+  padding: 12px 16px;
+  border: var(--border-ink-thick);
+  border-radius: var(--radius-md);
+  background: #fffbeb;
+  box-shadow: var(--shadow-comic-sm);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.error_banner_icon {
+  font-size: 20px;
+  color: #b45309;
+  flex-shrink: 0;
+}
+
+.error_banner_content {
+  flex: 1;
+  min-width: 0;
+}
+
+.error_banner_title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #92400e;
+}
+
+.error_banner_desc {
+  font-size: 12px;
+  color: #78350f;
+  margin-top: 2px;
+}
+
+.search_key_banner {
+  margin-top: 16px;
+}
+
+.error_retry_btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  border: 1.5px solid #92400e;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+
+.error_retry_btn:hover {
+  background: #fef3c7;
+}
+
+.search_more_section {
+  display: flex;
+  justify-content: center;
+  margin-top: 26px;
+  padding-bottom: 10px;
+}
+
+.load_more_reel_btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 24px;
+  border: var(--border-ink-thick);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+  color: var(--ink-black);
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: var(--shadow-comic-sm);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow 180ms ease,
+    background var(--transition-fast);
+}
+
+.load_more_reel_btn:hover:not(:disabled) {
+  background: var(--paper-warm);
+  box-shadow: var(--shadow-comic);
+}
+
+.load_more_reel_btn:active:not(:disabled) {
+  box-shadow: var(--shadow-comic-press);
+}
+
+.load_more_reel_btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+</style>

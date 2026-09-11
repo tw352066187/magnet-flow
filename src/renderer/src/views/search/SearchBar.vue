@@ -150,30 +150,21 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { storeToRefs } from "pinia";
 import {
   pickSuggestionDisplayTitle,
   pickSuggestionSearchQuery,
 } from "@renderer/utils/torrentclawQuery";
+import { useSearchStore } from "@renderer/stores/search";
 
-const query = defineModel("query", { type: String, default: "" });
-const type = defineModel("type", { type: String, default: "" });
-const quality = defineModel("quality", { type: String, default: "" });
-
-const props = defineProps({
-  searching: {
-    type: Boolean,
-    default: false,
-  },
-  suggestions: {
-    type: Array,
-    default: () => [],
-  },
-});
-
-const emit = defineEmits(["search", "suggest"]);
+const searchStore = useSearchStore();
+const { query, type, quality, searching } = storeToRefs(searchStore);
 
 const inputRef = ref(null);
 const suggestOpen = ref(false);
+const suggestions = ref([]);
+let suggestTimer = null;
+let suggestSeq = 0;
 
 const typeOptions = [
   { label: "全部", value: "all" },
@@ -198,7 +189,7 @@ const quickSearchTags = [
 ];
 
 const suggestionOptions = computed(() =>
-  (props.suggestions || []).map((item) => ({
+  (suggestions.value || []).map((item) => ({
     id: item.id,
     value: item.title,
     title: item.title,
@@ -231,7 +222,33 @@ function closeSuggest() {
 
 function clearSuggestResults() {
   closeSuggest();
-  emit("suggest", "");
+  suggestSeq += 1;
+  suggestions.value = [];
+}
+
+function onSuggest(keyword) {
+  clearTimeout(suggestTimer);
+  if (!keyword || keyword.length < 2) {
+    clearSuggestResults();
+    return;
+  }
+  const seq = ++suggestSeq;
+  suggestTimer = setTimeout(async () => {
+    try {
+      const data = await window.magnetAPI.autocomplete({
+        q: keyword,
+        locale: "zh",
+      });
+      if (seq !== suggestSeq) {
+        return;
+      }
+      suggestions.value = data.suggestions || [];
+    } catch {
+      if (seq === suggestSeq) {
+        suggestions.value = [];
+      }
+    }
+  }, 280);
 }
 
 function onQueryInput() {
@@ -241,7 +258,7 @@ function onQueryInput() {
     return;
   }
   suggestOpen.value = true;
-  emit("suggest", keyword);
+  onSuggest(keyword);
 }
 
 function onInputFocus() {
@@ -264,17 +281,18 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocumentPointerDown);
+  clearTimeout(suggestTimer);
 });
 
 function onSubmit() {
   clearSuggestResults();
-  emit("search");
+  searchStore.runSearch();
 }
 
 function onClearInput() {
   query.value = "";
   clearSuggestResults();
-  emit("search");
+  searchStore.runSearch();
   inputRef.value?.focus();
 }
 
@@ -283,7 +301,7 @@ function onResetAll() {
   type.value = "";
   quality.value = "";
   clearSuggestResults();
-  emit("search");
+  searchStore.runSearch();
   inputRef.value?.focus();
 }
 
@@ -293,7 +311,7 @@ function onSelectSuggestion(item) {
     type.value = item.contentType;
   }
   clearSuggestResults();
-  emit("search", { q: pickSuggestionSearchQuery(item) });
+  searchStore.runSearch({ overrideQ: pickSuggestionSearchQuery(item) });
 }
 
 function onQuickTag(tag) {
@@ -302,17 +320,17 @@ function onQuickTag(tag) {
     type.value = tag.type;
   }
   clearSuggestResults();
-  emit("search");
+  searchStore.runSearch();
 }
 
 function onTypeFilter(value) {
   type.value = value === "all" ? "" : value;
-  emit("search");
+  searchStore.runSearch();
 }
 
 function onQualityFilter(value) {
   quality.value = value === "any" ? "" : value;
-  emit("search");
+  searchStore.runSearch();
 }
 </script>
 
@@ -338,7 +356,7 @@ function onQualityFilter(value) {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--ink-black);
 }
@@ -371,7 +389,7 @@ function onQualityFilter(value) {
 }
 
 .quick_tags_label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink-medium);
   margin-right: 2px;
@@ -521,7 +539,6 @@ function onQualityFilter(value) {
 }
 
 .vintage_search_btn:active:not(:disabled) {
-  transform: translateY(1px);
   box-shadow: var(--shadow-comic-press);
 }
 
@@ -577,7 +594,7 @@ function onQualityFilter(value) {
 }
 
 .suggest_title {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 800;
   color: var(--ink-black);
   white-space: nowrap;
@@ -592,7 +609,7 @@ function onQualityFilter(value) {
 }
 
 .suggest_badge {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 900;
   padding: 1px 6px;
   border-radius: var(--radius-sm);
@@ -674,7 +691,7 @@ function onQualityFilter(value) {
 }
 
 .filter_hint {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--ink-medium);
   margin-left: auto;

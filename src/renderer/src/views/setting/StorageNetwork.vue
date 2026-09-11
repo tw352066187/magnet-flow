@@ -1,0 +1,300 @@
+<template>
+  <div class="setting_card">
+    <div class="setting_section_title">
+      <icon-storage />
+      <span>存储与网络</span>
+    </div>
+
+    <div class="setting_row">
+      <div>
+        <div class="setting_label">下载保存目录</div>
+        <div class="setting_desc">
+          {{ settingStore.settings.downloadPath || "未指定目录" }}
+        </div>
+      </div>
+      <div class="setting_row_actions">
+        <a-button
+          size="medium"
+          :disabled="!settingStore.settings.downloadPath"
+          @click="onOpenDownloadDir"
+        >
+          <template #icon><icon-launch /></template>
+          打开目录
+        </a-button>
+        <a-button size="medium" @click="settingStore.selectDownloadDir()">
+          <template #icon><icon-folder /></template>
+          更改目录
+        </a-button>
+      </div>
+    </div>
+
+    <div class="setting_row">
+      <div>
+        <div class="setting_label">上传速率限制</div>
+        <div class="setting_desc">
+          限制 P2P 上行带宽占用，设为 0 表示不限速（默认 1 MB/s）
+        </div>
+      </div>
+      <a-input-number
+        :model-value="
+          Math.round((settingStore.settings.uploadLimit || 0) / 1024)
+        "
+        :min="0"
+        :max="102400"
+        :step="64"
+        size="medium"
+        class="setting_number_input"
+        @change="onUploadLimit"
+      >
+        <template #suffix>KB/s</template>
+      </a-input-number>
+    </div>
+
+    <div class="setting_row">
+      <div>
+        <div class="setting_label">下载速率限制</div>
+        <div class="setting_desc">限制 P2P 下行带宽占用，设为 0 表示不限速</div>
+      </div>
+      <a-input-number
+        :model-value="
+          settingStore.settings.downloadLimit > 0
+            ? Math.round(settingStore.settings.downloadLimit / 1024)
+            : 0
+        "
+        :min="0"
+        :max="102400"
+        :step="64"
+        size="medium"
+        class="setting_number_input"
+        @change="onDownloadLimit"
+      >
+        <template #suffix>KB/s</template>
+      </a-input-number>
+    </div>
+
+    <div class="setting_row">
+      <div>
+        <div class="setting_label">同时下载任务数</div>
+        <div class="setting_desc">
+          超出数量的任务将排队等待，有空闲名额后自动开始（默认 3，最多 10）
+        </div>
+      </div>
+      <a-input-number
+        :model-value="settingStore.settings.maxConcurrentDownloads || 3"
+        :min="1"
+        :max="10"
+        :step="1"
+        :precision="0"
+        size="medium"
+        class="setting_number_input"
+        @change="onMaxConcurrentDownloads"
+      />
+    </div>
+
+    <div class="setting_row">
+      <div>
+        <div class="setting_label">BT 监听端口</div>
+        <div class="setting_desc">
+          固定端口有助于 UPnP 映射与被动入站连接（默认 4240）
+        </div>
+      </div>
+      <a-input-number
+        :model-value="settingStore.settings.listenPort || 4240"
+        :min="1024"
+        :max="65535"
+        :step="1"
+        size="medium"
+        class="setting_number_input"
+        @change="onListenPort"
+      />
+    </div>
+
+    <div class="setting_row">
+      <div>
+        <div class="setting_label">SOCKS5 代理</div>
+        <div class="setting_desc">
+          留空则自动检测 Clash / 系统代理；手动填写可覆盖自动检测
+        </div>
+      </div>
+      <a-input
+        v-model="socksProxyDraft"
+        placeholder="留空自动检测"
+        allow-clear
+        size="medium"
+        class="setting_proxy_input"
+        @change="onSocksProxy"
+      />
+    </div>
+
+    <div class="setting_row">
+      <div>
+        <div class="setting_label">TorrentClaw API Key</div>
+        <div class="setting_desc">
+          未配置时只能浏览片源，无法获取磁力。保存在本机，可在 torrentclaw.com
+          注册免费获取
+        </div>
+      </div>
+      <a-input-password
+        v-model="apiKeyDraft"
+        placeholder="tc_ 开头的 API Key"
+        allow-clear
+        size="medium"
+        class="setting_key_input"
+        :input-attrs="{ autocomplete: 'off', spellcheck: false }"
+        @change="onApiKey"
+      />
+    </div>
+
+    <div class="setting_row">
+      <div>
+        <div class="setting_label">退出应用时清理临时缓存</div>
+        <div class="setting_desc">
+          适合仅在线观看、不需要保留已下载视频文件的场景
+        </div>
+      </div>
+      <a-switch
+        :model-value="settingStore.settings.deleteOnExit"
+        type="round"
+        @change="(value) => settingStore.update({ deleteOnExit: value })"
+      />
+    </div>
+
+    <div class="setting_row">
+      <div>
+        <div class="setting_label">重置下载引擎会话</div>
+        <div class="setting_desc">
+          卸载重装不会清理这份本地缓存。若所有磁力都提示「没有可识别的视频文件」，可在此重建会话
+        </div>
+      </div>
+      <a-button
+        size="medium"
+        :loading="resettingSession"
+        :disabled="resettingSession"
+        @click="onResetEngineSession"
+      >
+        <template #icon><icon-refresh /></template>
+        重置会话
+      </a-button>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { onUnmounted, ref, watch } from "vue";
+import { Message, Modal } from "@arco-design/web-vue";
+import { useSettingStore } from "@renderer/stores/setting";
+
+const settingStore = useSettingStore();
+const resettingSession = ref(false);
+const socksProxyDraft = ref("");
+const apiKeyDraft = ref("");
+
+watch(
+  () => settingStore.settings.socksProxy,
+  (value) => {
+    socksProxyDraft.value = value || "";
+  },
+  { immediate: true },
+);
+
+watch(
+  () => settingStore.settings.torrentClawApiKey,
+  (value) => {
+    apiKeyDraft.value = value || "";
+  },
+  { immediate: true },
+);
+
+function persistDrafts() {
+  const socksProxy = String(socksProxyDraft.value || "").trim();
+  const torrentClawApiKey = String(apiKeyDraft.value || "").trim();
+  const current = settingStore.settings;
+  if (
+    socksProxy === (current.socksProxy || "") &&
+    torrentClawApiKey === (current.torrentClawApiKey || "")
+  ) {
+    return;
+  }
+  settingStore.update({ socksProxy, torrentClawApiKey });
+}
+
+function onUploadLimit(kb) {
+  settingStore.update({ uploadLimit: Number(kb) * 1024 });
+}
+
+function onDownloadLimit(kb) {
+  const value = Number(kb);
+  settingStore.update({ downloadLimit: value > 0 ? value * 1024 : -1 });
+}
+
+function onMaxConcurrentDownloads(value) {
+  const n = Math.min(10, Math.max(1, Math.round(Number(value) || 3)));
+  settingStore.update({ maxConcurrentDownloads: n });
+}
+
+function onListenPort(port) {
+  settingStore.update({ listenPort: Number(port) || 4240 });
+}
+
+function onSocksProxy(value) {
+  socksProxyDraft.value = String(value || "");
+  settingStore.update({ socksProxy: String(value || "").trim() });
+}
+
+function onApiKey(value) {
+  apiKeyDraft.value = String(value || "");
+  settingStore.update({ torrentClawApiKey: String(value || "").trim() });
+}
+
+onUnmounted(() => {
+  persistDrafts();
+});
+
+async function onOpenDownloadDir() {
+  try {
+    await settingStore.openDownloadDir();
+  } catch (error) {
+    Message.error(error.message || "打开目录失败");
+  }
+}
+
+async function onResetEngineSession() {
+  Modal.confirm({
+    title: "重置下载引擎会话？",
+    content:
+      "将清除本地种子会话缓存并重新解析任务。当前播放会中断，已下载的视频文件不会删除。",
+    okText: "重置",
+    cancelText: "取消",
+    onOk: async () => {
+      resettingSession.value = true;
+      try {
+        await settingStore.resetEngineSession();
+        Message.success("引擎会话已重置，正在重新获取元数据");
+      } catch (error) {
+        Message.error(error.message || "重置失败");
+        throw error;
+      } finally {
+        resettingSession.value = false;
+      }
+    },
+  });
+}
+</script>
+
+<style scoped>
+.setting_row_actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.setting_number_input {
+  width: 170px;
+}
+
+.setting_proxy_input,
+.setting_key_input {
+  width: 280px;
+}
+</style>

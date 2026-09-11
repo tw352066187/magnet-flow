@@ -1,283 +1,3 @@
-<template>
-  <div
-    ref="shellRef"
-    class="video_shell"
-    :class="{ is_cursor_hidden: !controlsVisible && !paused }"
-    @mousemove="handleMouseMove"
-    @mouseleave="handleMouseLeave"
-    @click="handleShellClick"
-    @dblclick="toggleFullscreen"
-  >
-    <mpv-video
-      ref="mpvRef"
-      class="mpv_surface"
-      render-mode="shared-texture"
-      volume="80"
-      @mpv-state="onState"
-      @mpv-error="onMpvError"
-    />
-
-    <!-- 中央交互反馈 HUD 动效（暂停时常驻，其他操作反馈时临时显示） -->
-    <div
-      class="video_hud"
-      :class="{
-        is_active: hudVisible && !buffering && !failed,
-        is_paused: isHudPausedPermanent && !buffering && !failed,
-      }"
-      @click.stop="onHudClick"
-    >
-      <div class="video_hud_halo" />
-      <div class="video_hud_icon_wrap">
-        <component
-          :is="hudIcon"
-          class="video_hud_icon"
-          :class="{
-            is_play_icon: hudIcon === IconPlayArrow || hudText === '播放',
-          }"
-        />
-      </div>
-      <div class="video_hud_text">{{ hudText }}</div>
-    </div>
-
-    <!-- 缓冲等待层 -->
-    <div v-if="buffering && !failed" class="video_overlay">
-      <div class="video_overlay_center">
-        <div class="glow_spinner_wrap">
-          <div class="glow_spinner_ring" />
-          <div class="glow_spinner_core">
-            <icon-play-circle-fill class="glow_spinner_icon" />
-          </div>
-        </div>
-        <div class="overlay_title_group">
-          <div class="overlay_title">加载中…</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 播放失败/外部播放回退提示 -->
-    <div v-if="failed" class="video_overlay" style="pointer-events: auto">
-      <div class="video_overlay_center">
-        <icon-exclamation-circle-fill
-          :style="{ fontSize: '36px', color: 'var(--danger)' }"
-        />
-        <div style="font-size: 15px; font-weight: 600">
-          内置播放内核起播失败
-        </div>
-        <div style="font-size: 13px; color: var(--text-dim); line-height: 1.5">
-          {{
-            errorMessage ||
-            "当前格式可能需要特定解码配置，推荐使用外部专业播放器播放。"
-          }}
-        </div>
-        <a-button
-          type="primary"
-          size="medium"
-          style="margin-top: 6px"
-          @click="$emit('fallback')"
-        >
-          <template #icon><icon-desktop /></template>
-          用外部播放器打开
-        </a-button>
-      </div>
-    </div>
-
-    <!-- 底部控制栏浮层 -->
-    <div
-      class="video_controls_container"
-      :class="{ is_hidden: !controlsVisible && !paused }"
-      @click.stop
-      @mouseenter="onControlsEnter"
-      @mouseleave="onControlsLeave"
-    >
-      <!-- 悬停/拖拽进度条 -->
-      <div
-        ref="progressAreaRef"
-        class="progress_area"
-        @mousemove="onProgressHover"
-        @mouseleave="hoverTime = null"
-        @mousedown="startProgressSeek"
-      >
-        <!-- 进度条悬浮时间提示 -->
-        <div
-          v-if="hoverTime !== null"
-          class="progress_hover_time"
-          :style="{ left: `${hoverRatio * 100}%` }"
-        >
-          {{ formatDuration(hoverTime, hasHours) }}
-        </div>
-
-        <div class="progress_track">
-          <!-- 真实连续下载进度 -->
-          <span
-            v-if="downloadRatio > 0"
-            class="progress_buffer"
-            :style="{ width: `${downloadRatio * 100}%` }"
-          />
-          <!-- 未下载区间：轨道内斜线底纹 -->
-          <span
-            v-if="showDownloadHatch"
-            class="progress_hatch"
-            :style="{
-              left: `${downloadRatio * 100}%`,
-              width: `${(1 - downloadRatio) * 100}%`,
-            }"
-          />
-          <!-- 已播放进度 -->
-          <span
-            class="progress_played"
-            :style="{ width: `${playedRatio * 100}%` }"
-          />
-          <!-- 进度滑块圆点 -->
-          <span
-            class="progress_thumb"
-            :style="{ left: `${playedRatio * 100}%` }"
-          />
-        </div>
-      </div>
-
-      <!-- 控制按键栏 -->
-      <div class="control_row">
-        <div class="control_group_left">
-          <!-- 播放 / 暂停 -->
-          <a-tooltip
-            :content="paused ? '播放 (Space)' : '暂停 (Space)'"
-            position="top"
-            :popup-container="shellRef"
-          >
-            <button class="control_btn" @click="togglePlay">
-              <icon-play-arrow v-if="paused" :style="{ fontSize: '20px' }" />
-              <icon-pause v-else :style="{ fontSize: '20px' }" />
-            </button>
-          </a-tooltip>
-
-          <!-- 快退 10s -->
-          <a-tooltip
-            content="快退 10s (←)"
-            position="top"
-            :popup-container="shellRef"
-          >
-            <button class="control_btn" @click="seekDelta(-10)">
-              <icon-backward :style="{ fontSize: '18px' }" />
-            </button>
-          </a-tooltip>
-
-          <!-- 快进 10s -->
-          <a-tooltip
-            content="快进 10s (→)"
-            position="top"
-            :popup-container="shellRef"
-          >
-            <button class="control_btn" @click="seekDelta(10)">
-              <icon-forward :style="{ fontSize: '18px' }" />
-            </button>
-          </a-tooltip>
-
-          <!-- 时间显示（严格锁死定宽与等宽数字，彻底避免时间变动引发音量等控件抖动） -->
-          <div class="control_time" :class="{ has_hours: hasHours }">
-            <span class="control_time_current">{{
-              formatDuration(currentTime, hasHours)
-            }}</span>
-            <span class="control_time_sep">/</span>
-            <span class="control_time_total">{{
-              formatDuration(duration, hasHours)
-            }}</span>
-          </div>
-
-          <!-- 分隔线 -->
-          <div class="control_divider" />
-
-          <!-- 音量控制 -->
-          <div class="volume_wrap" @wheel.prevent="onVolumeWheel">
-            <a-tooltip
-              :content="isMuted ? '取消静音 (M)' : '静音 (M)'"
-              position="top"
-              :popup-container="shellRef"
-            >
-              <button class="control_btn" @click="toggleMute">
-                <icon-mute-fill
-                  v-if="isMuted || volume === 0"
-                  :style="{ fontSize: '18px' }"
-                />
-                <icon-sound-fill v-else :style="{ fontSize: '18px' }" />
-              </button>
-            </a-tooltip>
-
-            <div
-              ref="volumeSliderRef"
-              class="volume_slider_box"
-              @mousedown="startVolumeSeek"
-            >
-              <div class="volume_track">
-                <span
-                  class="volume_fill"
-                  :style="{ width: `${displayVolumeRatio * 100}%` }"
-                />
-                <span
-                  class="volume_thumb"
-                  :style="{ left: `${displayVolumeRatio * 100}%` }"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="control_group_right">
-          <div class="extra_controls">
-            <slot
-              name="extra-controls"
-              :on-menu-visible-change="onMenuVisibleChange"
-              :popup-container="shellRef"
-            />
-          </div>
-
-          <!-- 播放倍速 -->
-          <a-dropdown
-            trigger="click"
-            position="top"
-            :popup-container="shellRef"
-            @select="setPlaybackRate"
-            @popup-visible-change="onMenuVisibleChange"
-          >
-            <button class="control_btn speed_btn" type="button">
-              {{ playbackRate }}x
-            </button>
-            <template #content>
-              <a-doption
-                v-for="rate in SPEED_OPTIONS"
-                :key="rate"
-                :value="rate"
-                :class="{ is_active_rate: rate === playbackRate }"
-              >
-                {{ rate }}x
-              </a-doption>
-            </template>
-          </a-dropdown>
-
-          <!-- 全屏切换 -->
-          <a-tooltip
-            :content="isFullscreen ? '退出全屏 (F)' : '全屏 (F)'"
-            position="top"
-            :popup-container="shellRef"
-          >
-            <button
-              class="control_btn"
-              type="button"
-              @click="onFullscreenClick"
-            >
-              <icon-fullscreen-exit
-                v-if="isFullscreen"
-                :style="{ fontSize: '18px' }"
-              />
-              <icon-fullscreen v-else :style="{ fontSize: '18px' }" />
-            </button>
-          </a-tooltip>
-        </div>
-      </div>
-    </div>
-  </div>
-</template>
-
-<script setup>
 import {
   computed,
   nextTick,
@@ -287,42 +7,18 @@ import {
   shallowRef,
   watch,
 } from "vue";
-import { formatDuration } from "@renderer/utils/format";
 import { parseEmbeddedSubtitleTracks } from "@renderer/utils/subtitle";
 import {
   IconBackward,
-  IconDesktop,
   IconExclamationCircleFill,
   IconForward,
-  IconFullscreen,
-  IconFullscreenExit,
   IconMuteFill,
   IconPause,
   IconPlayArrow,
   IconSoundFill,
 } from "@arco-design/web-vue/es/icon";
 
-const props = defineProps({
-  src: {
-    type: String,
-    default: "",
-  },
-  startTime: {
-    type: Number,
-    default: 0,
-  },
-  playableRatio: {
-    type: Number,
-    default: 0,
-  },
-  playableKnown: {
-    type: Boolean,
-    default: false,
-  },
-});
-
-const emit = defineEmits(["time", "fallback", "duration", "cache-duration"]);
-
+export function useMpvPlayback(props, emit) {
 const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 const SEEK_SAFETY_SECONDS = 10;
 const SEEK_WATCHDOG_MS = 20000;
@@ -332,8 +28,6 @@ const NEAR_END_SECONDS = 5;
 
 const mpvRef = ref(null);
 const shellRef = ref(null);
-const progressAreaRef = ref(null);
-const volumeSliderRef = ref(null);
 
 const paused = ref(true);
 const buffering = ref(true);
@@ -479,8 +173,7 @@ function maybeClearBuffering(fromTimeAdvance = false) {
 async function pollCacheState() {
   const seconds = await readCacheDuration();
   cacheAhead.value = seconds;
-  emit("cache-duration", seconds);
-  const waiting = await readPausedForCache();
+    const waiting = await readPausedForCache();
   if (waiting == null) {
     return;
   }
@@ -759,8 +452,7 @@ function onState(event) {
     maybeClearBuffering();
     readCacheDuration().then((seconds) => {
       cacheAhead.value = seconds;
-      emit("cache-duration", seconds);
-    });
+          });
   } else if (state.status === "Paused") {
     // libmpv 打开文件时默认 pause=yes，起播过程中的暂停事件要忽略
     if (expectingPlay || pausedForCache.value) {
@@ -847,10 +539,11 @@ function seekDelta(seconds) {
 }
 
 function onProgressHover(event) {
-  if (!progressAreaRef.value || !duration.value) {
+  const area = event.currentTarget;
+  if (!area || !duration.value) {
     return;
   }
-  const rect = progressAreaRef.value.getBoundingClientRect();
+  const rect = area.getBoundingClientRect();
   const ratio = Math.min(
     1,
     Math.max(0, (event.clientX - rect.left) / rect.width),
@@ -860,11 +553,12 @@ function onProgressHover(event) {
 }
 
 function startProgressSeek(event) {
-  if (!duration.value || !progressAreaRef.value) {
+  const area = event.currentTarget;
+  if (!duration.value || !area) {
     return;
   }
   isDraggingSeek = true;
-  const rect = progressAreaRef.value.getBoundingClientRect();
+  const rect = area.getBoundingClientRect();
   const ratioFromEvent = (clientX) =>
     Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
 
@@ -908,10 +602,11 @@ function onVolumeChange(val) {
 }
 
 function startVolumeSeek(event) {
-  if (!volumeSliderRef.value) {
+  const slider = event.currentTarget;
+  if (!slider) {
     return;
   }
-  const rect = volumeSliderRef.value.getBoundingClientRect();
+  const rect = slider.getBoundingClientRect();
   const calculateVolume = (clientX) => {
     const ratio = (clientX - rect.left) / rect.width;
     return Math.min(1, Math.max(0, ratio));
@@ -1183,63 +878,57 @@ onUnmounted(() => {
   destroy();
 });
 
-defineExpose({
-  getCurrentTime: () => currentTime.value || playerEl()?.currentTime || 0,
-  getDuration: () => duration.value || playerEl()?.duration || 0,
-  getCacheDuration: readCacheDuration,
-  setPlaybackRate,
-  getEmbeddedSubtitleTracks,
-  applySubtitleOption,
-  destroy,
-});
-</script>
 
-<style scoped>
-.video_shell.is_cursor_hidden {
-  cursor: none;
+  return {
+    SPEED_OPTIONS,
+    mpvRef,
+    shellRef,
+    paused,
+    buffering,
+    failed,
+    errorMessage,
+    currentTime,
+    duration,
+    hasHours,
+    volume,
+    playbackRate,
+    isMuted,
+    isFullscreen,
+    controlsVisible,
+    displayVolumeRatio,
+    hoverTime,
+    hoverRatio,
+    hudVisible,
+    hudIcon,
+    hudText,
+    isHudPausedPermanent,
+    playedRatio,
+    downloadRatio,
+    showDownloadHatch,
+    onState,
+    onMpvError,
+    onHudClick,
+    handleMouseMove,
+    handleMouseLeave,
+    handleShellClick,
+    toggleFullscreen,
+    togglePlay,
+    seekDelta,
+    onProgressHover,
+    startProgressSeek,
+    onVolumeWheel,
+    toggleMute,
+    startVolumeSeek,
+    setPlaybackRate,
+    onMenuVisibleChange,
+    onControlsEnter,
+    onControlsLeave,
+    onFullscreenClick,
+    getEmbeddedSubtitleTracks,
+    applySubtitleOption,
+    destroy,
+    readCacheDuration,
+    getCurrentTime: () => currentTime.value || playerEl()?.currentTime || 0,
+    getDuration: () => duration.value || playerEl()?.duration || 0,
+  };
 }
-
-.control_btn:focus,
-.control_btn:focus-visible,
-.control_btn:active {
-  outline: none;
-}
-
-:deep(.arco-trigger),
-:deep(.arco-tooltip) {
-  outline: none;
-}
-
-.speed_btn {
-  min-width: 44px;
-  font-size: 12px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-.extra_controls {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.extra_controls:empty {
-  display: none;
-}
-
-.extra_controls :slotted(.extra_ctrl_btn) {
-  min-width: 44px;
-  max-width: 132px;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 6px 8px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-:deep(.is_active_rate) {
-  color: var(--accent);
-  font-weight: 600;
-}
-</style>

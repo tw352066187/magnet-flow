@@ -4,11 +4,6 @@ export function isValidMagnet(value = "") {
   return MAGNET_RE.test(value.trim());
 }
 
-export function parseInfoHash(magnetUri = "") {
-  const match = magnetUri.match(/xt=urn:btih:([a-zA-Z0-9]+)/i);
-  return match ? match[1].toLowerCase() : "";
-}
-
 /** 从片源对象解析磁力：优先 magnetUrl，否则用 infoHash 拼装 */
 export function resolveMagnetUri(torrent) {
   const direct = String(torrent?.magnetUrl || torrent?.magnet || "").trim();

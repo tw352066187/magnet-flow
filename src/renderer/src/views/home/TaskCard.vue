@@ -94,7 +94,7 @@
           size="mini"
           type="outline"
           class="task_retry_btn"
-          @click="$emit('retry', task)"
+          @click="onRetry"
         >
           重试
         </a-button>
@@ -134,7 +134,7 @@
             type="button"
             class="task_file_play"
             :disabled="!task.ready"
-            @click.stop="$emit('play', task, file.index)"
+            @click.stop="onPlay(file.index)"
           >
             <icon-play-arrow />
             播放
@@ -144,7 +144,7 @@
             ok-text="删除"
             cancel-text="取消"
             type="warning"
-            @ok="$emit('remove-file', task, file.index)"
+            @ok="onRemoveFile(file.index)"
           >
             <button type="button" class="task_file_delete" @click.stop>
               <icon-delete />
@@ -162,7 +162,7 @@
         size="medium"
         class="task_btn_play"
         :disabled="!task.ready"
-        @click="$emit('play', task)"
+        @click="onPlay()"
       >
         <template #icon><icon-play-arrow /></template>
         播放
@@ -173,7 +173,7 @@
         v-if="task.status === 'done'"
         size="medium"
         class="task_btn_secondary"
-        @click="$emit('open-external', task)"
+        @click="onOpenExternal"
       >
         <template #icon><icon-desktop /></template>
         打开
@@ -192,7 +192,7 @@
         v-else-if="task.status === 'error'"
         size="medium"
         class="task_btn_secondary"
-        @click="$emit('retry', task)"
+        @click="onRetry"
       >
         <template #icon><icon-refresh /></template>
         重试
@@ -202,7 +202,7 @@
         v-else-if="showTaskResume"
         size="medium"
         class="task_btn_secondary"
-        @click="$emit('resume', task)"
+        @click="onResume"
       >
         <template #icon><icon-play-arrow /></template>
         继续
@@ -213,7 +213,7 @@
         size="medium"
         class="task_btn_secondary"
         :disabled="!task.ready"
-        @click="$emit('pause', task)"
+        @click="onPause"
       >
         <template #icon><icon-pause /></template>
         暂停
@@ -223,7 +223,7 @@
         v-else
         size="medium"
         class="task_btn_secondary"
-        @click="$emit('open-external', task)"
+        @click="onOpenExternal"
       >
         <template #icon><icon-desktop /></template>
         打开
@@ -235,7 +235,7 @@
         ok-text="确认删除"
         cancel-text="取消"
         type="warning"
-        @ok="$emit('remove', task, true)"
+        @ok="onRemove"
       >
         <a-button size="medium" status="danger" class="task_btn_delete">
           <template #icon><icon-delete /></template>
@@ -247,12 +247,16 @@
 
 <script setup>
 import { computed, ref } from "vue";
+import { Message, Modal } from "@arco-design/web-vue";
 import {
   formatBytes,
   formatPercent,
   formatSpeed,
   STATUS_TEXT,
 } from "@renderer/utils/format";
+import { openExternal } from "@renderer/utils/player";
+import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
+import { useTorrentStore } from "@renderer/stores/torrent";
 
 const props = defineProps({
   task: {
@@ -266,18 +270,8 @@ const selected = defineModel("selected", {
   default: false,
 });
 
-const emit = defineEmits([
-  "play",
-  "pause",
-  "resume",
-  "remove",
-  "retry",
-  "open-external",
-  "pause-file",
-  "resume-file",
-  "remove-file",
-]);
-
+const torrentStore = useTorrentStore();
+const { goPlay } = usePlayMagnet();
 const filesExpanded = ref(false);
 
 const selectedVideos = computed(() => {
@@ -339,12 +333,78 @@ function fileStatusText(file) {
   return STATUS_TEXT[fileStatus(file)] || fileStatus(file);
 }
 
-function onToggleFile(file) {
-  if (fileStatus(file) === "paused") {
-    emit("resume-file", props.task, file.index);
-    return;
+async function onPlay(fileIndex) {
+  try {
+    await goPlay(props.task, fileIndex);
+  } catch (error) {
+    Message.error(error.message || "无法打开播放窗口");
   }
-  emit("pause-file", props.task, file.index);
+}
+
+async function onPause() {
+  try {
+    await torrentStore.pauseTorrent(props.task.infoHash);
+  } catch (error) {
+    Message.error(error.message || "暂停失败");
+  }
+}
+
+async function onResume() {
+  try {
+    await torrentStore.resumeTorrent(props.task.infoHash);
+  } catch (error) {
+    Message.error(error.message || "恢复失败");
+  }
+}
+
+async function onRetry() {
+  try {
+    await torrentStore.retryTorrent(props.task.infoHash);
+    Message.info("正在重新连接并获取元数据…");
+  } catch (error) {
+    Message.error(error.message || "重试失败");
+  }
+}
+
+async function onOpenExternal() {
+  try {
+    await openExternal(props.task);
+    Message.success("已调起外部播放器");
+  } catch (error) {
+    Message.error(error.message || "无法打开外部播放器，请在设置中指定路径");
+  }
+}
+
+async function onRemove() {
+  try {
+    await torrentStore.removeTorrent(props.task.infoHash, true);
+    Message.success("任务已移除");
+  } catch (error) {
+    Modal.error({ title: "删除失败", content: error.message });
+  }
+}
+
+async function onToggleFile(file) {
+  try {
+    if (fileStatus(file) === "paused") {
+      await torrentStore.resumeFile(props.task.infoHash, file.index);
+      return;
+    }
+    await torrentStore.pauseFile(props.task.infoHash, file.index);
+  } catch (error) {
+    Message.error(
+      error.message ||
+        (fileStatus(file) === "paused" ? "继续分集失败" : "暂停分集失败"),
+    );
+  }
+}
+
+async function onRemoveFile(fileIndex) {
+  try {
+    await torrentStore.removeFile(props.task.infoHash, fileIndex);
+  } catch (error) {
+    Message.error(error.message || "删除分集失败");
+  }
 }
 </script>
 
@@ -388,7 +448,7 @@ function onToggleFile(file) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--ink-medium);
   flex-wrap: nowrap;
   width: 100%;
@@ -463,7 +523,7 @@ function onToggleFile(file) {
   border: 1px solid var(--ink-black);
   box-shadow: 1px 1px 0 var(--shadow-color);
   color: var(--ink-medium);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   transition: all var(--transition-fast);
 }
@@ -493,7 +553,7 @@ function onToggleFile(file) {
   border: 1px solid var(--ink-black);
   color: #ffffff;
   font-weight: 800;
-  font-size: 11.5px;
+  font-size: 12px;
   box-shadow: 1px 1px 0 var(--shadow-color);
 }
 
@@ -709,7 +769,7 @@ function onToggleFile(file) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 700;
 }
 
