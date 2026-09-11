@@ -23,6 +23,7 @@ const magnetAPI = {
   cancelFilePick: (infoHash) =>
     ipcRenderer.invoke("torrent:cancelFilePick", infoHash),
   listTasks: () => ipcRenderer.invoke("torrent:list"),
+  resetEngineSession: () => ipcRenderer.invoke("engine:resetSession"),
   getSettings: () => ipcRenderer.invoke("settings:get"),
   updateSettings: (patch) => ipcRenderer.invoke("settings:update", patch),
   selectDownloadDir: () => ipcRenderer.invoke("settings:selectDir"),

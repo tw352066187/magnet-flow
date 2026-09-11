@@ -21,6 +21,7 @@ import {
   getTorrentLocation,
   getPlayableBytes,
   retryTorrent,
+  resetEngineSession,
 } from "./torrent/engine.js";
 import {
   loadSettings,
@@ -253,6 +254,13 @@ export function registerIpc(ipcMain) {
     settings = { ...settings, downloadPath: result.filePaths[0] };
     saveSettings(settings);
     return settings;
+  });
+
+  ipcMain.handle("engine:resetSession", async () => {
+    await closePlayerWindow();
+    const result = await resetEngineSession();
+    persistTasks();
+    return result;
   });
 
   ipcMain.handle("settings:openDir", async () => {

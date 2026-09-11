@@ -116,7 +116,9 @@ function sessionPath() {
 function mapRqbitFiles(files = []) {
   return files.map((file, index) => {
     const fromComponents = Array.isArray(file.components)
-      ? file.components.filter(Boolean).join("/")
+      ? file.components
+          .filter((part) => typeof part === "string" && part)
+          .join("/")
       : "";
     const name = fromComponents || file.name || file.path || "";
     return {
@@ -129,6 +131,61 @@ function mapRqbitFiles(files = []) {
       attributes: file.attributes || null,
     };
   });
+}
+
+function detailHasVideos(detail) {
+  return classifyFiles(mapRqbitFiles(detail?.files || [])).videos.length > 0;
+}
+
+function detailHashMatches(detail, expectedHash) {
+  const got = normalizeHash(detail?.info_hash);
+  const expected = normalizeHash(expectedHash);
+  if (!got || !expected) {
+    return true;
+  }
+  return got === expected;
+}
+
+function isUsableDetail(detail, expectedHash) {
+  return (
+    Boolean(detail?.files?.length) &&
+    detailHashMatches(detail, expectedHash) &&
+    detailHasVideos(detail)
+  );
+}
+
+/** 文件条目在但无名且无长度，多半是元数据还没写完 */
+function isIncompleteDetail(detail) {
+  const files = mapRqbitFiles(detail?.files || []);
+  if (!files.length) {
+    return true;
+  }
+  return files.every((file) => !file.name && !(file.length > 0));
+}
+
+function logRejectedDetail(reason, infoHash, detail) {
+  const files = mapRqbitFiles(detail?.files || []);
+  console.warn(
+    "[engine] 丢弃不可用种子",
+    reason,
+    infoHash,
+    `hash=${detail?.info_hash || "?"}`,
+    `文件 ${files.length} 个`,
+    files.slice(0, 8).map((item) => `${item.name || "(无名)"}:${item.length}`),
+  );
+}
+
+async function discardTorrentHashes(...hashes) {
+  const client = getRqbitClient();
+  if (!client) {
+    return;
+  }
+  const unique = [
+    ...new Set(hashes.map((item) => normalizeHash(item)).filter(Boolean)),
+  ];
+  await Promise.all(
+    unique.map((hash) => client.forgetTorrent(hash).catch(() => {})),
+  );
 }
 
 function applyTotalPieces(record, detail) {
@@ -487,8 +544,15 @@ async function waitForTorrentFiles(infoHash, timeoutMs = METADATA_TIMEOUT) {
   while (Date.now() < deadline) {
     try {
       const detail = await client.getTorrent(infoHash);
-      // 有文件列表即可选片，不必等 initializing 结束
-      if (detail?.files?.length) {
+      // 可识别视频直接用；完整但非视频列表交给 finalize 区分报错；空壳继续等
+      if (isUsableDetail(detail, infoHash)) {
+        return detail;
+      }
+      if (
+        detail?.files?.length &&
+        !isIncompleteDetail(detail) &&
+        detailHashMatches(detail, infoHash)
+      ) {
         return detail;
       }
     } catch {
@@ -624,19 +688,18 @@ async function addOrReplaceTorrent(
       throw error;
     }
     const existing = await client.getTorrent(infoHash).catch(() => null);
-    if (existing?.files?.length) {
+    if (isUsableDetail(existing, infoHash)) {
       return { details: existing };
     }
-    const isBinary = Buffer.isBuffer(source) || source instanceof Uint8Array;
-    if (isBinary) {
-      await client.forgetTorrent(infoHash).catch(() => {});
-      return client.addTorrent(source, {
-        outputFolder,
-        timeoutMs,
-        overwrite: true,
-      });
+    if (existing) {
+      logRejectedDetail("already-exists", infoHash, existing);
     }
-    return { details: existing };
+    await client.forgetTorrent(infoHash).catch(() => {});
+    return client.addTorrent(source, {
+      outputFolder,
+      timeoutMs,
+      overwrite: true,
+    });
   }
 }
 
@@ -780,9 +843,24 @@ async function finalizeRecord(
   { selectedFileIndex = -1, selectedFileIndexes, skipFilePick = false } = {},
 ) {
   const client = getClient();
-  const files = mapRqbitFiles(detail.files || []);
+  const files = mapRqbitFiles(detail?.files || []);
   const classified = classifyFiles(files);
   if (!classified.videos.length) {
+    const sample = files.slice(0, 8).map((item) => ({
+      name: item.name || "(无名)",
+      ext: item.ext,
+      length: item.length,
+    }));
+    console.warn(
+      "[engine] 无可用视频",
+      record.infoHash,
+      `hash=${detail?.info_hash || "?"}`,
+      `文件 ${files.length} 个`,
+      sample,
+    );
+    if (!files.length || isIncompleteDetail(detail)) {
+      throw new Error("尚未获取到种子文件列表，请重试或检查网络");
+    }
     throw new Error("种子中没有可识别的视频文件");
   }
 
@@ -842,29 +920,39 @@ async function finalizeRecord(
 async function prepareMagnet(record, magnetUri, options = {}) {
   const targetPath = options.downloadPath || downloadPath;
   const enriched = enrichMagnet(magnetUri);
+  const skipCache = Boolean(options.skipCache);
 
   try {
     let detail = null;
 
-    const torrentBytes = await fetchTorrentByInfoHash(record.infoHash);
-    if (torrentBytes) {
-      try {
-        const result = await addOrReplaceTorrent(
-          record.infoHash,
-          torrentBytes,
-          {
-            outputFolder: targetPath,
-            timeoutMs: TORRENT_FILE_TIMEOUT,
-          },
-        );
-        detail = result.details || result;
-        console.info("[engine] 已用种子文件加入任务", record.infoHash);
-      } catch (error) {
-        console.warn("[engine] 种子文件加入失败，回退磁力", error.message);
+    if (!skipCache) {
+      const torrentBytes = await fetchTorrentByInfoHash(record.infoHash);
+      if (torrentBytes) {
+        try {
+          const result = await addOrReplaceTorrent(
+            record.infoHash,
+            torrentBytes,
+            {
+              outputFolder: targetPath,
+              timeoutMs: TORRENT_FILE_TIMEOUT,
+            },
+          );
+          detail = result.details || result;
+          if (!isUsableDetail(detail, record.infoHash)) {
+            logRejectedDetail("http-cache", record.infoHash, detail);
+            await discardTorrentHashes(record.infoHash, detail?.info_hash);
+            detail = null;
+          } else {
+            console.info("[engine] 已用种子文件加入任务", record.infoHash);
+          }
+        } catch (error) {
+          console.warn("[engine] 种子文件加入失败，回退磁力", error.message);
+          await discardTorrentHashes(record.infoHash);
+        }
       }
     }
 
-    if (!detail?.files?.length) {
+    if (!isUsableDetail(detail, record.infoHash)) {
       try {
         const result = await addOrReplaceTorrent(record.infoHash, enriched, {
           outputFolder: targetPath,
@@ -882,8 +970,17 @@ async function prepareMagnet(record, magnetUri, options = {}) {
       }
     }
 
-    if (!detail?.files?.length) {
+    if (
+      !isUsableDetail(detail, record.infoHash) &&
+      isIncompleteDetail(detail)
+    ) {
       detail = await waitForTorrentFiles(record.infoHash);
+    }
+
+    if (detail && !detailHashMatches(detail, record.infoHash)) {
+      logRejectedDetail("hash-mismatch", record.infoHash, detail);
+      await discardTorrentHashes(record.infoHash, detail.info_hash);
+      throw new Error("种子元数据与磁力不匹配，请重试");
     }
 
     await finalizeRecord(record, detail, options);
@@ -1446,6 +1543,7 @@ export async function addMagnet(
     selectedFileIndex = -1,
     selectedFileIndexes,
     skipFilePick = false,
+    skipCache = false,
   } = {},
 ) {
   if (!magnetUri || !magnetUri.trim().toLowerCase().startsWith("magnet:")) {
@@ -1482,47 +1580,48 @@ export async function addMagnet(
 
   const client = getClient();
 
-  // 已在 rqbit session 中，直接同步
+  // 已在 rqbit session 中，直接同步；坏元数据要丢掉再走磁力
   try {
     const detail = await client.getTorrent(infoHash);
-    const record = {
-      infoHash: normalizeHash(detail.info_hash || infoHash),
-      magnetUri,
-      name: detail.name || parseDisplayName(magnetUri) || infoHash,
-      files: mapRqbitFiles(detail.files || []),
-      selectedFileIndex,
-      selectedFileIndexes: normalizeSelectedIndexes(
-        selectedFileIndexes,
+    if (isUsableDetail(detail, infoHash)) {
+      const record = {
+        infoHash: normalizeHash(detail.info_hash || infoHash),
+        magnetUri,
+        name: detail.name || parseDisplayName(magnetUri) || infoHash,
+        files: mapRqbitFiles(detail.files || []),
         selectedFileIndex,
-      ),
-      pausedFileIndexes: [],
-      needsFilePick: false,
-      userPaused: false,
-      errorMessage: "",
-      _preparing: !detail.files?.length,
-      tailReady: true,
-      totalPieces: Number(detail.total_pieces) || 0,
-      _lastStats: null,
-      _static: null,
-    };
-    records.set(record.infoHash, record);
-    pushUpdate();
-
-    if (detail.files?.length) {
-      return finalizeRecord(record, detail, {
-        selectedFileIndex,
-        selectedFileIndexes,
-        skipFilePick,
-      });
+        selectedFileIndexes: normalizeSelectedIndexes(
+          selectedFileIndexes,
+          selectedFileIndex,
+        ),
+        pausedFileIndexes: [],
+        needsFilePick: false,
+        userPaused: false,
+        errorMessage: "",
+        _preparing: false,
+        tailReady: true,
+        totalPieces: Number(detail.total_pieces) || 0,
+        _lastStats: null,
+        _static: null,
+      };
+      records.set(record.infoHash, record);
+      pushUpdate();
+      try {
+        return await finalizeRecord(record, detail, {
+          selectedFileIndex,
+          selectedFileIndexes,
+          skipFilePick,
+        });
+      } catch (error) {
+        record.errorMessage = error.message || String(error);
+        record._preparing = false;
+        await enforceDownloadSlots();
+        pushUpdate();
+        return snapshotOf(record, record._lastStats);
+      }
     }
-
-    prepareMagnet(record, magnetUri, {
-      downloadPath: targetPath,
-      selectedFileIndex,
-      selectedFileIndexes,
-      skipFilePick,
-    });
-    return snapshotOf(record, null);
+    logRejectedDetail("session", infoHash, detail);
+    await discardTorrentHashes(infoHash, detail?.info_hash);
   } catch {
     // 尚未加入 rqbit，走新建流程
   }
@@ -1555,6 +1654,7 @@ export async function addMagnet(
     selectedFileIndex,
     selectedFileIndexes,
     skipFilePick,
+    skipCache,
   });
 
   return snapshotOf(record, null);
@@ -2019,7 +2119,42 @@ export async function retryTorrent(infoHash) {
     selectedFileIndex: selected,
     selectedFileIndexes,
     skipFilePick: true,
+    skipCache: true,
   });
+}
+
+/** 清空 rqbit 会话后重启引擎，并按已保存任务重新拉取元数据 */
+export async function resetEngineSession() {
+  const saved = persistableTasks();
+  for (const hash of records.keys()) {
+    stopPlayPrefetch(hash);
+  }
+  records.clear();
+  queued.clear();
+  clearHavesCache();
+
+  await stopRqbit({ immediate: true });
+  const persist = sessionPath();
+  if (existsSync(persist)) {
+    rmSync(persist, { recursive: true, force: true });
+  }
+  mkdirSync(persist, { recursive: true });
+
+  await startRqbit({
+    downloadPath,
+    persistencePath: persist,
+    listenPort,
+    socksProxy,
+  });
+  const client = getClient();
+  await client.setLimits({
+    uploadBps: uploadLimit > 0 ? uploadLimit : null,
+    downloadBps: downloadLimit > 0 ? downloadLimit : null,
+  });
+
+  pushUpdate();
+  await restoreTasks(saved, downloadPath);
+  return { ok: true };
 }
 
 export async function destroyEngine({ deleteFiles = false } = {}) {

@@ -175,6 +175,24 @@
               @change="(value) => settingStore.update({ deleteOnExit: value })"
             />
           </div>
+
+          <div class="setting_row">
+            <div>
+              <div class="setting_label">重置下载引擎会话</div>
+              <div class="setting_desc">
+                卸载重装不会清理这份本地缓存。若所有磁力都提示「没有可识别的视频文件」，可在此重建会话
+              </div>
+            </div>
+            <a-button
+              size="medium"
+              :loading="resettingSession"
+              :disabled="resettingSession"
+              @click="onResetEngineSession"
+            >
+              <template #icon><icon-refresh /></template>
+              重置会话
+            </a-button>
+          </div>
         </div>
 
         <!-- 窗口与托盘 -->
@@ -268,10 +286,11 @@
 
 <script setup>
 import { onUnmounted, ref, watch } from "vue";
-import { Message } from "@arco-design/web-vue";
+import { Message, Modal } from "@arco-design/web-vue";
 import { useSettingStore } from "@renderer/stores/setting";
 
 const settingStore = useSettingStore();
+const resettingSession = ref(false);
 
 // 本地草稿：避免受控 :model-value 被任务轮询重渲染清空，导致安装包里无法输入
 const socksProxyDraft = ref("");
@@ -348,6 +367,28 @@ async function onOpenDownloadDir() {
   } catch (error) {
     Message.error(error.message || "打开目录失败");
   }
+}
+
+async function onResetEngineSession() {
+  Modal.confirm({
+    title: "重置下载引擎会话？",
+    content:
+      "将清除本地种子会话缓存并重新解析任务。当前播放会中断，已下载的视频文件不会删除。",
+    okText: "重置",
+    cancelText: "取消",
+    onOk: async () => {
+      resettingSession.value = true;
+      try {
+        await settingStore.resetEngineSession();
+        Message.success("引擎会话已重置，正在重新获取元数据");
+      } catch (error) {
+        Message.error(error.message || "重置失败");
+        throw error;
+      } finally {
+        resettingSession.value = false;
+      }
+    },
+  });
 }
 
 async function pickPlayer() {

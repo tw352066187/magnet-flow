@@ -15,11 +15,15 @@ export function setMetadataProxy(url = "") {
 }
 
 function looksLikeTorrent(buffer) {
-  if (!buffer || buffer.length < 16) {
+  if (!buffer || buffer.length < 32) {
     return false;
   }
-  // bencode 字典以 'd' 开头
-  return buffer[0] === 0x64;
+  // bencode 字典以 'd' 开头；失败页 / 劫持响应也可能是字典，必须再看到 info
+  if (buffer[0] !== 0x64) {
+    return false;
+  }
+  const probe = buffer.subarray(0, Math.min(buffer.length, 1024 * 1024));
+  return probe.includes(Buffer.from("4:info"));
 }
 
 function cacheUrls(infoHash) {

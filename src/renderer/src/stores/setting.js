@@ -37,6 +37,10 @@ export const useSettingStore = defineStore("setting", () => {
     await window.magnetAPI.openDownloadDir();
   }
 
+  async function resetEngineSession() {
+    return window.magnetAPI.resetEngineSession();
+  }
+
   async function saveHistory(item) {
     history.value = await window.magnetAPI.saveHistory(item);
   }
@@ -61,6 +65,7 @@ export const useSettingStore = defineStore("setting", () => {
     update,
     selectDownloadDir,
     openDownloadDir,
+    resetEngineSession,
     saveHistory,
     refreshHistory,
     setHistory,
