@@ -34,8 +34,21 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+      - name: Install dependencies (skip native scripts)
+        run: pnpm install --no-frozen-lockfile --ignore-scripts
+
+      - name: Download Electron binary
+        run: node node_modules/electron/install.js
+
+      - name: Setup esbuild binaries
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse node_modules -Filter install.js |
+            Where-Object { $_.FullName -match '\\esbuild\\install\.js$' } |
+            ForEach-Object { node $_.FullName }
+
+      - name: Setup electron-winstaller 7z
+        run: node node_modules/electron-winstaller/script/select-7z-arch.js
 
       - name: Setup libmpv SDK
         run: pnpm setup:libmpv
