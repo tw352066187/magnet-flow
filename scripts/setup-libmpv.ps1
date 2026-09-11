@@ -19,7 +19,19 @@ if (Test-Path $extract) { Remove-Item $extract -Recurse -Force }
 Copy-Item (Join-Path $extract 'include\mpv\*') (Join-Path $sdk 'include\mpv') -Force
 Copy-Item (Join-Path $extract 'libmpv-2.dll') (Join-Path $sdk 'bin\libmpv-2.dll') -Force
 
-$vcvars = 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat'
+$vcvarsCandidates = @(
+  $env:VCVARS64,
+  'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat',
+  'C:\Program Files\Microsoft Visual Studio\2022\Professional\VC\Auxiliary\Build\vcvars64.bat',
+  'C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat',
+  'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat',
+  'C:\Program Files (x86)\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat'
+) | Where-Object { $_ -and (Test-Path $_) }
+if (-not $vcvarsCandidates) {
+  throw '找不到 vcvars64.bat，请安装 Visual Studio Build Tools (C++)'
+}
+$vcvars = $vcvarsCandidates[0]
+Write-Host "Using vcvars: $vcvars"
 $dll = Join-Path $sdk 'bin\libmpv-2.dll'
 $def = Join-Path $sdk 'lib\mpv.def'
 $lib = Join-Path $sdk 'lib\mpv.lib'
