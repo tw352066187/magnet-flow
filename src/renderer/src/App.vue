@@ -1,5 +1,6 @@
 <template>
   <div :class="['page_shell', { page_shell_popup: isPlayerPopup }]">
+    <StartupSplash v-if="!isPlayerPopup" />
     <aside v-if="!isPlayerPopup" class="side_nav">
       <div class="side_top">
         <div class="brand">
@@ -104,6 +105,7 @@ import { useTorrentStore } from "@renderer/stores/torrent";
 import { useSettingStore } from "@renderer/stores/setting";
 import { formatSpeed } from "@renderer/utils/format";
 import FilePickModal from "@renderer/components/FilePickModal.vue";
+import StartupSplash from "@renderer/components/StartupSplash.vue";
 import { openPlayer } from "@renderer/utils/player";
 
 const route = useRoute();
