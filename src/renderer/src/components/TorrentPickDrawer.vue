@@ -4,6 +4,8 @@
     width="100%"
     unmount-on-close
     :footer="false"
+    :popup-container="popupContainer"
+    :body-style="{ zIndex: 4000 }"
     class="vintage_torrent_drawer vintage_fullscreen_drawer"
   >
     <template #title>
@@ -519,6 +521,10 @@ const props = defineProps({
   actingMode: {
     type: String,
     default: "",
+  },
+  popupContainer: {
+    type: [String, Object],
+    default: "body",
   },
 });
 

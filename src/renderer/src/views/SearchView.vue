@@ -1,5 +1,5 @@
 <template>
-  <section class="page_view">
+  <section id="search_page_view" class="page_view search_page_view">
     <!-- 页面标题头部 -->
     <header class="page_header search_view_header">
       <div class="header_titles">
@@ -132,6 +132,7 @@
     <!-- 选源抽屉 -->
     <TorrentPickDrawer
       v-model:visible="drawerVisible"
+      popup-container="#search_page_view"
       :item="selectedItem"
       :loading="loadingDetail"
       :acting-hash="actingHash"
@@ -488,6 +489,15 @@ onDeactivated(() => {
 </script>
 
 <style scoped>
+.search_page_view {
+  position: relative;
+  overflow: hidden;
+}
+
+.search_page_view :deep(.page_body) {
+  isolation: isolate;
+}
+
 .search_view_header {
   display: flex;
   align-items: center;
