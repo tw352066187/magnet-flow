@@ -521,9 +521,7 @@ function mapStatus({
   if (queued) {
     return "queued";
   }
-  if (state === "paused") {
-    return "paused";
-  }
+  // rqbit 未拉起或槽位调度时也会是 paused，不能当成用户暂停
   if (state === "initializing") {
     return "metadata";
   }
@@ -750,6 +748,9 @@ function resolveFileStatus(
     torrentStatus === "metadata"
   ) {
     return "metadata";
+  }
+  if (torrentStatus === "paused") {
+    return "paused";
   }
   if (torrentStatus === "error") {
     return "error";
@@ -1444,9 +1445,7 @@ async function syncExistingTorrents(savedTasks = []) {
       filePickConfirmed:
         Array.isArray(saved?.selectedFileIndexes) &&
         saved.selectedFileIndexes.length > 0,
-      userPaused: saved
-        ? Boolean(saved.userPaused)
-        : remote.stats?.state === "paused",
+      userPaused: Boolean(saved?.userPaused),
       errorMessage: remote.stats?.error || "",
       persistedFinished: Boolean(saved?.finished) || remoteFinished,
       persistedFileProgress: Array.isArray(saved?.fileProgress)
@@ -1457,6 +1456,11 @@ async function syncExistingTorrents(savedTasks = []) {
       _lastStats: remote.stats || null,
       _static: null,
     });
+
+    const record = records.get(infoHash);
+    if (record?.userPaused) {
+      pauseAllIncompleteFiles(record);
+    }
 
     if (
       saved &&
@@ -2077,6 +2081,12 @@ export async function restoreTasks(savedTasks, path) {
     const classified = classifyFiles(record.files || []);
     if (classified.videos.length > 1) {
       await enterFilePick(record);
+    }
+  }
+
+  for (const record of records.values()) {
+    if (record.userPaused) {
+      pauseAllIncompleteFiles(record);
     }
   }
 

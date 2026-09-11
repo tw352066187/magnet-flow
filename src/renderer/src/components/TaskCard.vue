@@ -294,9 +294,16 @@ const incompleteVideos = computed(() =>
   selectedVideos.value.filter((file) => fileStatus(file) !== "done"),
 );
 
-const showTaskResume = computed(() =>
-  incompleteVideos.value.some((file) => fileStatus(file) === "paused"),
-);
+const showTaskResume = computed(() => {
+  // 任务级已暂停时直接显示「继续」，避免启动瞬间分集状态还没跟上
+  if (
+    props.task.status === "paused" &&
+    !(props.task.needsFilePick && !props.task.filePickConfirmed)
+  ) {
+    return true;
+  }
+  return incompleteVideos.value.some((file) => fileStatus(file) === "paused");
+});
 
 const statusText = computed(
   () => STATUS_TEXT[props.task.status] || props.task.status,
