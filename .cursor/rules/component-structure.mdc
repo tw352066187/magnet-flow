@@ -1,0 +1,257 @@
+---
+description: 页面与组件拆分、目录结构、composable 抽取与避免过度封装规范（含新页面搭建）
+globs: src/**/*.{vue,ts,js}
+alwaysApply: true
+---
+
+# 组件与页面结构
+
+以 `views/<页面名>/` 为标准结构（本项目不设模块层）：
+
+## 目录分层
+
+```
+views/<页面名>/
+├── index.vue              # 页面编排：组装子组件、共用状态、路由/弹窗
+├── Header.vue             # 排版区块：始终与 index 同级
+├── CategorySidebar.vue
+├── PlazaFilters.vue
+├── XxxDialog.vue          # 组件不多时：弹窗 / 本页共用组件也同级
+├── composables/           # 可选：符合抽取条件后的仅本页 useXxx；未抽则不建
+├── components/            # 可选：本页 .vue 偏多时，收纳非排版组件
+│   ├── XxxDialog.vue
+│   └── SharedCard.vue
+└── helpers/               # 可选：符合抽取条件后的类型 / 枚举 / 纯函数；未抽则不建
+    ├── clue-types.ts
+    └── form-schema.ts
+
+# 跨页面组件
+components/
+├── XxxCard.vue            # 多页面复用
+├── XxxDrawer.vue
+└── composables/           # 可选：复杂逻辑
+```
+
+### 本页 `components/` 何时建
+
+**始终与 index 同级**（页面骨架，打开目录就能对上 `index` 的编排）：
+
+- Header、侧边栏、筛选栏、主内容区、页脚等排版区块
+
+**默认也同级**；只有同级 `.vue` 已经偏多（约超过 8 个，或扫目录找不到主结构）时，才把下面这类收进本页 `components/`：
+
+- 弹窗、抽屉
+- 本页 2+ 处用到的卡片 / 行 / 小组件
+
+1～2 个弹窗不要单独建 `components/`。排版区块不要挪进去——拆出去后 `index` 看不清页面结构。
+
+其他页面也要用 → 上提到 `components/`，不要放本页 `components/`。
+
+## index.vue 与子组件职责划分
+
+**index 只做编排**，template 应在 30 秒内能看懂页面结构：
+
+```vue
+<Header :total-count="stats.total" />
+<CategorySidebar v-model:active-category="activeCategory" />
+<PlazaFilters v-model:keyword="keyword" @search-input="refresh" />
+<ServiceActivateDialog v-model="activateDialogVisible" />
+```
+
+**留在 index**（页面编排）：
+
+- 2+ 子组件共用的状态/参数（分类、关键词、列表等）
+- 需联动多个子组件的 API 与数据合并
+- 路由、权限、多入口共用的弹窗协调
+
+**下沉到子组件**（区块自治）：
+
+- 仅服务本组件 UI 的请求与局部状态
+- 需联动时通过 `v-model` / 事件上抛结果，其余留在组件内部
+- 页面已有 Pinia store → 子组件直读，index 不中转
+
+**不要硬塞进 index**：
+
+- 可复用的卡片/表格行实现 → 抽到独立组件文件（见「何时拆组件」）
+- 仅单一子组件消费的请求、局部状态 → 下沉到该子组件（见上）
+- 仅单一子组件触发的弹窗 → 跟触发方走，不必挂在 index（见「弹窗放置」）
+
+**补充**：其他子组件用不到的数据，默认留在产生它的子组件内，不要为「统一管理」强行上提到 index。
+
+> 是否抽 composable、纯数据处理是否内联，属于「怎么写」而非「放哪」，见「何时抽取逻辑」「避免过度封装」。
+
+## 父子通信与状态共享
+
+**核心：按现有架构顺势选型，不是凡共享必 store / composable。**
+
+**常见选型**：
+
+- 父子之间、简单双向绑定 → `defineModel` / props（够用就不必绕路）
+- 仅本页、少量跨组件 → composable 单例、`provide-inject`
+- 跨页面状态 → 优先根级 `composables/`（如 `src/renderer/src/composables/`）
+- 全局运行时状态 → 再用 Pinia store
+
+**减少无效父子通信**（重构时重点检查）：
+
+- 状态已在 store / 根级 composable 中 → 消费方直接读取，index 不做 props / emit 中转
+- 子组件自身能完成的事（路由跳转、读共享状态、调共享动作）→ 就地处理，不必仅为「通知父级」而向上抛事件
+- index 只做透传、自己不消费 → 下沉到唯一消费者，或改读共享状态
+
+**注意分层**：
+
+- 根级 `components/` 可被多页面复用，禁止依赖 `views/xxx/composables/`（页面私有路径）
+- 本页 `components/` 可以读本页 `composables/`，但不要被其他页面引用
+- 多区块共用的运行时状态，放根级 composable 或 store，不要挂在某个页面的 `views` 私有目录下
+
+## 弹窗放置
+
+**弹窗跟触发方走**：只有某一个子组件（通常是工具栏、筛选栏）会打开的弹窗，**渲染在该触发组件内**，与按钮放在一起；template 顶部加一行注释说明弹窗用途。
+
+```vue
+<!-- EditorToolbar.vue：工具栏 + 本栏触发的弹窗 -->
+<template>
+  <div class="editor_toolbar">...</div>
+
+  <!-- 流程校验弹窗：展示错误/警告，通过后可直接运行 -->
+  <ValidateDialog
+    v-model="showValidateDialog"
+    ...
+  />
+</template>
+```
+
+**放在 index** 更合适的情况：多个不相关子组件都会打开同一弹窗，或弹窗结果需要联动画布等多个区域。
+
+**避免**：触发在子组件 A、渲染在 index（或反过来）——读者要跨文件才能看清「点哪开哪」。
+
+## 何时拆组件
+
+先判断「要不要拆」，再按下方「放置位置」决定「放哪」——二者分开，不要绑死。拆出来的 `.vue` **默认仍与 `index` 同级**，不要一拆就进 `components/`。
+
+**必须拆**（满足任一）：
+
+- 弹窗 / 抽屉自包含表单或详情
+- 单文件超 ~300 行，或 template 嵌套超 3 层且中间层仅为布局包装
+- **跨页面**复用——落点见「放置位置」
+
+**建议拆**：
+
+- 独立视觉区块（Header、侧边栏、筛选栏、表格区），便于页面 `index` 只做编排
+- 列表项有独立交互（按钮、下拉、状态标签）→ Card / Row
+- 空状态等结构明显偏长（约超 10 行）
+
+**不必拆**：
+
+- 只用一次的简单布局包装
+- 两三行纯展示文案、section 标题等轻量结构
+- 拆完后父组件只剩无意义透传、可读性反而变差
+
+> 拆组件后若出现 props 穿透超过 2 层：问题在状态共享方式，应改读 store / 根级 composable，或下沉数据到唯一消费者——**不是**因此放弃拆分。
+
+## 何时抽取逻辑
+
+**先判断要不要抽，再判断抽出来放哪。** 主文件不复杂、代码也不多时：类型、枚举、常量、纯函数、列表逻辑都留在当前文件里，不拆、不建 `composables/` / `helpers/`。不要因为「这是类型 / 枚举 / 纯函数」就抽出去。
+
+真正抽出独立文件后，按类型分目录，不要混放：
+
+- `useXxx`（有响应式状态 / 生命周期）→ `composables/`
+- 类型 / 枚举 / 常量 / 纯函数 → `helpers/`（不要包一层空的 `useXxx`，也不要摊在页面根目录）
+
+以下情况**才**抽取（`useXxx` 进 `composables/`，其余进 `helpers/`）：
+
+- 列表加载 + 筛选 + 分页 + 防抖
+- **2 处及以上**真正复用同一套逻辑
+- `index.vue` script 超 ~300 行且大部分是数据流
+- 主文件已偏重，把类型 / 枚举 / 常量 / 纯函数拆出去能明显减轻当前文件
+
+以下情况**不抽**：
+
+- 仅为「看起来整齐」而拆一层，读者却要跨文件跳转才能看懂
+- 父组件只做 prop 透传、子组件是唯一消费者（数据应下沉，而非上提再传回）
+- 主文件不复杂、代码不多——即使是类型 / 枚举 / 纯函数，也直接写在当前文件里
+
+## 放置位置
+
+按「范围 × 类型」落点，避免和「何时拆」绑死。**下表只约束已经抽出的文件**；未抽取的逻辑留在当前文件，不必为了凑目录而拆。
+
+| 范围 | 组件 | 逻辑 |
+| ---- | ---- | ---- |
+| 仅本页 · 排版区块 | 页面目录与 `index` 同级 | 已抽的 `useXxx` → 本页 `composables/` |
+| 仅本页 · 弹窗 / 共用组件 | 默认同级；`.vue` 偏多再进本页 `components/` | 同上 |
+| 仅本页 · 已抽出的类型 / 枚举 / 常量 / 纯函数 | — | 本页 `helpers/` |
+| 跨页面 | `components/` | 已抽的 `useXxx` → 根级 `composables/`；其余已抽逻辑 → `utils/` |
+| 全局运行时状态 | — | Pinia store |
+
+## 避免过度封装
+
+**核心原则：读者应在当前文件内一眼看懂数据从哪来、到哪去，而不是剥洋葱式一层层跳转。**
+
+### 函数 / composable
+
+- ≤20 行、单处使用 → 写成一个函数即可；除非其中某段逻辑有复用需要，否则不拆成多个小函数，也不抽成 composable / helpers
+- 2 处及以上复用 → 再考虑抽到 composable 或 `helpers/`
+- index 透传 prop 给唯一子组件 → 下沉到子组件，删掉中间层
+- 组件库已支持的能力 → 用内置能力（如 `a-select` 的 `allow-search`），不手写等价逻辑
+
+### computed
+
+- **能一个 computed 算完**，不要拆成 `A → B → C` 链式包装
+- **不要为了「分层」而分层**：每个 computed 都应有独立语义；若只是上一步的 `.map()` / `.filter()`，合并或内联
+- 模板旁 2～3 行能表达的派生值，不必再包 computed
+
+### 常见正反例
+
+```text
+// ❌ index 只负责把数据传给唯一消费者
+index → props → Child
+// ✅ 请求和局部状态下沉到 Child；index 只保留多组件共用状态
+
+// ❌ 单入口弹窗：触发在 Toolbar，弹窗渲染在 index
+Toolbar → emit('open-dialog') → index → Dialog
+// ✅ 弹窗跟唯一触发方走
+Toolbar（按钮 + Dialog）
+
+// ❌ 为两三行派生数据连续包装 computed
+source → computed A → computed B → 模板
+// ✅ 无独立语义时合并为一个 computed 或就地处理
+```
+
+### 动手前自问
+
+1. 这段逻辑是否 **2 处及以上**需要共用？
+2. 读者能否在 **当前文件 30 秒内**理清数据流？
+3. 去掉这一层封装后，代码是否更短、更直观？
+
+三问有两问答案为「否」，则保持扁平，不要封装。
+
+## 接口对接：字段名以接口为准
+
+**核心：前端字段名直接沿用接口字段名，不做纯改名式的映射层。**
+
+页面（含静态页、Mock 数据、先行开发的表单）已定字段名与接口不一致时，**改页面、不改数据**：
+
+- 展示侧：`columns` 的 `dataIndex`、模板取值、类型定义统一用接口返回的字段名
+- 请求侧：表单 `v-model` 的字段直接按接口入参命名，避免提交前再拼一层 `{ keyword: form.searchText }`
+- 类型定义（`api/*.ts` 的 interface）如实反映接口结构，页面直接消费，不再包一层「前端 VO」
+
+**判断标准**：拿接口文档里的字段名，能在前端代码里直接全局搜索到用它的地方。
+
+**确有必要才转换**（转换要有实际收益，且优先转「值」不转「名」）：
+
+- 字段名冲突（两个接口都返回 `name`）
+- 多个接口数据合并成一份列表 / 表格，必须对齐成统一结构
+- 格式化展示（时间、金额、枚举文案）→ 在模板或 `computed` 内就地转值，字段名保持不变
+- 组件强制要求的数据结构 / 字段名（如 `a-select` 的 `label` `value`、`a-tree` 的 `key` `title` `children`、`a-upload` 的 `uid` `name` `url`）→ 先用组件自带的字段映射配置（`field-names` / `:fields`），组件不支持时才 `map` 一层
+
+```ts
+// ❌ 仅为「和页面原有命名一致」而重命名，读者需来回对照接口文档
+const list = res.data.map((item) => ({
+  id: item.victimId,
+  name: item.victimName,
+  card: item.bankCardNo,
+}));
+
+// ✅ 直接用接口结构，模板里写 item.victimName / item.bankCardNo
+const list = res.data;
+```
+
