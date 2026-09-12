@@ -1,1 +1,1 @@
-__READ_FILE__/workspace/magnet-flow/src/renderer/src/views/search/TorrentPickDrawer.vue
+file:///workspace/CONTENT_FOR_MCP.txt
