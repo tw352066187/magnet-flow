@@ -1,1 +1,1 @@
-PLACEHOLDER_LOAD_FROM_FILE
+__READ_FILE__/workspace/magnet-flow/src/renderer/src/views/search/TorrentPickDrawer.vue
