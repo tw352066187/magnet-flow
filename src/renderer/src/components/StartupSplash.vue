@@ -56,7 +56,7 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 18px;
+  /* padding: 18px; */
   box-sizing: border-box;
 }
 
@@ -64,8 +64,8 @@ onUnmounted(() => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border: 2px solid #252830;
-  border-radius: 13px;
+  /* border: 2px solid #252830; */
+  /* border-radius: 13px; */
   box-shadow: 5px 5px 0 rgba(37, 40, 48, 0.22);
   background: #ede9df;
 }
