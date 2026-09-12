@@ -70,11 +70,11 @@
       <div v-if="loading" class="panel_loading">
         <icon-sync spin /> 正在调度第 {{ episode.episode }} 集的最佳磁力源…
       </div>
-      <div v-else-if="!rawCount" class="panel_empty">
-        本集暂未检索到可用磁力链接，建议尝试其它集或检索整季合集包。
+      <div v-else-if="!torrents.length && chineseFilterOn" class="panel_empty">
+        当前筛选下没有中文字幕资源，再点一次海报印章可查看全部。
       </div>
       <div v-else-if="!torrents.length" class="panel_empty">
-        当前筛选下没有中文字幕资源，再点一次海报印章可查看全部。
+        本集暂未检索到可用磁力链接，建议尝试其它集或检索整季合集包。
       </div>
       <ul v-else class="torrents_flow_list">
         <TorrentSourceCard
@@ -116,6 +116,10 @@ const props = defineProps({
   rawCount: {
     type: Number,
     default: 0,
+  },
+  apiFiltered: {
+    type: Boolean,
+    default: false,
   },
 });
 
