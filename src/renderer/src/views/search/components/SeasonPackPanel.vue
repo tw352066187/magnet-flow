@@ -13,10 +13,10 @@
           {{ torrents.length }} 条整季包
         </span>
         <span
-          v-else-if="chineseFilterOn && rawCount"
+          v-else-if="chineseFilterOn && !torrents.length && !loading"
           class="pack_badge pack_badge_filter_empty"
         >
-          中字 0 / {{ rawCount }}
+          无中字整季包
         </span>
         <span v-else-if="loading" class="pack_loading_tag">
           <icon-sync spin /> 正在检索整季包…
@@ -32,11 +32,11 @@
       <div v-if="loading" class="panel_loading">
         <icon-sync spin /> 正在调度整季合集种子…
       </div>
-      <div v-else-if="!rawCount" class="panel_empty">
-        本季暂未检索到整季合集包，请在下方按集挑选单集资源。
+      <div v-else-if="!torrents.length && chineseFilterOn" class="panel_empty">
+        当前筛选下没有中文字幕整季包，再点一次海报印章可查看全部。
       </div>
       <div v-else-if="!torrents.length" class="panel_empty">
-        当前筛选下没有中文字幕整季包，再点一次海报印章可查看全部。
+        本季暂未检索到整季合集包，请在下方按集挑选单集资源。
       </div>
       <ul v-else class="torrents_flow_list">
         <TorrentSourceCard
@@ -77,6 +77,10 @@ defineProps({
   rawCount: {
     type: Number,
     default: 0,
+  },
+  apiFiltered: {
+    type: Boolean,
+    default: false,
   },
 });
 
