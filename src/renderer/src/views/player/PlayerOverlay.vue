@@ -1,16 +1,6 @@
 <template>
   <div v-if="buffering && !failed" class="video_overlay">
-    <div class="video_overlay_center">
-      <div class="glow_spinner_wrap">
-        <div class="glow_spinner_ring" />
-        <div class="glow_spinner_core">
-          <icon-play-circle-fill class="glow_spinner_icon" />
-        </div>
-      </div>
-      <div class="overlay_title_group">
-        <div class="overlay_title">加载中…</div>
-      </div>
-    </div>
+    <PlayerLoadingCard :label="hasPlayedOnce ? '加载中' : '正在起播'" />
   </div>
 
   <div v-else-if="failed" class="video_overlay" style="pointer-events: auto">
@@ -18,9 +8,7 @@
       <icon-exclamation-circle-fill
         :style="{ fontSize: '36px', color: 'var(--danger)' }"
       />
-      <div style="font-size: 15px; font-weight: 600">
-        内置播放内核起播失败
-      </div>
+      <div style="font-size: 15px; font-weight: 600">内置播放内核起播失败</div>
       <div style="font-size: 13px; color: var(--text-dim); line-height: 1.5">
         {{
           errorMessage ||
@@ -41,6 +29,8 @@
 </template>
 
 <script setup>
+import PlayerLoadingCard from "./PlayerLoadingCard.vue";
+
 defineProps({
   buffering: {
     type: Boolean,
@@ -53,6 +43,10 @@ defineProps({
   errorMessage: {
     type: String,
     default: "",
+  },
+  hasPlayedOnce: {
+    type: Boolean,
+    default: false,
   },
 });
 

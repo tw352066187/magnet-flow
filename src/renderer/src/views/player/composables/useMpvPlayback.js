@@ -31,6 +31,7 @@ export function useMpvPlayback(props, emit) {
 
   const paused = ref(true);
   const buffering = ref(true);
+  const hasPlayedOnce = ref(false);
   const failed = ref(false);
   const errorMessage = ref("");
   const currentTime = ref(0);
@@ -172,6 +173,7 @@ export function useMpvPlayback(props, emit) {
       return;
     }
     buffering.value = false;
+    hasPlayedOnce.value = true;
   }
 
   async function pollCacheState() {
@@ -408,6 +410,7 @@ export function useMpvPlayback(props, emit) {
   watch(
     () => props.src,
     (url) => {
+      hasPlayedOnce.value = false;
       if (url) {
         openSource(url);
       }
@@ -903,6 +906,7 @@ export function useMpvPlayback(props, emit) {
     shellRef,
     paused,
     buffering,
+    hasPlayedOnce,
     failed,
     errorMessage,
     currentTime,

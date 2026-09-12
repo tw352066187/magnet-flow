@@ -34,17 +34,7 @@
 
     <div v-else class="video_shell">
       <div class="video_overlay">
-        <div class="video_overlay_center">
-          <div class="glow_spinner_wrap">
-            <div class="glow_spinner_ring" />
-            <div class="glow_spinner_core">
-              <icon-play-circle-fill class="glow_spinner_icon" />
-            </div>
-          </div>
-          <div class="overlay_title_group">
-            <div class="overlay_title">加载中…</div>
-          </div>
-        </div>
+        <PlayerLoadingCard :label="loadingLabel" />
       </div>
     </div>
   </section>
@@ -54,6 +44,7 @@
 import { ref } from "vue";
 import VideoPlayer from "./VideoPlayer.vue";
 import PlayerExtraControls from "./PlayerExtraControls.vue";
+import PlayerLoadingCard from "./PlayerLoadingCard.vue";
 import { usePlayerSession } from "./composables/usePlayerSession";
 
 const playerRef = ref(null);
@@ -64,6 +55,7 @@ const {
   playableRatio,
   playableKnown,
   canStartPlayer,
+  loadingLabel,
   subtitleOptions,
   selectedSubtitle,
   currentSubtitleLabel,
