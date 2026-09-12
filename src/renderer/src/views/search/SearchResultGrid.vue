@@ -72,7 +72,7 @@ defineProps({
 defineEmits(["select", "reset"]);
 
 function cardKey(item) {
-  return `${item.contentType || "movie"}-${item.id || item.tmdbId || item.title}`;
+  return `${item.contentType || "movie"}-${item.id || item.contentId || item.tmdbId || item.title}`;
 }
 </script>
 

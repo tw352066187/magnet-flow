@@ -35,6 +35,7 @@ import { closePlayerWindow, openPlayerWindow } from "./player-window.js";
 import {
   autocomplete as torrentClawAutocomplete,
   getPopular,
+  getStreamingTop,
   searchContent,
 } from "./torrentclaw/client.js";
 
@@ -436,6 +437,9 @@ export function registerIpc(ipcMain) {
   });
   ipcMain.handle("search:popular", async (_event, params) => {
     return getPopular(params || {}, settings?.torrentClawApiKey);
+  });
+  ipcMain.handle("search:streamingTop", async (_event, params) => {
+    return getStreamingTop(params || {}, settings?.torrentClawApiKey);
   });
   ipcMain.handle("search:autocomplete", async (_event, params) => {
     return torrentClawAutocomplete(params || {}, settings?.torrentClawApiKey);

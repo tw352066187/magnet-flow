@@ -5,17 +5,9 @@
         class="section_indicator"
         :class="{ is_searching: searchStore.gridLoading }"
       />
-      <h2 class="search_section_title">
-        {{ searchStore.mode === "search" ? "检索匹配档案" : "热门胶卷精选" }}
-      </h2>
-      <span
-        v-if="searchStore.mode === 'search' && searchStore.total"
-        class="search_section_count"
-      >
-        共收录 {{ searchStore.total }} 部影视资源
-      </span>
-      <span v-else-if="searchStore.popular.length" class="search_section_count">
-        实时 P2P 做种活跃推荐 ({{ searchStore.popular.length }})
+      <h2 class="search_section_title">{{ sectionTitle }}</h2>
+      <span v-if="sectionCount" class="search_section_count">
+        {{ sectionCount }}
       </span>
     </div>
 
@@ -32,19 +24,46 @@
         v-else
         type="button"
         class="section_action_link"
-        :disabled="searchStore.loadingPopular"
-        @click="searchStore.loadPopular()"
+        :disabled="searchStore.gridLoading"
+        @click="searchStore.reloadBrowse()"
       >
-        <icon-sync :spin="searchStore.loadingPopular" /> 刷新榜单
+        <icon-sync :spin="searchStore.gridLoading" /> 刷新榜单
       </button>
     </div>
   </div>
 </template>
 
 <script setup>
+import { computed } from "vue";
 import { useSearchStore } from "@renderer/stores/search";
+import { browseSectionTitle } from "./helpers/browseOptions";
 
 const searchStore = useSearchStore();
+
+const sectionTitle = computed(() =>
+  browseSectionTitle({
+    mode: searchStore.mode,
+    chartService: searchStore.chartService,
+    chartCountry: searchStore.chartCountry,
+    genre: searchStore.genre,
+  }),
+);
+
+const sectionCount = computed(() => {
+  if (searchStore.mode === "search" && searchStore.total) {
+    return `共收录 ${searchStore.total} 部影视资源`;
+  }
+  if (searchStore.mode === "genre" && searchStore.total) {
+    return `共收录 ${searchStore.total} 部影视资源`;
+  }
+  if (searchStore.mode === "chart" && searchStore.chartItems.length) {
+    return `官方观看榜 (${searchStore.chartItems.length})`;
+  }
+  if (searchStore.mode === "popular" && searchStore.popular.length) {
+    return `实时 P2P 做种活跃推荐 (${searchStore.popular.length})`;
+  }
+  return "";
+});
 </script>
 
 <style scoped>

@@ -52,6 +52,7 @@ const magnetAPI = {
   openSubtitle: () => ipcRenderer.invoke("dialog:openSubtitle"),
   search: (params) => ipcRenderer.invoke("search:query", params),
   popular: (params) => ipcRenderer.invoke("search:popular", params),
+  streamingTop: (params) => ipcRenderer.invoke("search:streamingTop", params),
   autocomplete: (params) => ipcRenderer.invoke("search:autocomplete", params),
   onTaskUpdate: (callback) => {
     const listener = (_event, tasks) => callback(tasks);
