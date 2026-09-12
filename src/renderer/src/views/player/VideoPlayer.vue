@@ -147,8 +147,10 @@ const {
   onControlsEnter,
   onControlsLeave,
   onFullscreenClick,
+  getEmbeddedTracks,
   getEmbeddedSubtitleTracks,
   applySubtitleOption,
+  applyAudioOption,
   destroy,
   getCurrentTime,
   getDuration,
@@ -158,8 +160,10 @@ defineExpose({
   getCurrentTime,
   getDuration,
   setPlaybackRate,
+  getEmbeddedTracks,
   getEmbeddedSubtitleTracks,
   applySubtitleOption,
+  applyAudioOption,
   destroy,
 });
 </script>

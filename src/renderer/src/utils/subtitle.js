@@ -8,6 +8,26 @@ const LANG_LABELS = {
   zh: "中文",
   cmn: "普通话",
   yue: "粤语",
+  kor: "韩语",
+  ko: "韩语",
+  fra: "法语",
+  fre: "法语",
+  fr: "法语",
+  deu: "德语",
+  ger: "德语",
+  de: "德语",
+  spa: "西班牙语",
+  es: "西班牙语",
+  rus: "俄语",
+  ru: "俄语",
+  ita: "意大利语",
+  it: "意大利语",
+  por: "葡萄牙语",
+  pt: "葡萄牙语",
+  tha: "泰语",
+  th: "泰语",
+  vie: "越南语",
+  vi: "越南语",
   und: "未知",
 };
 
@@ -146,37 +166,75 @@ export function formatLangCode(code) {
   return LANG_LABELS[key] || key.toUpperCase();
 }
 
-export function parseEmbeddedSubtitleTracks(trackListJson) {
+function parseTrackList(trackListJson) {
   if (!trackListJson) {
     return [];
   }
   try {
     const tracks = JSON.parse(trackListJson);
-    if (!Array.isArray(tracks)) {
-      return [];
-    }
-    return tracks
-      .filter((track) => track?.type === "sub")
-      .map((track) => {
-        const lang = track.lang || "";
-        const title = track.title || track["external-title"] || "";
-        const script = classifyChineseScript({ lang, title });
-        const langLabel = formatScriptLangLabel(lang, script);
-        const label =
-          [langLabel, title].filter(Boolean).join(" · ") ||
-          `字幕轨 ${track.id}`;
-        return {
-          id: `embedded:${track.id}`,
-          trackId: track.id,
-          lang,
-          title,
-          label,
-          source: "embedded",
-        };
-      });
+    return Array.isArray(tracks) ? tracks : [];
   } catch {
     return [];
   }
+}
+
+function mapSubtitleTrack(track) {
+  const lang = track.lang || "";
+  const title = track.title || track["external-title"] || "";
+  const script = classifyChineseScript({ lang, title });
+  const langLabel = formatScriptLangLabel(lang, script);
+  const label =
+    [langLabel, title].filter(Boolean).join(" · ") || `字幕轨 ${track.id}`;
+  return {
+    id: `embedded:${track.id}`,
+    trackId: track.id,
+    lang,
+    title,
+    label,
+    source: "embedded",
+  };
+}
+
+function mapAudioTrack(track) {
+  const lang = track.lang || "";
+  const title = track.title || track["external-title"] || "";
+  const script = classifyChineseScript({ lang, title });
+  const langLabel = formatScriptLangLabel(lang, script);
+  const label =
+    [langLabel, title].filter(Boolean).join(" · ") || `音轨 ${track.id}`;
+  return {
+    id: `audio:${track.id}`,
+    trackId: track.id,
+    lang,
+    title,
+    label,
+    selected: Boolean(track.selected),
+    source: "embedded",
+  };
+}
+
+export function parseEmbeddedSubtitleTracks(trackListJson) {
+  return parseTrackList(trackListJson)
+    .filter((track) => track?.type === "sub")
+    .map(mapSubtitleTrack);
+}
+
+export function parseEmbeddedAudioTracks(trackListJson) {
+  return parseTrackList(trackListJson)
+    .filter((track) => track?.type === "audio")
+    .map(mapAudioTrack);
+}
+
+export function parseEmbeddedTracks(trackListJson) {
+  const tracks = parseTrackList(trackListJson);
+  return {
+    subtitles: tracks
+      .filter((track) => track?.type === "sub")
+      .map(mapSubtitleTrack),
+    audios: tracks
+      .filter((track) => track?.type === "audio")
+      .map(mapAudioTrack),
+  };
 }
 
 export function buildExternalSubtitleOptions(subtitles = []) {

@@ -35,7 +35,14 @@ export function usePlayerSession(playerRef) {
   const startTime = ref(0);
   const duration = ref(0);
   const selectedSubtitle = ref("off");
+  const subtitleManual = ref(false);
+  const pendingSubtitleId = ref("");
+  const selectedAudio = ref("");
+  const audioManual = ref(false);
+  const pendingAudioId = ref("");
+  const preferenceReady = ref(false);
   const embeddedTracks = ref([]);
+  const audioTracks = ref([]);
   const localSubtitleOptions = ref([]);
   const lastPlaybackTime = ref(0);
   const playableRatio = ref(0);
@@ -43,6 +50,11 @@ export function usePlayerSession(playerRef) {
   let saveTimer = null;
   let playableTimer = null;
   let playableRequestId = 0;
+  let subtitlePollTimer = null;
+  let subtitleRefreshId = 0;
+  let extraTrackPollAfterDone = false;
+  let appliedSubtitleId = "";
+  let appliedAudioId = "";
   let stopBeforeUnload = null;
   let handleVisibilityChange = null;
 
@@ -99,9 +111,15 @@ export function usePlayerSession(playerRef) {
   const subtitleOptions = computed(() => {
     const options = [{ id: "off", label: "关闭字幕", source: "off" }];
     options.push(...embeddedTracks.value);
-    options.push(...buildExternalSubtitleOptions(current.value?.subtitles || []));
+    options.push(
+      ...buildExternalSubtitleOptions(current.value?.subtitles || []),
+    );
     options.push(...localSubtitleOptions.value);
-    options.push({ id: "load-local", label: "加载本地字幕…", source: "action" });
+    options.push({
+      id: "load-local",
+      label: "加载本地字幕…",
+      source: "action",
+    });
     return options;
   });
 
@@ -123,6 +141,18 @@ export function usePlayerSession(playerRef) {
     return truncateLabel(item.label || "字幕", 8);
   });
 
+  const audioOptions = computed(() => audioTracks.value);
+
+  const currentAudioLabel = computed(() => {
+    const item = audioOptions.value.find(
+      (entry) => entry.id === selectedAudio.value,
+    );
+    if (!item) {
+      return "音轨";
+    }
+    return truncateLabel(item.label || "音轨", 8);
+  });
+
   const currentEpisodeTitle = computed(
     () => current.value?.selectedFileName || current.value?.name || "剧集",
   );
@@ -131,8 +161,103 @@ export function usePlayerSession(playerRef) {
     truncateLabel(currentEpisodeTitle.value, 10),
   );
 
+  function trackSignature(tracks = []) {
+    return tracks.map((item) => item.id).join("|");
+  }
+
+  function localOptionFromId(id) {
+    const value = String(id || "");
+    if (!value.startsWith("local:")) {
+      return null;
+    }
+    const filePath = value.slice("local:".length);
+    if (!filePath) {
+      return null;
+    }
+    const name = filePath.split(/[/\\]/).pop() || filePath;
+    return {
+      id: value,
+      label: name,
+      source: "local",
+      filePath,
+    };
+  }
+
+  function applyLoadedPreference(state) {
+    appliedSubtitleId = "";
+    appliedAudioId = "";
+    preferenceReady.value = true;
+    subtitleManual.value = Boolean(state?.subtitleManual);
+    const id = String(state?.subtitleId || "");
+    if (subtitleManual.value) {
+      pendingSubtitleId.value = id || "off";
+      selectedSubtitle.value = id || "off";
+      const local = localOptionFromId(id);
+      localSubtitleOptions.value = local ? [local] : [];
+    } else {
+      pendingSubtitleId.value = "";
+      selectedSubtitle.value = "off";
+      localSubtitleOptions.value = [];
+    }
+
+    audioManual.value = Boolean(state?.audioManual);
+    const audioId = String(state?.audioId || "");
+    if (audioManual.value) {
+      pendingAudioId.value = audioId;
+      selectedAudio.value = audioId;
+      return;
+    }
+    pendingAudioId.value = "";
+    selectedAudio.value = "";
+  }
+
+  async function persistSubtitlePreference() {
+    if (!infoHash.value) {
+      return;
+    }
+    await window.magnetAPI.saveSubtitlePreference({
+      infoHash: infoHash.value,
+      fileIndex: fileIndex.value,
+      subtitleManual: subtitleManual.value,
+      subtitleId: selectedSubtitle.value || "off",
+      magnetUri: current.value?.magnetUri,
+      name: current.value?.name,
+      fileName: current.value?.selectedFileName,
+    });
+  }
+
+  async function persistAudioPreference() {
+    if (!infoHash.value) {
+      return;
+    }
+    await window.magnetAPI.saveAudioPreference({
+      infoHash: infoHash.value,
+      fileIndex: fileIndex.value,
+      audioManual: audioManual.value,
+      audioId: selectedAudio.value || "",
+      magnetUri: current.value?.magnetUri,
+      name: current.value?.name,
+      fileName: current.value?.selectedFileName,
+    });
+  }
+
+  async function waitForPlayer(timeoutMs = 8000) {
+    const started = Date.now();
+    while (Date.now() - started < timeoutMs) {
+      if (playerRef.value?.getEmbeddedTracks) {
+        return true;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return false;
+  }
+
   async function applyPreferredChineseSubtitle() {
-    if (selectedSubtitle.value !== "off") {
+    if (
+      !preferenceReady.value ||
+      subtitleManual.value ||
+      selectedSubtitle.value !== "off"
+    ) {
       return;
     }
     await nextTick();
@@ -143,24 +268,202 @@ export function usePlayerSession(playerRef) {
     selectedSubtitle.value = preferred.id;
     try {
       await playerRef.value?.applySubtitleOption(preferred);
+      appliedSubtitleId = preferred.id;
     } catch {
       selectedSubtitle.value = "off";
+      appliedSubtitleId = "";
     }
   }
 
-  async function refreshEmbeddedTracks() {
-    if (!canStartPlayer.value) {
-      embeddedTracks.value = [];
+  async function applySubtitleAfterRefresh() {
+    if (!preferenceReady.value) {
       return;
     }
-    await nextTick();
-    try {
-      embeddedTracks.value =
-        (await playerRef.value?.getEmbeddedSubtitleTracks()) || [];
-    } catch {
-      embeddedTracks.value = [];
+    const hash = infoHash.value;
+    const index = fileIndex.value;
+    if (subtitleManual.value) {
+      const id = pendingSubtitleId.value || selectedSubtitle.value || "off";
+      if (id === "off") {
+        selectedSubtitle.value = "off";
+        if (appliedSubtitleId !== "off") {
+          try {
+            await playerRef.value?.applySubtitleOption({
+              id: "off",
+              source: "off",
+            });
+          } catch {
+            // 保持关闭即可
+          }
+          if (infoHash.value === hash && fileIndex.value === index) {
+            appliedSubtitleId = "off";
+          }
+        }
+        return;
+      }
+      const option = subtitleOptionMap.value.get(id);
+      if (option) {
+        selectedSubtitle.value = id;
+        if (appliedSubtitleId !== id) {
+          try {
+            await playerRef.value?.applySubtitleOption(option);
+            if (infoHash.value === hash && fileIndex.value === index) {
+              appliedSubtitleId = id;
+            }
+          } catch {
+            // 选项在，稍后再套
+          }
+        }
+        return;
+      }
+      selectedSubtitle.value = id;
+      if (current.value?.status === "done") {
+        subtitleManual.value = false;
+        pendingSubtitleId.value = "";
+        selectedSubtitle.value = "off";
+        appliedSubtitleId = "";
+        await applyPreferredChineseSubtitle();
+      }
+      return;
     }
+
+    if (selectedSubtitle.value !== "off") {
+      const option = subtitleOptionMap.value.get(selectedSubtitle.value);
+      if (option && appliedSubtitleId !== option.id) {
+        try {
+          await playerRef.value?.applySubtitleOption(option);
+          if (infoHash.value === hash && fileIndex.value === index) {
+            appliedSubtitleId = option.id;
+          }
+        } catch {
+          selectedSubtitle.value = "off";
+          appliedSubtitleId = "";
+          await applyPreferredChineseSubtitle();
+        }
+      }
+      return;
+    }
+
     await applyPreferredChineseSubtitle();
+  }
+
+  function syncDefaultAudio(options = []) {
+    const currentOption = options.find(
+      (item) => item.id === selectedAudio.value,
+    );
+    if (currentOption) {
+      return;
+    }
+    const fallback =
+      options.find((item) => item.selected) || options[0] || null;
+    if (!fallback) {
+      return;
+    }
+    selectedAudio.value = fallback.id;
+    appliedAudioId = fallback.id;
+  }
+
+  async function applyAudioAfterRefresh() {
+    if (!preferenceReady.value) {
+      return;
+    }
+    const hash = infoHash.value;
+    const index = fileIndex.value;
+    const options = audioTracks.value;
+
+    if (audioManual.value) {
+      const id = pendingAudioId.value || selectedAudio.value;
+      const option = options.find((item) => item.id === id);
+      if (option) {
+        selectedAudio.value = id;
+        if (appliedAudioId !== id) {
+          try {
+            await playerRef.value?.applyAudioOption(option);
+            if (infoHash.value === hash && fileIndex.value === index) {
+              appliedAudioId = id;
+            }
+          } catch {
+            // 选项在，稍后再套
+          }
+        }
+        return;
+      }
+      if (current.value?.status === "done") {
+        audioManual.value = false;
+        pendingAudioId.value = "";
+        selectedAudio.value = "";
+        appliedAudioId = "";
+        syncDefaultAudio(options);
+      }
+      return;
+    }
+
+    syncDefaultAudio(options);
+  }
+
+  async function refreshEmbeddedTracks({ retry = true } = {}) {
+    const requestId = ++subtitleRefreshId;
+    if (!canStartPlayer.value) {
+      return;
+    }
+    const ready = await waitForPlayer();
+    if (!ready || requestId !== subtitleRefreshId || !canStartPlayer.value) {
+      return;
+    }
+    let next = { subtitles: [], audios: [] };
+    try {
+      next = (await playerRef.value.getEmbeddedTracks({ retry })) || next;
+    } catch {
+      next = { subtitles: [], audios: [] };
+    }
+    if (requestId !== subtitleRefreshId) {
+      return;
+    }
+    if (
+      trackSignature(next.subtitles) !== trackSignature(embeddedTracks.value)
+    ) {
+      embeddedTracks.value = next.subtitles;
+    }
+    if (trackSignature(next.audios) !== trackSignature(audioTracks.value)) {
+      audioTracks.value = next.audios;
+    }
+    await applySubtitleAfterRefresh();
+    await applyAudioAfterRefresh();
+  }
+
+  function stopSubtitlePolling() {
+    clearInterval(subtitlePollTimer);
+    subtitlePollTimer = null;
+  }
+
+  async function pollEmbeddedTracks() {
+    if (!canStartPlayer.value) {
+      return;
+    }
+    await refreshEmbeddedTracks({ retry: false });
+    if (current.value?.status === "done") {
+      if (extraTrackPollAfterDone) {
+        stopSubtitlePolling();
+        return;
+      }
+      extraTrackPollAfterDone = true;
+    }
+  }
+
+  function startSubtitlePolling() {
+    stopSubtitlePolling();
+    extraTrackPollAfterDone = false;
+    void refreshEmbeddedTracks({ retry: true });
+    subtitlePollTimer = setInterval(() => {
+      void pollEmbeddedTracks();
+    }, PLAYABLE_POLL_MS);
+  }
+
+  async function markManualSubtitle(id) {
+    subtitleManual.value = true;
+    pendingSubtitleId.value = id;
+    selectedSubtitle.value = id;
+    appliedSubtitleId = id;
+    await persistSubtitlePreference();
   }
 
   async function onSelectSubtitle(id) {
@@ -181,10 +484,10 @@ export function usePlayerSession(playerRef) {
             filePath: file.path,
           },
         ];
-        selectedSubtitle.value = localId;
         await playerRef.value?.applySubtitleOption(
           subtitleOptionMap.value.get(localId),
         );
+        await markManualSubtitle(localId);
       } catch (error) {
         selectedSubtitle.value = previous;
         Message.error(error.message || "加载字幕失败");
@@ -192,25 +495,44 @@ export function usePlayerSession(playerRef) {
       return;
     }
 
-    selectedSubtitle.value = id;
     try {
-      await playerRef.value?.applySubtitleOption(subtitleOptionMap.value.get(id));
+      await playerRef.value?.applySubtitleOption(
+        subtitleOptionMap.value.get(id),
+      );
     } catch (error) {
       Message.error(error.message || "切换字幕失败");
     }
+    await markManualSubtitle(id);
+  }
+
+  async function onSelectAudio(id) {
+    const option = audioOptions.value.find((item) => item.id === id);
+    if (!option) {
+      return;
+    }
+    try {
+      await playerRef.value?.applyAudioOption(option);
+    } catch (error) {
+      Message.error(error.message || "切换音轨失败");
+    }
+    audioManual.value = true;
+    pendingAudioId.value = id;
+    selectedAudio.value = id;
+    appliedAudioId = id;
+    await persistAudioPreference();
   }
 
   watch(
     () => current.value?.streamUrl,
     async (url) => {
-      selectedSubtitle.value = "off";
-      localSubtitleOptions.value = [];
       embeddedTracks.value = [];
+      audioTracks.value = [];
+      appliedSubtitleId = "";
+      appliedAudioId = "";
       if (url && canStartPlayer.value) {
         await refreshEmbeddedTracks();
       }
     },
-    { immediate: true },
   );
 
   watch(
@@ -224,18 +546,38 @@ export function usePlayerSession(playerRef) {
   );
 
   watch(
+    () => (current.value?.subtitles || []).map((item) => item.index).join(","),
+    async (next, prev) => {
+      if (!canStartPlayer.value || next === prev) {
+        return;
+      }
+      await applySubtitleAfterRefresh();
+    },
+  );
+
+  watch(
     () => [infoHash.value, fileIndex.value],
     async () => {
+      preferenceReady.value = false;
       startPlayablePolling();
       if (!infoHash.value) {
+        stopSubtitlePolling();
         return;
       }
       lastPlaybackTime.value = 0;
       duration.value = 0;
-      startTime.value = await window.magnetAPI.getPosition(
-        infoHash.value,
-        fileIndex.value,
-      );
+      try {
+        const state = await window.magnetAPI.getPlaybackState(
+          infoHash.value,
+          fileIndex.value,
+        );
+        startTime.value = state.currentTime || 0;
+        applyLoadedPreference(state);
+      } catch {
+        startTime.value = 0;
+        applyLoadedPreference({});
+      }
+      startSubtitlePolling();
     },
     { immediate: true },
   );
@@ -336,7 +678,7 @@ export function usePlayerSession(playerRef) {
       currentTime = 0;
     }
 
-    return {
+    const payload = {
       infoHash: task.infoHash,
       magnetUri: task.magnetUri,
       name: task.name,
@@ -345,6 +687,15 @@ export function usePlayerSession(playerRef) {
       currentTime,
       duration: totalDuration,
     };
+    if (subtitleManual.value) {
+      payload.subtitleManual = true;
+      payload.subtitleId = selectedSubtitle.value || "off";
+    }
+    if (audioManual.value) {
+      payload.audioManual = true;
+      payload.audioId = selectedAudio.value || "";
+    }
+    return payload;
   }
 
   async function persistHistory() {
@@ -437,6 +788,7 @@ export function usePlayerSession(playerRef) {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     }
     stopPlayablePolling();
+    stopSubtitlePolling();
     clearTimeout(saveTimer);
     flushHistorySync();
     destroyPlayer();
@@ -452,10 +804,14 @@ export function usePlayerSession(playerRef) {
     subtitleOptions,
     selectedSubtitle,
     currentSubtitleLabel,
+    audioOptions,
+    selectedAudio,
+    currentAudioLabel,
     playableVideos,
     currentEpisodeTitle,
     currentEpisodeLabel,
     onSelectSubtitle,
+    onSelectAudio,
     onSelectFile,
     onTime,
     onUnsupported,
