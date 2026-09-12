@@ -55,8 +55,25 @@
     </div>
 
     <div class="torrent_secondary_tags">
-      <span v-if="hasChineseTorrent(torrent)" class="feature_badge chinese_badge">
+      <span
+        v-if="hasChineseTorrent(torrent)"
+        class="feature_badge chinese_badge"
+      >
         🇨🇳 中文字幕/音轨
+      </span>
+      <span
+        v-if="audioCount > 0"
+        class="feature_badge track_count_badge"
+        :title="audioLangTitle"
+      >
+        音轨 {{ audioCount }}
+      </span>
+      <span
+        v-if="subtitleCount != null"
+        class="feature_badge track_count_badge"
+        :title="subtitleLangTitle"
+      >
+        字幕 {{ subtitleCount }}
       </span>
       <span v-if="torrent.hdrType" class="feature_badge hdr_badge">
         {{ torrent.hdrType }}
@@ -116,6 +133,7 @@ import { Message } from "@arco-design/web-vue";
 import { formatBytes } from "@renderer/utils/format";
 import { resolveMagnetUri } from "@renderer/utils/magnet";
 import { hasChineseTorrent } from "@renderer/utils/torrentChinese";
+import { formatLangCode } from "@renderer/utils/subtitle";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
 import { useSettingStore } from "@renderer/stores/setting";
 
@@ -136,6 +154,68 @@ const actingMode = ref("");
 const needsApiKey = computed(
   () => !String(settingStore.settings.torrentClawApiKey || "").trim(),
 );
+
+function uniqueLangLabels(codes = []) {
+  const seen = new Set();
+  const labels = [];
+  for (const code of codes) {
+    const key = String(code || "")
+      .trim()
+      .toLowerCase();
+    if (!key || seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    labels.push(formatLangCode(key) || key.toUpperCase());
+  }
+  return labels;
+}
+
+const audioCount = computed(() => {
+  const spec = props.torrent.trueSpec?.audioTracks;
+  if (Array.isArray(spec) && spec.length) {
+    return spec.length;
+  }
+  const langs = props.torrent.languages;
+  return Array.isArray(langs) ? langs.length : 0;
+});
+
+const subtitleCount = computed(() => {
+  const spec = props.torrent.trueSpec?.subtitleTracks;
+  if (Array.isArray(spec)) {
+    return spec.length;
+  }
+  const langs = props.torrent.subtitleLanguages;
+  if (Array.isArray(langs)) {
+    return langs.length;
+  }
+  return null;
+});
+
+const audioLangTitle = computed(() => {
+  const spec = props.torrent.trueSpec?.audioTracks;
+  const codes =
+    Array.isArray(spec) && spec.length
+      ? spec.map((item) => item.lang)
+      : props.torrent.languages;
+  const labels = uniqueLangLabels(codes);
+  return labels.length ? `音轨：${labels.join(" / ")}` : "";
+});
+
+const subtitleLangTitle = computed(() => {
+  const spec = props.torrent.trueSpec?.subtitleTracks;
+  const codes = Array.isArray(spec)
+    ? spec.map((item) => item.lang)
+    : props.torrent.subtitleLanguages;
+  const labels = uniqueLangLabels(codes);
+  if (labels.length) {
+    return `字幕：${labels.join(" / ")}`;
+  }
+  if (subtitleCount.value === 0) {
+    return "无字幕轨";
+  }
+  return "";
+});
 
 function formatSize(sizeBytes) {
   const n = Number(sizeBytes);
@@ -171,7 +251,6 @@ function formatSource(s = "") {
 function cleanSource(src = "") {
   return String(src).replace(/^prowlarr:/i, "");
 }
-
 
 async function onUseTorrent(playNow) {
   const magnetUri = resolveMagnetUri(props.torrent);
@@ -375,6 +454,12 @@ async function onCopyMagnet(torrent) {
   background: #fef2f2;
   color: #991b1b;
   font-weight: 800;
+}
+
+.track_count_badge {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dark);
+  border-color: var(--ink-black);
 }
 
 .hdr_badge {
