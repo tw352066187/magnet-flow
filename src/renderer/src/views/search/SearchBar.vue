@@ -38,7 +38,9 @@
           spellcheck="false"
           role="combobox"
           aria-autocomplete="list"
-          :aria-expanded="suggestOpen && suggestionOptions.length ? 'true' : 'false'"
+          :aria-expanded="
+            suggestOpen && suggestionOptions.length ? 'true' : 'false'
+          "
           aria-controls="search-suggest-list"
           :aria-activedescendant="
             suggestOpen && activeSuggestIndex >= 0
@@ -610,8 +612,8 @@ function onQualityFilter(value) {
   border: var(--border-ink-thick);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-comic-lg);
-  max-height: 280px;
-  overflow-y: auto;
+  /* max-height: 280px;
+  overflow-y: auto; */
 }
 
 .suggest_item {
