@@ -42,13 +42,20 @@ let mainWindow = null;
 let settings = null;
 
 function normalizeHistoryItem(item) {
-  return {
+  const next = {
     ...item,
     infoHash: String(item.infoHash || "").toLowerCase(),
     fileIndex: Number(item.fileIndex) || 0,
     currentTime: Math.max(0, Number(item.currentTime) || 0),
     duration: Math.max(0, Number(item.duration) || 0),
   };
+  if (item?.subtitleManual != null) {
+    next.subtitleManual = Boolean(item.subtitleManual);
+  }
+  if (item?.subtitleId != null && item.subtitleId !== "") {
+    next.subtitleId = String(item.subtitleId);
+  }
+  return next;
 }
 
 function isSameHistoryEntry(entry, infoHash, fileIndex) {
@@ -73,11 +80,25 @@ function broadcastHistoryUpdate(history) {
   }
 }
 
+function getPlaybackState(infoHash, fileIndex) {
+  const item = findHistoryEntry(infoHash, fileIndex);
+  return {
+    currentTime: item?.currentTime || 0,
+    subtitleManual: Boolean(item?.subtitleManual),
+    subtitleId: String(item?.subtitleId || ""),
+  };
+}
+
 function upsertHistoryItem(item) {
-  const normalized = normalizeHistoryItem(item);
-  if (!normalized.infoHash) {
+  const incoming = item || {};
+  if (!String(incoming.infoHash || "").trim()) {
     return loadHistory();
   }
+  const existing = findHistoryEntry(incoming.infoHash, incoming.fileIndex);
+  const normalized = normalizeHistoryItem({
+    ...existing,
+    ...incoming,
+  });
   const history = loadHistory().filter(
     (entry) =>
       !isSameHistoryEntry(entry, normalized.infoHash, normalized.fileIndex),
@@ -87,6 +108,28 @@ function upsertHistoryItem(item) {
   saveHistory(next);
   broadcastHistoryUpdate(next);
   return next;
+}
+
+function upsertSubtitlePreference(params = {}) {
+  const infoHash = String(params.infoHash || "").trim();
+  const fileIndex = Number(params.fileIndex) || 0;
+  if (!infoHash) {
+    return loadHistory();
+  }
+  const existing = findHistoryEntry(infoHash, fileIndex) || {
+    infoHash,
+    fileIndex,
+    currentTime: 0,
+    duration: 0,
+  };
+  return upsertHistoryItem({
+    ...existing,
+    magnetUri: params.magnetUri || existing.magnetUri,
+    name: params.name || existing.name,
+    fileName: params.fileName || existing.fileName,
+    subtitleManual: Boolean(params.subtitleManual),
+    subtitleId: String(params.subtitleId || "off"),
+  });
 }
 
 function removeHistoryByInfoHash(infoHash) {
@@ -347,6 +390,12 @@ export function registerIpc(ipcMain) {
   ipcMain.handle("history:getPosition", (_event, infoHash, fileIndex) => {
     const item = findHistoryEntry(infoHash, fileIndex);
     return item?.currentTime || 0;
+  });
+  ipcMain.handle("history:getPlaybackState", (_event, infoHash, fileIndex) => {
+    return getPlaybackState(infoHash, fileIndex);
+  });
+  ipcMain.handle("history:saveSubtitle", (_event, params) => {
+    return upsertSubtitlePreference(params || {});
   });
 
   ipcMain.handle("search:query", async (_event, params) => {
