@@ -12,7 +12,19 @@
     </div>
 
     <div class="tc_container hero_content_inner">
-      <div class="hero_poster_box">
+      <button
+        type="button"
+        class="hero_poster_box"
+        :class="{ is_zh_filter_on: chineseFilterOn }"
+        :aria-pressed="chineseFilterOn ? 'true' : 'false'"
+        :aria-label="
+          chineseFilterOn
+            ? '关闭有中文筛选，显示全部磁力'
+            : '开启有中文筛选，仅显示中文字幕资源'
+        "
+        title="点击海报切换「有中文」筛选"
+        @click="$emit('toggle-chinese-filter')"
+      >
         <div class="hero_poster_fallback">
           <div class="fallback_stamp">
             <icon-film class="fallback_icon" />
@@ -31,7 +43,17 @@
         <div v-if="displayRating(item)" class="hero_poster_rating_badge">
           ★ {{ displayRating(item) }}
         </div>
-      </div>
+        <span
+          class="zh_seal_stamp"
+          :class="{ is_on: chineseFilterOn }"
+          aria-hidden="true"
+        >
+          <span class="zh_seal_ring">
+            <span class="zh_seal_text">有中文</span>
+          </span>
+        </span>
+        <span class="zh_seal_hint" aria-hidden="true">点此筛选中字</span>
+      </button>
 
       <div class="hero_details_box">
         <div class="hero_title_row">
@@ -101,7 +123,13 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  chineseFilterOn: {
+    type: Boolean,
+    default: false,
+  },
 });
+
+defineEmits(["toggle-chinese-filter"]);
 
 const heroBackdropUrl = computed(
   () =>
@@ -188,6 +216,31 @@ function onImageError(e) {
   box-shadow: var(--shadow-comic);
   flex-shrink: 0;
   align-self: flex-start;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  transition:
+    transform 160ms var(--ease-rubber),
+    box-shadow 160ms ease;
+}
+
+.hero_poster_box:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 5px 5px 0 var(--ink-black);
+}
+
+.hero_poster_box:focus-visible {
+  outline: 3px solid #dc2626;
+  outline-offset: 3px;
+}
+
+.hero_poster_box.is_zh_filter_on {
+  box-shadow: 4px 4px 0 #7f1d1d;
 }
 
 .hero_poster_img {
@@ -244,6 +297,7 @@ function onImageError(e) {
   position: absolute;
   top: 8px;
   left: 8px;
+  z-index: 3;
   background: #eab308;
   color: #000000;
   font-size: 11px;
@@ -252,6 +306,93 @@ function onImageError(e) {
   border-radius: var(--radius-xs);
   border: 1px solid var(--ink-black);
   box-shadow: 1px 1px 0 var(--ink-black);
+}
+
+/* 复古朱红印章：点击海报切换「有中文」筛选 */
+.zh_seal_stamp {
+  position: absolute;
+  right: 10px;
+  bottom: 18px;
+  z-index: 4;
+  width: 78px;
+  height: 78px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  transform: rotate(-18deg) scale(0.72);
+  transition:
+    opacity 180ms ease,
+    transform 220ms var(--ease-rubber);
+}
+
+.zh_seal_stamp.is_on {
+  opacity: 1;
+  transform: rotate(-14deg) scale(1);
+}
+
+.zh_seal_ring {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  border: 3px double rgba(185, 28, 28, 0.92);
+  background:
+    radial-gradient(
+      circle at 30% 28%,
+      rgba(254, 226, 226, 0.35),
+      transparent 55%
+    ),
+    rgba(254, 242, 242, 0.18);
+  box-shadow:
+    inset 0 0 0 1px rgba(127, 29, 29, 0.35),
+    1px 1px 0 rgba(127, 29, 29, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  mix-blend-mode: multiply;
+  filter: contrast(1.05) saturate(1.15);
+}
+
+.zh_seal_text {
+  font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: rgba(185, 28, 28, 0.92);
+  writing-mode: horizontal-tb;
+  line-height: 1.05;
+  text-shadow: 0 1px 0 rgba(254, 226, 226, 0.45);
+  user-select: none;
+}
+
+.zh_seal_hint {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  z-index: 4;
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  background: rgba(26, 26, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  padding: 2px 8px;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity 160ms ease;
+}
+
+.hero_poster_box:hover .zh_seal_hint,
+.hero_poster_box:focus-visible .zh_seal_hint {
+  opacity: 1;
+}
+
+.hero_poster_box.is_zh_filter_on .zh_seal_hint {
+  opacity: 0;
 }
 
 .hero_details_box {
