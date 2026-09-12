@@ -47,6 +47,8 @@ const magnetAPI = {
     ipcRenderer.invoke("history:getPlaybackState", infoHash, fileIndex),
   saveSubtitlePreference: (params) =>
     ipcRenderer.invoke("history:saveSubtitle", params),
+  saveAudioPreference: (params) =>
+    ipcRenderer.invoke("history:saveAudio", params),
   openSubtitle: () => ipcRenderer.invoke("dialog:openSubtitle"),
   search: (params) => ipcRenderer.invoke("search:query", params),
   popular: (params) => ipcRenderer.invoke("search:popular", params),

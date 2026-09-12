@@ -22,6 +22,29 @@
   </a-dropdown>
 
   <a-dropdown
+    v-if="audioOptions.length > 1"
+    trigger="click"
+    position="top"
+    :popup-container="popupContainer"
+    @select="$emit('select-audio', $event)"
+    @popup-visible-change="onMenuVisibleChange"
+  >
+    <button class="control_btn extra_ctrl_btn" type="button">
+      {{ currentAudioLabel }}
+    </button>
+    <template #content>
+      <a-doption
+        v-for="item in audioOptions"
+        :key="item.id"
+        :value="item.id"
+        :class="{ is_active_rate: item.id === selectedAudio }"
+      >
+        {{ item.label }}
+      </a-doption>
+    </template>
+  </a-dropdown>
+
+  <a-dropdown
     v-if="playableVideos.length > 1"
     trigger="click"
     position="top"
@@ -63,6 +86,18 @@ defineProps({
     type: String,
     default: "字幕",
   },
+  audioOptions: {
+    type: Array,
+    default: () => [],
+  },
+  selectedAudio: {
+    type: String,
+    default: "",
+  },
+  currentAudioLabel: {
+    type: String,
+    default: "音轨",
+  },
   playableVideos: {
     type: Array,
     default: () => [],
@@ -89,7 +124,7 @@ defineProps({
   },
 });
 
-defineEmits(["select-subtitle", "select-file"]);
+defineEmits(["select-subtitle", "select-audio", "select-file"]);
 </script>
 
 <style scoped>

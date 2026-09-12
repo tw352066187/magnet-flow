@@ -7,7 +7,7 @@ import {
   shallowRef,
   watch,
 } from "vue";
-import { parseEmbeddedSubtitleTracks } from "@renderer/utils/subtitle";
+import { parseEmbeddedTracks } from "@renderer/utils/subtitle";
 import {
   IconBackward,
   IconExclamationCircleFill,
@@ -670,22 +670,27 @@ export function useMpvPlayback(props, emit) {
     showHud(IconForward, `倍速 ${next}x`);
   }
 
-  async function getEmbeddedSubtitleTracks(options = {}) {
+  async function getEmbeddedTracks(options = {}) {
     const retry = options.retry !== false;
     const el = playerEl();
     if (!el?.getProperty) {
-      return [];
+      return { subtitles: [], audios: [] };
     }
     const attempts = retry ? 6 : 1;
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const raw = await el.getProperty("track-list");
-      const tracks = parseEmbeddedSubtitleTracks(raw);
-      if (tracks.length || attempt >= attempts - 1) {
+      const tracks = parseEmbeddedTracks(raw);
+      if (tracks.subtitles.length || attempt >= attempts - 1) {
         return tracks;
       }
       await new Promise((resolve) => setTimeout(resolve, 400));
     }
-    return [];
+    return { subtitles: [], audios: [] };
+  }
+
+  async function getEmbeddedSubtitleTracks(options = {}) {
+    const tracks = await getEmbeddedTracks(options);
+    return tracks.subtitles;
   }
 
   async function applySubtitleOption(option) {
@@ -709,6 +714,14 @@ export function useMpvPlayback(props, emit) {
     await el.runCommand(["set", "sid", "no"]);
     await el.runCommand(["sub-add", source, "select"]);
     await el.runCommand(["set", "sub-visibility", "yes"]);
+  }
+
+  async function applyAudioOption(option) {
+    const el = playerEl();
+    if (!el?.runCommand || !option?.trackId) {
+      return;
+    }
+    await el.runCommand(["set", "aid", String(option.trackId)]);
   }
 
   function toggleFullscreen() {
@@ -929,8 +942,10 @@ export function useMpvPlayback(props, emit) {
     onControlsEnter,
     onControlsLeave,
     onFullscreenClick,
+    getEmbeddedTracks,
     getEmbeddedSubtitleTracks,
     applySubtitleOption,
+    applyAudioOption,
     destroy,
     readCacheDuration,
     getCurrentTime: () => currentTime.value || playerEl()?.currentTime || 0,

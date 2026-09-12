@@ -55,6 +55,12 @@ function normalizeHistoryItem(item) {
   if (item?.subtitleId != null && item.subtitleId !== "") {
     next.subtitleId = String(item.subtitleId);
   }
+  if (item?.audioManual != null) {
+    next.audioManual = Boolean(item.audioManual);
+  }
+  if (item?.audioId != null && item.audioId !== "") {
+    next.audioId = String(item.audioId);
+  }
   return next;
 }
 
@@ -86,6 +92,8 @@ function getPlaybackState(infoHash, fileIndex) {
     currentTime: item?.currentTime || 0,
     subtitleManual: Boolean(item?.subtitleManual),
     subtitleId: String(item?.subtitleId || ""),
+    audioManual: Boolean(item?.audioManual),
+    audioId: String(item?.audioId || ""),
   };
 }
 
@@ -129,6 +137,28 @@ function upsertSubtitlePreference(params = {}) {
     fileName: params.fileName || existing.fileName,
     subtitleManual: Boolean(params.subtitleManual),
     subtitleId: String(params.subtitleId || "off"),
+  });
+}
+
+function upsertAudioPreference(params = {}) {
+  const infoHash = String(params.infoHash || "").trim();
+  const fileIndex = Number(params.fileIndex) || 0;
+  if (!infoHash) {
+    return loadHistory();
+  }
+  const existing = findHistoryEntry(infoHash, fileIndex) || {
+    infoHash,
+    fileIndex,
+    currentTime: 0,
+    duration: 0,
+  };
+  return upsertHistoryItem({
+    ...existing,
+    magnetUri: params.magnetUri || existing.magnetUri,
+    name: params.name || existing.name,
+    fileName: params.fileName || existing.fileName,
+    audioManual: Boolean(params.audioManual),
+    audioId: String(params.audioId || ""),
   });
 }
 
@@ -396,6 +426,9 @@ export function registerIpc(ipcMain) {
   });
   ipcMain.handle("history:saveSubtitle", (_event, params) => {
     return upsertSubtitlePreference(params || {});
+  });
+  ipcMain.handle("history:saveAudio", (_event, params) => {
+    return upsertAudioPreference(params || {});
   });
 
   ipcMain.handle("search:query", async (_event, params) => {

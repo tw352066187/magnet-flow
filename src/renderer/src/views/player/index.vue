@@ -16,6 +16,9 @@
           :subtitle-options="subtitleOptions"
           :selected-subtitle="selectedSubtitle"
           :current-subtitle-label="currentSubtitleLabel"
+          :audio-options="audioOptions"
+          :selected-audio="selectedAudio"
+          :current-audio-label="currentAudioLabel"
           :playable-videos="playableVideos"
           :file-index="fileIndex"
           :current-episode-title="currentEpisodeTitle"
@@ -23,6 +26,7 @@
           :popup-container="popupContainer"
           :on-menu-visible-change="onMenuVisibleChange"
           @select-subtitle="onSelectSubtitle"
+          @select-audio="onSelectAudio"
           @select-file="onSelectFile"
         />
       </template>
@@ -63,10 +67,14 @@ const {
   subtitleOptions,
   selectedSubtitle,
   currentSubtitleLabel,
+  audioOptions,
+  selectedAudio,
+  currentAudioLabel,
   playableVideos,
   currentEpisodeTitle,
   currentEpisodeLabel,
   onSelectSubtitle,
+  onSelectAudio,
   onSelectFile,
   onTime,
   onUnsupported,
