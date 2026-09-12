@@ -31,6 +31,7 @@
       :buffering="buffering"
       :failed="failed"
       :error-message="errorMessage"
+      :has-played-once="hasPlayedOnce"
       @fallback="$emit('fallback')"
     />
 
@@ -108,6 +109,7 @@ const {
   shellRef,
   paused,
   buffering,
+  hasPlayedOnce,
   failed,
   errorMessage,
   currentTime,

@@ -26,6 +26,43 @@ function truncateLabel(text, max) {
   return `${value.slice(0, max)}…`;
 }
 
+/** 播放页加载卡：当前所处阶段 */
+function resolveLoadingLabel({ task, headReady }) {
+  const status = task?.status || "";
+  const needTail = Boolean(task?.html5Friendly) && status !== "done";
+  const tailReady = Boolean(task?.tailReady) || status === "done";
+  const hasStream = Boolean(task?.streamUrl);
+
+  if (!task) {
+    return "连接任务";
+  }
+  if (status === "error") {
+    return "出错";
+  }
+  if (status === "metadata" || !hasStream) {
+    return "获取元数据";
+  }
+  if (status === "queued") {
+    return "排队等待";
+  }
+  if (status === "paused") {
+    return "已暂停";
+  }
+  if (
+    status === "stalled" ||
+    ((Number(task.numPeers) || 0) === 0 && status !== "done" && !headReady)
+  ) {
+    return "寻找节点";
+  }
+  if (!headReady) {
+    return "准备片头";
+  }
+  if (needTail && !tailReady) {
+    return "准备片尾";
+  }
+  return "正在起播";
+}
+
 export function usePlayerSession(playerRef) {
   const route = useRoute();
   const router = useRouter();
@@ -107,6 +144,13 @@ export function usePlayerSession(playerRef) {
     }
     return true;
   });
+
+  const loadingLabel = computed(() =>
+    resolveLoadingLabel({
+      task: current.value,
+      headReady: headReady.value,
+    }),
+  );
 
   const subtitleOptions = computed(() => {
     const options = [{ id: "off", label: "关闭字幕", source: "off" }];
@@ -801,6 +845,7 @@ export function usePlayerSession(playerRef) {
     playableRatio,
     playableKnown,
     canStartPlayer,
+    loadingLabel,
     subtitleOptions,
     selectedSubtitle,
     currentSubtitleLabel,
