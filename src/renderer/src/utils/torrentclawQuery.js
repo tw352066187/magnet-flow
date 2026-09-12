@@ -33,3 +33,20 @@ export function pickSuggestionSearchQuery(item = {}) {
     item.matchedAlt || item.title || item.titleOriginal || "",
   );
 }
+
+/** TorrentClaw OpenAPI: subs = subtitle language ISO 639 (e.g. zh) */
+export const CHINESE_SUBTITLE_API_CODE = "zh";
+
+/**
+ * When enabled, attach API subtitle filter `subs=zh`.
+ * When disabled, omit the param so the server returns all languages.
+ */
+export function withChineseSubtitleApiParam(params = {}, enabled = false) {
+  const next = { ...params };
+  if (enabled) {
+    next.subs = CHINESE_SUBTITLE_API_CODE;
+  } else {
+    delete next.subs;
+  }
+  return next;
+}

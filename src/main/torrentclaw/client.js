@@ -23,6 +23,8 @@ const SEARCH_KEYS = [
   "season",
   "episode",
   "include",
+  "lang",
+  "subs",
 ];
 
 const POPULAR_KEYS = ["limit", "page", "locale", "type"];
