@@ -2,20 +2,58 @@ appId: com.magnetflow.app
 productName: MagnetFlow
 directories:
   buildResources: build
+# Chromium 语言包只留中英，避免 50+ 份 .pak 进安装包
+electronLanguages:
+  - zh-CN
+  - en-US
 files:
   - "!**/.vscode/*"
-  - "!src/*"
+  - "!src/**"
   - "!electron.vite.config.{js,ts,mjs,cjs}"
   - "!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,CHANGELOG.md,README.md}"
-  - "!{.env,.env.*,.npmrc,pnpm-lock.yaml}"
+  - "!{.env,.env.*,.npmrc,pnpm-lock.yaml,jsconfig.json,pnpm-workspace.yaml}"
+  - "!.cursor/**"
+  - "!docs/**"
+  - "!patches/**"
+  - "!scripts/**"
+  - "!tools/**"
+  - "!vendor/**"
+  - "!resources/bin/**"
+  - "!resources/trackers.txt"
+  # 渲染层已打进 out/，主进程不会 require 这些包
+  - "!node_modules/@arco-design/**"
+  - "!node_modules/@babel/**"
+  - "!node_modules/@vue/**"
+  - "!node_modules/vue/**"
+  - "!node_modules/vue-router/**"
+  - "!node_modules/pinia/**"
+  - "!node_modules/@electron-toolkit/preload/**"
+  # electron-mpv-video 运行时只要 dist + .node + libmpv dll
+  - "!node_modules/electron-mpv-video/**/*.map"
+  - "!node_modules/electron-mpv-video/README*"
+  - "!node_modules/electron-mpv-video/scripts/**"
+  - "!node_modules/electron-mpv-video/native/mpv-addon/src/**"
+  - "!node_modules/electron-mpv-video/native/mpv-addon/binding.gyp"
+  - "!node_modules/electron-mpv-video/native/mpv-addon/build/Release/*.{iobj,ipdb,lib,exp}"
+  - "!node_modules/electron-mpv-video/native/mpv-addon/build/Release/obj/**"
+  - "!node_modules/electron-mpv-video/native/mpv-addon/build/*.{vcxproj,sln,filters}"
+  # 仅编译期依赖（node-gyp / Arco / Vue 工具链），运行时用不到
+  - "!node_modules/node-gyp/**"
+  - "!node_modules/node-addon-api/**"
+  - "!node_modules/tar/**"
+  - "!node_modules/{@isaacs,@jridgewell,@npmcli}/**"
+  - "!node_modules/{b-tween,b-validate,compute-scroll-into-view,csstype,dayjs,entities,estree-walker,magic-string,number-precision,postcss,resize-observer-polyfill,scroll-into-view-if-needed,source-map-js}/**"
+  - "!node_modules/{birpc,copy-anything,hookable,mitt,nanoid,perfect-debounce,speakingurl,superjson}/**"
+  - "!node_modules/{color,color-convert,color-name,color-string,is-arrayish,simple-swizzle}/**"
+  - "!node_modules/{abbrev,agent-base,balanced-match,brace-expansion,cacache,chownr,content-type,debug,encoding,env-paths,err-code,exponential-backoff,fs-minipass,glob,graceful-fs,http-cache-semantics,http-proxy-agent,https-proxy-agent,iconv-lite,imurmurhash,ip-address,isexe,lru-cache,make-fetch-happen,minimatch,minipass,minipass-collect,minipass-fetch,minipass-flush,minipass-pipeline,minipass-sized,minizlib,ms,negotiator,nopt,p-map,proc-log,promise-retry,retry,safer-buffer,semver,smart-buffer,socks,socks-proxy-agent,ssri,unique-filename,unique-slug,which,yallist}/**"
 asarUnpack:
-  - resources/**
   - "**/*.node"
   - "**/*.dll"
-  - node_modules/electron-mpv-video/native/mpv-addon/build/Release/**
 extraResources:
   - from: resources/bin/rqbit.exe
     to: bin/rqbit.exe
+  - from: resources/trackers.txt
+    to: trackers.txt
 win:
   executableName: MagnetFlow
   icon: build/icon.ico
