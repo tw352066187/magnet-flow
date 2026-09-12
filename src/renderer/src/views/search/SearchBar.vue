@@ -36,9 +36,20 @@
           placeholder="输入电影或剧集名称，如：星际穿越、奥本海默、绝命毒师..."
           autocomplete="off"
           spellcheck="false"
+          role="combobox"
+          aria-autocomplete="list"
+          :aria-expanded="suggestOpen && suggestionOptions.length ? 'true' : 'false'"
+          aria-controls="search-suggest-list"
+          :aria-activedescendant="
+            suggestOpen && activeSuggestIndex >= 0
+              ? 'search-suggest-option-' + activeSuggestIndex
+              : undefined
+          "
           @input="onQueryInput"
           @focus="onInputFocus"
-          @keydown.enter.prevent="onSubmit"
+          @keydown.enter.prevent="onEnterKey"
+          @keydown.down.prevent="onSuggestArrow(1)"
+          @keydown.up.prevent="onSuggestArrow(-1)"
           @keydown.esc.prevent="closeSuggest"
         />
         <button
@@ -67,13 +78,20 @@
       <transition name="suggest-fade">
         <ul
           v-if="suggestOpen && suggestionOptions.length"
+          id="search-suggest-list"
           class="search_suggest_popup"
+          role="listbox"
           @mousedown.prevent
         >
           <li
             v-for="(item, idx) in suggestionOptions"
+            :id="'search-suggest-option-' + idx"
             :key="item.id || item.value + idx"
             class="suggest_item"
+            :class="{ is_active: idx === activeSuggestIndex }"
+            role="option"
+            :aria-selected="idx === activeSuggestIndex ? 'true' : 'false'"
+            @mouseenter="activeSuggestIndex = idx"
             @click="onSelectSuggestion(item)"
           >
             <div class="suggest_main">
@@ -163,6 +181,7 @@ const { query, type, quality, searching } = storeToRefs(searchStore);
 const inputRef = ref(null);
 const suggestOpen = ref(false);
 const suggestions = ref([]);
+const activeSuggestIndex = ref(-1);
 let suggestTimer = null;
 let suggestSeq = 0;
 
@@ -218,6 +237,7 @@ const hasActiveFilters = computed(
 
 function closeSuggest() {
   suggestOpen.value = false;
+  activeSuggestIndex.value = -1;
 }
 
 function clearSuggestResults() {
@@ -243,9 +263,11 @@ function onSuggest(keyword) {
         return;
       }
       suggestions.value = data.suggestions || [];
+      activeSuggestIndex.value = suggestions.value.length ? 0 : -1;
     } catch {
       if (seq === suggestSeq) {
         suggestions.value = [];
+        activeSuggestIndex.value = -1;
       }
     }
   }, 280);
@@ -283,6 +305,33 @@ onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocumentPointerDown);
   clearTimeout(suggestTimer);
 });
+
+function onSuggestArrow(step) {
+  const list = suggestionOptions.value;
+  if (!suggestOpen.value || !list.length) {
+    return;
+  }
+  const len = list.length;
+  let next = activeSuggestIndex.value;
+  if (next < 0) {
+    next = step > 0 ? 0 : len - 1;
+  } else {
+    next = (next + step + len) % len;
+  }
+  activeSuggestIndex.value = next;
+}
+
+function onEnterKey() {
+  if (
+    suggestOpen.value &&
+    activeSuggestIndex.value >= 0 &&
+    suggestionOptions.value[activeSuggestIndex.value]
+  ) {
+    onSelectSuggestion(suggestionOptions.value[activeSuggestIndex.value]);
+    return;
+  }
+  onSubmit();
+}
 
 function onSubmit() {
   clearSuggestResults();
@@ -576,8 +625,13 @@ function onQualityFilter(value) {
   transition: background var(--transition-fast);
 }
 
-.suggest_item:hover {
+.suggest_item:hover,
+.suggest_item.is_active {
   background: var(--paper-warm);
+}
+
+.suggest_item.is_active {
+  box-shadow: inset 0 0 0 1.5px var(--ink-black);
 }
 
 .suggest_main {
