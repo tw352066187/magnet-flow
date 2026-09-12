@@ -116,7 +116,13 @@ defineEmits(["select"]);
 const rating = computed(() => displayRating(props.item));
 
 const ticketSerial = computed(() => {
-  const idStr = String(props.item.id || props.item.tmdbId || props.item.year || "0000");
+  const idStr = String(
+    props.item.id ||
+      props.item.contentId ||
+      props.item.tmdbId ||
+      props.item.year ||
+      "0000",
+  );
   const num = idStr.replace(/\D/g, "").slice(-4).padStart(4, "0");
   return num || "8821";
 });
@@ -125,7 +131,10 @@ const genreText = computed(() => {
   if (Array.isArray(props.item.genres) && props.item.genres.length) {
     return props.item.genres.slice(0, 2).join(" / ");
   }
-  if (props.item.titleOriginal && props.item.titleOriginal !== props.item.title) {
+  if (
+    props.item.titleOriginal &&
+    props.item.titleOriginal !== props.item.title
+  ) {
     return props.item.titleOriginal;
   }
   return "";

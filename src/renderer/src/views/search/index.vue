@@ -5,6 +5,8 @@
     <div ref="pageBodyRef" class="page_body">
       <SearchBar />
 
+      <BrowseBar v-if="searchStore.mode !== 'search'" />
+
       <!-- 未配置 API Key 时仍能浏览片源，但磁力字段会被服务端剥离 -->
       <div v-if="needsApiKey" class="search_error_banner search_key_banner">
         <icon-exclamation-circle-fill class="error_banner_icon" />
@@ -27,7 +29,11 @@
           <div class="error_banner_title">检索遇到问题</div>
           <div class="error_banner_desc">{{ searchStore.error }}</div>
         </div>
-        <button type="button" class="error_retry_btn" @click="searchStore.retry()">
+        <button
+          type="button"
+          class="error_retry_btn"
+          @click="searchStore.retry()"
+        >
           <icon-refresh /> 重试
         </button>
       </div>
@@ -43,7 +49,10 @@
       />
 
       <div
-        v-if="searchStore.mode === 'search' && searchStore.hasMore"
+        v-if="
+          (searchStore.mode === 'search' || searchStore.mode === 'genre') &&
+          searchStore.hasMore
+        "
         class="search_more_section"
       >
         <button
@@ -80,6 +89,7 @@ import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
 import { Message } from "@arco-design/web-vue";
 import Header from "./Header.vue";
 import SearchBar from "./SearchBar.vue";
+import BrowseBar from "./BrowseBar.vue";
 import SearchSectionHead from "./SearchSectionHead.vue";
 import SearchResultGrid from "./SearchResultGrid.vue";
 import TorrentPickDrawer from "./TorrentPickDrawer.vue";
@@ -106,10 +116,38 @@ const emptyText = computed(() => {
   if (searchStore.error) {
     return "网络连接失败或响应超时，请检查网络设置或稍后重试。";
   }
-  return searchStore.mode === "search"
-    ? "未能检索到符合条件的磁力资源，请尝试精简关键词或调整清晰度筛选。"
-    : "暂未获取到热门影视列表，请点击右上角刷新重试。";
+  if (searchStore.mode === "search") {
+    return "未能检索到符合条件的磁力资源，请尝试精简关键词或调整清晰度筛选。";
+  }
+  if (searchStore.mode === "chart") {
+    return "暂未获取到该流媒体榜单，请切换国家或点击右上角刷新重试。";
+  }
+  if (searchStore.mode === "genre") {
+    return "该题材暂无可用片源，请尝试其他题材或调整清晰度筛选。";
+  }
+  return "暂未获取到热门影视列表，请点击右上角刷新重试。";
 });
+
+function isSameContent(row, item) {
+  if (item.id != null && row.id != null && String(row.id) === String(item.id)) {
+    return true;
+  }
+  if (
+    item.contentId != null &&
+    row.id != null &&
+    String(row.id) === String(item.contentId)
+  ) {
+    return true;
+  }
+  if (
+    item.tmdbId != null &&
+    row.tmdbId != null &&
+    String(row.tmdbId) === String(item.tmdbId)
+  ) {
+    return true;
+  }
+  return false;
+}
 
 function buildDetailParams(item) {
   const isShow = item.contentType === "show";
@@ -157,7 +195,7 @@ async function onSelectCard(item) {
   try {
     const data = await window.magnetAPI.search(buildDetailParams(item));
     const match =
-      (data.results || []).find((row) => row.id === item.id) ||
+      (data.results || []).find((row) => isSameContent(row, item)) ||
       data.results?.[0];
     selectedItem.value = match
       ? { ...item, ...match }
@@ -189,9 +227,7 @@ onMounted(() => {
     restoreScroll();
     return;
   }
-  if (searchStore.mode === "popular") {
-    searchStore.loadPopular();
-  }
+  searchStore.reloadBrowse();
 });
 
 onActivated(() => {

@@ -25,10 +25,12 @@ const SEARCH_KEYS = [
   "include",
   "lang",
   "subs",
+  "genre",
 ];
 
 const POPULAR_KEYS = ["limit", "page", "locale", "type"];
 const AUTOCOMPLETE_KEYS = ["q", "locale"];
+const STREAMING_TOP_KEYS = ["service", "country", "show_type", "locale"];
 
 let proxyUrl = "";
 let searchSession = null;
@@ -173,7 +175,13 @@ export function searchContent(input = {}, apiKey = "") {
   if (!params.limit) {
     params.limit = "20";
   }
-  if (!params.q && !params.imdbid && !params.tmdbid && !params.type) {
+  if (
+    !params.q &&
+    !params.imdbid &&
+    !params.tmdbid &&
+    !params.type &&
+    !params.genre
+  ) {
     throw new Error("请输入搜索关键词");
   }
   return getJson("/api/v1/search", params, apiKey);
@@ -188,6 +196,22 @@ export function getPopular(input = {}, apiKey = "") {
     params.limit = "24";
   }
   return getJson("/api/v1/popular", params, apiKey);
+}
+
+export async function getStreamingTop(input = {}, apiKey = "") {
+  const params = pickParams(input, STREAMING_TOP_KEYS);
+  if (!params.locale) {
+    params.locale = "zh";
+  }
+  if (!params.service) {
+    params.service = "netflix";
+  }
+  if (!params.country) {
+    params.country = "US";
+  }
+  const data = await getJson("/api/v1/streaming-top", params, apiKey);
+  const items = Array.isArray(data) ? data : data?.items || [];
+  return { items };
 }
 
 export function autocomplete(input = {}, apiKey = "") {
