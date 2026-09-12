@@ -19,10 +19,10 @@
         :aria-pressed="chineseFilterOn ? 'true' : 'false'"
         :aria-label="
           chineseFilterOn
-            ? '关闭有中文筛选，显示全部磁力'
-            : '开启有中文筛选，仅显示中文字幕资源'
+            ? '关闭 CHS 筛选，显示全部磁力'
+            : '开启 CHS 筛选，仅显示中文字幕资源'
         "
-        title="点击海报切换「有中文」筛选"
+        title="点击海报切换 CHS（中文字幕）筛选"
         @click="$emit('toggle-chinese-filter')"
       >
         <div class="hero_poster_fallback">
@@ -49,10 +49,9 @@
           aria-hidden="true"
         >
           <span class="zh_seal_ring">
-            <span class="zh_seal_text">有中文</span>
+            <span class="zh_seal_text">CHS</span>
           </span>
         </span>
-        <span class="zh_seal_hint" aria-hidden="true">点此筛选中字</span>
       </button>
 
       <div class="hero_details_box">
@@ -305,14 +304,12 @@ function onImageError(e) {
   box-shadow: 1px 1px 0 var(--ink-black);
 }
 
-/* 圆形「有中文」印章：右上角，贴合 UI 规范（无位移/无弹性动效） */
+/* CHS 筛选标记：L0 虚线便签；无悬停底栏提示；贴合 ui-standards */
 .zh_seal_stamp {
   position: absolute;
   top: 8px;
   right: 8px;
   z-index: 4;
-  width: 56px;
-  height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -325,56 +322,29 @@ function onImageError(e) {
 }
 
 .zh_seal_ring {
-  width: 52px;
-  height: 52px;
-  border-radius: var(--radius-full);
-  border: var(--border-ink-thick);
-  background: var(--paper-elevated);
-  box-shadow: inset 0 0 0 2px rgba(185, 28, 28, 0.9), var(--shadow-comic-xs);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.zh_seal_text {
-  font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.12em;
-  color: #9f1239;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  line-height: 1.1;
-  user-select: none;
-}
-
-.zh_seal_hint {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  z-index: 4;
-  transform: translateX(-50%);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: #ffffff;
-  background: rgba(37, 40, 48, 0.82);
-  border: var(--border-ink-thin);
-  border-radius: var(--radius-full);
-  padding: 2px 8px;
-  opacity: 0;
-  pointer-events: none;
-  white-space: nowrap;
+  background: #ffffff;
+  background-image: radial-gradient(var(--ink-faint) 1px, transparent 1px);
+  background-size: 8px 8px;
+  color: var(--ink-black);
+  border: 2px dashed var(--ink-black);
+  border-radius: var(--radius-sm);
+  padding: 5px 7px;
   box-shadow: var(--shadow-comic-xs);
 }
 
-.hero_poster_box:hover .zh_seal_hint,
-.hero_poster_box:focus-visible .zh_seal_hint {
-  opacity: 1;
-}
-
-.hero_poster_box.is_zh_filter_on .zh_seal_hint {
-  opacity: 0;
+.zh_seal_text {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ink-black);
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
+  line-height: 1;
+  user-select: none;
 }
 
 .hero_poster_box.is_zh_filter_on {
