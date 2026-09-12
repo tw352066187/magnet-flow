@@ -224,14 +224,11 @@ function onImageError(e) {
   font: inherit;
   color: inherit;
   text-align: left;
-  transition:
-    transform 160ms var(--ease-rubber),
-    box-shadow 160ms ease;
+  transition: border-color var(--transition-fast), box-shadow 180ms ease;
 }
 
 .hero_poster_box:hover {
-  transform: translate(-1px, -1px);
-  box-shadow: 5px 5px 0 var(--ink-black);
+  box-shadow: var(--shadow-comic-hover);
 }
 
 .hero_poster_box:focus-visible {
@@ -308,65 +305,47 @@ function onImageError(e) {
   box-shadow: 1px 1px 0 var(--ink-black);
 }
 
-/* 复古圆形墨印：海报右上角，点击切换「有中文」筛选 */
+/* 圆形「有中文」印章：右上角，贴合 UI 规范（无位移/无弹性动效） */
 .zh_seal_stamp {
   position: absolute;
   top: 8px;
   right: 8px;
-  bottom: auto;
   z-index: 4;
-  width: 68px;
-  height: 68px;
+  width: 56px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
   opacity: 0;
-  transform: rotate(12deg) scale(0.55);
-  transition:
-    opacity 180ms ease,
-    transform var(--transition-rubber);
 }
 
 .zh_seal_stamp.is_on {
   opacity: 1;
-  transform: rotate(8deg) scale(1);
 }
 
 .zh_seal_ring {
-  width: 62px;
-  height: 62px;
+  width: 52px;
+  height: 52px;
   border-radius: var(--radius-full);
-  border: 2.5px solid var(--ink-black);
-  background:
-    radial-gradient(
-      circle at 32% 28%,
-      rgba(246, 244, 238, 0.55),
-      transparent 58%
-    ),
-    rgba(220, 38, 38, 0.14);
-  box-shadow:
-    inset 0 0 0 2px rgba(185, 28, 28, 0.85),
-    inset 0 0 0 4px rgba(246, 244, 238, 0.35),
-    var(--shadow-comic-xs);
+  border: var(--border-ink-thick);
+  background: var(--paper-elevated);
+  box-shadow: inset 0 0 0 2px rgba(185, 28, 28, 0.9), var(--shadow-comic-xs);
   display: flex;
   align-items: center;
   justify-content: center;
-  mix-blend-mode: multiply;
-  filter: contrast(1.04) saturate(1.08);
 }
 
 .zh_seal_text {
   font-family: "Songti SC", "STSong", "Noto Serif SC", "SimSun", serif;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.12em;
   color: #9f1239;
   writing-mode: vertical-rl;
   text-orientation: upright;
-  line-height: 1.15;
+  line-height: 1.1;
   user-select: none;
-  text-shadow: 0 1px 0 rgba(246, 244, 238, 0.5);
 }
 
 .zh_seal_hint {
@@ -379,15 +358,14 @@ function onImageError(e) {
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #ffffff;
-  background: rgba(37, 40, 48, 0.78);
-  border: 1px solid var(--ink-black);
+  background: rgba(37, 40, 48, 0.82);
+  border: var(--border-ink-thin);
   border-radius: var(--radius-full);
   padding: 2px 8px;
   opacity: 0;
   pointer-events: none;
   white-space: nowrap;
   box-shadow: var(--shadow-comic-xs);
-  transition: opacity 160ms ease;
 }
 
 .hero_poster_box:hover .zh_seal_hint,
@@ -400,7 +378,7 @@ function onImageError(e) {
 }
 
 .hero_poster_box.is_zh_filter_on {
-  box-shadow: var(--shadow-comic);
+  box-shadow: var(--shadow-comic-hover);
 }
 
 .hero_details_box {
