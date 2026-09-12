@@ -12,6 +12,12 @@
         <span v-if="torrents.length" class="pack_badge">
           {{ torrents.length }} 条整季包
         </span>
+        <span
+          v-else-if="chineseFilterOn && rawCount"
+          class="pack_badge pack_badge_filter_empty"
+        >
+          中字 0 / {{ rawCount }}
+        </span>
         <span v-else-if="loading" class="pack_loading_tag">
           <icon-sync spin /> 正在检索整季包…
         </span>
@@ -26,8 +32,11 @@
       <div v-if="loading" class="panel_loading">
         <icon-sync spin /> 正在调度整季合集种子…
       </div>
-      <div v-else-if="!torrents.length" class="panel_empty">
+      <div v-else-if="!rawCount" class="panel_empty">
         本季暂未检索到整季合集包，请在下方按集挑选单集资源。
+      </div>
+      <div v-else-if="!torrents.length" class="panel_empty">
+        当前筛选下没有中文字幕整季包，再点一次海报印章可查看全部。
       </div>
       <ul v-else class="torrents_flow_list">
         <TorrentSourceCard
@@ -60,6 +69,14 @@ defineProps({
   torrents: {
     type: Array,
     default: () => [],
+  },
+  chineseFilterOn: {
+    type: Boolean,
+    default: false,
+  },
+  rawCount: {
+    type: Number,
+    default: 0,
   },
 });
 
@@ -130,6 +147,12 @@ defineEmits(["toggle"]);
   border-radius: 999px;
   background: #d97706;
   color: #ffffff;
+}
+
+.pack_badge_filter_empty {
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #dc2626;
 }
 
 .pack_loading_tag {
