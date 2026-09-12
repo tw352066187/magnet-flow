@@ -55,7 +55,7 @@
     </div>
 
     <div class="torrent_secondary_tags">
-      <span v-if="hasChinese(torrent)" class="feature_badge chinese_badge">
+      <span v-if="hasChineseTorrent(torrent)" class="feature_badge chinese_badge">
         🇨🇳 中文字幕/音轨
       </span>
       <span v-if="torrent.hdrType" class="feature_badge hdr_badge">
@@ -115,6 +115,7 @@ import { computed, ref } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { formatBytes } from "@renderer/utils/format";
 import { resolveMagnetUri } from "@renderer/utils/magnet";
+import { hasChineseTorrent } from "@renderer/utils/torrentChinese";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
 import { useSettingStore } from "@renderer/stores/setting";
 
@@ -171,26 +172,6 @@ function cleanSource(src = "") {
   return String(src).replace(/^prowlarr:/i, "");
 }
 
-function hasChinese(torrent) {
-  const langs = (torrent.languages || []).map((l) => String(l).toLowerCase());
-  const subs = (torrent.subtitleLanguages || []).map((s) =>
-    String(s).toLowerCase(),
-  );
-  const isZh =
-    langs.includes("zh") ||
-    langs.includes("chi") ||
-    langs.includes("zho") ||
-    subs.includes("zh") ||
-    subs.includes("chi") ||
-    subs.includes("zho");
-  const raw = String(torrent.rawTitle || "").toLowerCase();
-  const rawZh =
-    raw.includes("chinese") ||
-    raw.includes("中字") ||
-    raw.includes("国配") ||
-    raw.includes("简繁");
-  return isZh || rawZh;
-}
 
 async function onUseTorrent(playNow) {
   const magnetUri = resolveMagnetUri(props.torrent);
