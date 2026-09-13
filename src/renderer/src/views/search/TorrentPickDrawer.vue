@@ -480,7 +480,8 @@ function onSelectSeason(season) {
     return;
   }
   selectedSeason.value = season;
-  resetBrowseState({ resetFilter: true });
+  // 切换季度时保留「有中文/CHS」筛选
+  resetBrowseState({ resetFilter: false });
 }
 
 async function toggleEpisode(episode) {
