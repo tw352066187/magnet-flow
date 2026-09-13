@@ -11,6 +11,7 @@ import {
 } from "./stream.js";
 import { RqbitClient } from "./rqbit-client.js";
 import {
+  getProxyStatus,
   getResolvedSocksProxy,
   getRqbitApiPort,
   getRqbitClient,
@@ -2156,6 +2157,8 @@ export async function resetEngineSession() {
     listenPort,
     socksProxy,
   });
+  setMetadataProxy(getResolvedSocksProxy());
+  setSearchProxy(getResolvedSocksProxy());
   const client = getClient();
   await client.setLimits({
     uploadBps: uploadLimit > 0 ? uploadLimit : null,
@@ -2238,4 +2241,20 @@ export async function applySocksProxy(proxy) {
   });
   setMetadataProxy(getResolvedSocksProxy());
   setSearchProxy(getResolvedSocksProxy());
+  return getProxyStatus();
 }
+
+/** 重新检测 HTTP 代理并以当前手动 SOCKS 规则重启引擎 */
+export async function redetectAndRestartProxy() {
+  await restartRqbit({
+    downloadPath,
+    persistencePath: sessionPath(),
+    listenPort,
+    socksProxy,
+  });
+  setMetadataProxy(getResolvedSocksProxy());
+  setSearchProxy(getResolvedSocksProxy());
+  return getProxyStatus();
+}
+
+export { getProxyStatus };
