@@ -1,7 +1,7 @@
 <template>
   <a-modal
     :visible="Boolean(task)"
-    :title="modalTitle"
+    modal-class="pick_modal"
     :ok-text="okText"
     :ok-button-props="{ disabled: !canConfirm || confirming }"
     :confirm-loading="confirming"
@@ -13,6 +13,10 @@
     @before-ok="onBeforeOk"
     @cancel="onCancel"
   >
+    <template #title>
+      <span class="pick_modal_title" :title="modalTitle">{{ modalTitle }}</span>
+    </template>
+
     <div v-if="task" class="pick_body">
       <div v-if="isMerge" class="pick_hint">
         已加入的分集会保留，勾选新文件后追加到当前任务。
@@ -321,5 +325,32 @@ function onCancel() {
 .tabular_num {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
+}
+</style>
+
+<style>
+/* Modal 挂载到 body，需全局类名约束标题区宽度，为关闭按钮留出空间 */
+.pick_modal .arco-modal-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pick_modal .arco-modal-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  margin-right: 24px;
+}
+
+.pick_modal .arco-modal-close-btn {
+  flex-shrink: 0;
+}
+
+.pick_modal .pick_modal_title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
