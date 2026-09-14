@@ -703,6 +703,7 @@ async function refetchVisibleSources() {
     return;
   }
   await loadSeasonPacks();
+  const season = selectedSeason.value;
   if (expandedEpisode.value != null && season != null) {
     episodeLoading.value = true;
     try {
