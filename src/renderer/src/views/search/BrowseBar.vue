@@ -1,32 +1,6 @@
 <template>
   <div class="browse_bar">
     <div class="browse_row">
-      <span class="browse_label">题材</span>
-      <div class="browse_pills">
-        <button
-          type="button"
-          class="pill_btn"
-          :class="{ is_active: searchStore.mode !== 'genre' }"
-          @click="searchStore.selectGenre('')"
-        >
-          全部
-        </button>
-        <button
-          v-for="item in GENRE_OPTIONS"
-          :key="item.value"
-          type="button"
-          class="pill_btn"
-          :class="{
-            is_active:
-              searchStore.mode === 'genre' && searchStore.genre === item.value,
-          }"
-          @click="searchStore.selectGenre(item.value)"
-        >
-          {{ item.label }}
-        </button>
-      </div>
-    </div>
-    <div class="browse_row">
       <span class="browse_label">发现</span>
       <div class="browse_pills">
         <button
@@ -56,6 +30,32 @@
           @click="searchStore.selectCollections()"
         >
           合集
+        </button>
+      </div>
+    </div>
+    <div class="browse_row">
+      <span class="browse_label">题材</span>
+      <div class="browse_pills">
+        <button
+          type="button"
+          class="pill_btn"
+          :class="{ is_active: searchStore.mode !== 'genre' }"
+          @click="searchStore.selectGenre('')"
+        >
+          全部
+        </button>
+        <button
+          v-for="item in GENRE_OPTIONS"
+          :key="item.value"
+          type="button"
+          class="pill_btn"
+          :class="{
+            is_active:
+              searchStore.mode === 'genre' && searchStore.genre === item.value,
+          }"
+          @click="searchStore.selectGenre(item.value)"
+        >
+          {{ item.label }}
         </button>
       </div>
     </div>
