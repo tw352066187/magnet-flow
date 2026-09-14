@@ -57,6 +57,7 @@ export function browseSectionTitle({
   chartService,
   chartCountry,
   genre,
+  collectionName,
 }) {
   if (mode === "search") {
     return "检索匹配档案";
@@ -66,6 +67,15 @@ export function browseSectionTitle({
   }
   if (mode === "genre" && genre) {
     return `${genreLabel(genre)}片精选`;
+  }
+  if (mode === "recent") {
+    return "最新收录档案";
+  }
+  if (mode === "collections") {
+    return "系列合集馆";
+  }
+  if (mode === "collection") {
+    return collectionName || "系列合集";
   }
   return "热门胶卷精选";
 }

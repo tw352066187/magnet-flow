@@ -56,6 +56,9 @@ const magnetAPI = {
   popular: (params) => ipcRenderer.invoke("search:popular", params),
   streamingTop: (params) => ipcRenderer.invoke("search:streamingTop", params),
   autocomplete: (params) => ipcRenderer.invoke("search:autocomplete", params),
+  recent: (params) => ipcRenderer.invoke("search:recent", params),
+  collections: (params) => ipcRenderer.invoke("search:collections", params),
+  collection: (params) => ipcRenderer.invoke("search:collection", params),
   onTaskUpdate: (callback) => {
     const listener = (_event, tasks) => callback(tasks);
     ipcRenderer.on("torrent:update", listener);

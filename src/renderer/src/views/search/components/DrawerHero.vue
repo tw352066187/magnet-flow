@@ -12,19 +12,7 @@
     </div>
 
     <div class="tc_container hero_content_inner">
-      <button
-        type="button"
-        class="hero_poster_box"
-        :class="{ is_zh_filter_on: chineseFilterOn }"
-        :aria-pressed="chineseFilterOn ? 'true' : 'false'"
-        :aria-label="
-          chineseFilterOn
-            ? '关闭 CHS 筛选，显示全部磁力'
-            : '开启 CHS 筛选，仅显示中文字幕资源'
-        "
-        title="点击海报切换 CHS（中文字幕）筛选"
-        @click="$emit('toggle-chinese-filter')"
-      >
+      <div class="hero_poster_box">
         <div class="hero_poster_fallback">
           <div class="fallback_stamp">
             <icon-film class="fallback_icon" />
@@ -43,16 +31,7 @@
         <div v-if="displayRating(item)" class="hero_poster_rating_badge">
           ★ {{ displayRating(item) }}
         </div>
-        <span
-          class="zh_seal_stamp"
-          :class="{ is_on: chineseFilterOn }"
-          aria-hidden="true"
-        >
-          <span class="zh_seal_ring">
-            <span class="zh_seal_text">CHS</span>
-          </span>
-        </span>
-      </button>
+      </div>
 
       <div class="hero_details_box">
         <div class="hero_title_row">
@@ -122,13 +101,7 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-  chineseFilterOn: {
-    type: Boolean,
-    default: false,
-  },
 });
-
-defineEmits(["toggle-chinese-filter"]);
 
 const heroBackdropUrl = computed(
   () =>
@@ -215,28 +188,6 @@ function onImageError(e) {
   box-shadow: var(--shadow-comic);
   flex-shrink: 0;
   align-self: flex-start;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  transition: border-color var(--transition-fast), box-shadow 180ms ease;
-}
-
-.hero_poster_box:hover {
-  box-shadow: var(--shadow-comic-hover);
-}
-
-.hero_poster_box:focus-visible {
-  outline: 3px solid #dc2626;
-  outline-offset: 3px;
-}
-
-.hero_poster_box.is_zh_filter_on {
-  box-shadow: var(--shadow-comic);
 }
 
 .hero_poster_img {
@@ -302,53 +253,6 @@ function onImageError(e) {
   border-radius: var(--radius-xs);
   border: 1px solid var(--ink-black);
   box-shadow: 1px 1px 0 var(--ink-black);
-}
-
-/* CHS 筛选标记：L0 虚线便签；无悬停底栏提示；贴合 ui-standards */
-.zh_seal_stamp {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 4;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  opacity: 0;
-}
-
-.zh_seal_stamp.is_on {
-  opacity: 1;
-}
-
-.zh_seal_ring {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #ffffff;
-  background-image: radial-gradient(var(--ink-faint) 1px, transparent 1px);
-  background-size: 8px 8px;
-  color: var(--ink-black);
-  border: 2px dashed var(--ink-black);
-  border-radius: var(--radius-sm);
-  padding: 5px 7px;
-  box-shadow: var(--shadow-comic-xs);
-}
-
-.zh_seal_text {
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  color: var(--ink-black);
-  writing-mode: horizontal-tb;
-  text-orientation: mixed;
-  line-height: 1;
-  user-select: none;
-}
-
-.hero_poster_box.is_zh_filter_on {
-  box-shadow: var(--shadow-comic-hover);
 }
 
 .hero_details_box {

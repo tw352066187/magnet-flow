@@ -70,27 +70,30 @@
       <div v-if="loading" class="panel_loading">
         <icon-sync spin /> 正在调度第 {{ episode.episode }} 集的最佳磁力源…
       </div>
-      <div v-else-if="!torrents.length && chineseFilterOn" class="panel_empty">
-        当前筛选下没有中文字幕资源，再点一次海报印章可查看全部。
+      <div v-else-if="!torrents.length && emptyKind === 'zh-sub'" class="panel_empty">
+        当前筛选下没有中文字幕资源，把字幕切回「全部」可查看更多。
+      </div>
+      <div v-else-if="!torrents.length && emptyKind === 'verified'" class="panel_empty">
+        当前没有 TrueSpec 核验过的资源，关闭「仅 TrueSpec」可查看全部。
+      </div>
+      <div v-else-if="!torrents.length && emptyKind === 'zh-audio'" class="panel_empty">
+        当前没有中文音轨资源，切回「全部」音轨可查看更多。
+      </div>
+      <div v-else-if="!torrents.length && emptyKind === 'filtered'" class="panel_empty">
+        当前筛选下没有匹配资源，试试关掉 TrueSpec、中文音轨或中字筛选。
       </div>
       <div v-else-if="!torrents.length" class="panel_empty">
         本集暂未检索到可用磁力链接，建议尝试其它集或检索整季合集包。
       </div>
-      <ul v-else class="torrents_flow_list">
-        <TorrentSourceCard
-          v-for="(torrent, idx) in torrents"
-          :key="torrent.infoHash || `ep-${episode.episode}-${idx}`"
-          :torrent="torrent"
-          hide-episode
-        />
-      </ul>
+      <TorrentQualityGroups v-else :groups="qualityGroups" hide-episode />
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed } from "vue";
-import TorrentSourceCard from "./TorrentSourceCard.vue";
+import TorrentQualityGroups from "./TorrentQualityGroups.vue";
+import { groupTorrentsByQuality } from "../helpers/torrentFilters";
 
 const props = defineProps({
   episode: {
@@ -121,6 +124,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  emptyKind: {
+    type: String,
+    default: "",
+  },
 });
 
 defineEmits(["toggle"]);
@@ -140,6 +147,8 @@ const airDate = computed(() => {
   }
   return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
 });
+
+const qualityGroups = computed(() => groupTorrentsByQuality(props.torrents));
 
 function onImageError(e) {
   e.target.style.display = "none";

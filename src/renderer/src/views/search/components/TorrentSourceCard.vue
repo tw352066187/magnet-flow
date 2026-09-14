@@ -25,6 +25,13 @@
           {{ torrent.codec }}
         </span>
         <span
+          v-if="torrent.verified"
+          class="spec_badge verified_badge"
+          title="TrueSpec 已扫描真实文件"
+        >
+          TrueSpec
+        </span>
+        <span
           v-if="torrent.qualityScore != null"
           class="spec_badge score_badge"
           :class="{ high_score: torrent.qualityScore >= 80 }"
@@ -365,6 +372,12 @@ async function onCopyMagnet(torrent) {
 .codec_badge {
   background: #ffffff;
   color: var(--ink-medium);
+}
+
+.verified_badge {
+  background: #ecfdf5;
+  border-color: #047857;
+  color: #065f46;
 }
 
 .score_badge {

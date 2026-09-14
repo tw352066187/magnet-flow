@@ -113,11 +113,15 @@
 }
 
 .tc_main_section {
-  padding-top: 24px;
+  padding-top: 16px;
   padding-bottom: 60px;
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.source_toolbar_wrap {
+  padding-top: 20px;
 }
 
 .episodes_list_section {

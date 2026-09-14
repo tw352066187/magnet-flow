@@ -26,9 +26,13 @@ const SEARCH_KEYS = [
   "lang",
   "subs",
   "genre",
+  "min_rating",
 ];
 
 const POPULAR_KEYS = ["limit", "page", "locale", "type"];
+const RECENT_KEYS = ["limit", "page", "locale"];
+const COLLECTION_LIST_KEYS = ["limit", "page", "locale"];
+const COLLECTION_DETAIL_KEYS = ["locale"];
 const AUTOCOMPLETE_KEYS = ["q", "locale"];
 const STREAMING_TOP_KEYS = ["service", "country", "show_type", "locale"];
 
@@ -187,6 +191,18 @@ export function searchContent(input = {}, apiKey = "") {
   return getJson("/api/v1/search", params, apiKey);
 }
 
+function asPagedList(data, fallbackPage = 1) {
+  const items = Array.isArray(data)
+    ? data
+    : data?.items || data?.results || [];
+  return {
+    items,
+    total: Number(data?.total) || items.length,
+    page: Number(data?.page) || fallbackPage,
+    pageSize: Number(data?.pageSize) || items.length,
+  };
+}
+
 export function getPopular(input = {}, apiKey = "") {
   const params = pickParams(input, POPULAR_KEYS);
   if (!params.locale) {
@@ -212,6 +228,42 @@ export async function getStreamingTop(input = {}, apiKey = "") {
   const data = await getJson("/api/v1/streaming-top", params, apiKey);
   const items = Array.isArray(data) ? data : data?.items || [];
   return { items };
+}
+
+export async function getRecent(input = {}, apiKey = "") {
+  const params = pickParams(input, RECENT_KEYS);
+  if (!params.locale) {
+    params.locale = "zh";
+  }
+  if (!params.limit) {
+    params.limit = "24";
+  }
+  const data = await getJson("/api/v1/recent", params, apiKey);
+  return asPagedList(data, Number(params.page) || 1);
+}
+
+export async function getCollections(input = {}, apiKey = "") {
+  const params = pickParams(input, COLLECTION_LIST_KEYS);
+  if (!params.locale) {
+    params.locale = "zh";
+  }
+  if (!params.limit) {
+    params.limit = "24";
+  }
+  const data = await getJson("/api/v1/collections", params, apiKey);
+  return asPagedList(data, Number(params.page) || 1);
+}
+
+export function getCollection(input = {}, apiKey = "") {
+  const id = String(input.id ?? input.collectionId ?? "").trim();
+  if (!id) {
+    throw new Error("缺少合集编号");
+  }
+  const params = pickParams(input, COLLECTION_DETAIL_KEYS);
+  if (!params.locale) {
+    params.locale = "zh";
+  }
+  return getJson(`/api/v1/collections/${encodeURIComponent(id)}`, params, apiKey);
 }
 
 export function autocomplete(input = {}, apiKey = "") {
