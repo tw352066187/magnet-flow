@@ -19,7 +19,11 @@ function audioLangCodes(torrent = {}) {
 
 export function matchChineseAudio(torrent = {}) {
   return audioLangCodes(torrent).some((code) =>
-    ZH_AUDIO_CODES.has(String(code || "").trim().toLowerCase()),
+    ZH_AUDIO_CODES.has(
+      String(code || "")
+        .trim()
+        .toLowerCase(),
+    ),
   );
 }
 
@@ -62,7 +66,10 @@ export function applyTorrentView(
   list = [],
   { sortBy = "score", verifiedOnly = false, audioLang = "" } = {},
 ) {
-  return sortTorrents(filterTorrents(list, { verifiedOnly, audioLang }), sortBy);
+  return sortTorrents(
+    filterTorrents(list, { verifiedOnly, audioLang }),
+    sortBy,
+  );
 }
 
 const QUALITY_RULES = [
@@ -111,10 +118,6 @@ export function groupTorrentsByQuality(list = []) {
         sizeHint,
       };
     });
-}
-
-export function pickBestQualityLabel(list = []) {
-  return groupTorrentsByQuality(list)[0]?.label || "";
 }
 
 export function describeTorrentEmpty({

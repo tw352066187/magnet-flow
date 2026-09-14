@@ -47,7 +47,6 @@
           v-model:verified-only="verifiedOnly"
           v-model:audio-lang="audioLang"
           :chinese-filter="onlyChineseSubtitle"
-          :best-quality="bestQualityLabel"
           @update:chinese-filter="setChineseFilter"
         />
       </div>
@@ -99,9 +98,7 @@
                 :key="episode.episode"
                 :episode="episode"
                 :open="expandedEpisode === episode.episode"
-                :loading="
-                  expandedEpisode === episode.episode && episodeLoading
-                "
+                :loading="expandedEpisode === episode.episode && episodeLoading"
                 :torrents="
                   expandedEpisode === episode.episode
                     ? displayedEpisodeTorrents
@@ -128,7 +125,10 @@
             <div class="section_head_left">
               <span class="section_title_indicator" />
               <h3 class="section_head_title">可用磁力源档案</h3>
-              <span v-if="displayedMovieTorrents.length" class="section_count_badge">
+              <span
+                v-if="displayedMovieTorrents.length"
+                class="section_count_badge"
+              >
                 共 {{ displayedMovieTorrents.length }} 条资源
               </span>
               <span
@@ -138,7 +138,9 @@
                 {{ movieEmptyBadge }}
               </span>
             </div>
-            <span class="section_head_tip">按画质分组，组内再按当前排序排列</span>
+            <span class="section_head_tip"
+              >按画质分组，组内再按当前排序排列</span
+            >
           </div>
 
           <div v-if="loading || movieLoading" class="sources_loading_state">
@@ -180,7 +182,6 @@ import {
   applyTorrentView,
   describeTorrentEmpty,
   groupTorrentsByQuality,
-  pickBestQualityLabel,
   sortTorrents,
 } from "./helpers/torrentFilters";
 
@@ -271,21 +272,6 @@ const displayedEpisodeTorrents = computed(() =>
 );
 const movieQualityGroups = computed(() =>
   groupTorrentsByQuality(displayedMovieTorrents.value),
-);
-const toolbarSourceTorrents = computed(() => {
-  if (!isShowBrowse.value) {
-    return movieTorrents.value;
-  }
-  if (packOpen.value) {
-    return packTorrents.value;
-  }
-  if (expandedEpisode.value != null) {
-    return episodeTorrents.value;
-  }
-  return [];
-});
-const bestQualityLabel = computed(() =>
-  pickBestQualityLabel(toolbarSourceTorrents.value),
 );
 const movieEmptyKind = computed(() =>
   describeTorrentEmpty({

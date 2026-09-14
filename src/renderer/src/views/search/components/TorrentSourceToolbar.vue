@@ -1,9 +1,5 @@
 <template>
   <div class="source_toolbar">
-    <div v-if="bestQuality" class="toolbar_best_line">
-      最佳：{{ bestQuality }}
-    </div>
-
     <div class="toolbar_rows">
       <div class="toolbar_group">
         <span class="toolbar_label">排序</span>
@@ -108,13 +104,6 @@ const chineseFilter = defineModel("chineseFilter", {
   default: false,
 });
 
-defineProps({
-  bestQuality: {
-    type: String,
-    default: "",
-  },
-});
-
 const sortOptions = [
   { label: "综合", value: "score" },
   { label: "做种", value: "seeders" },
@@ -131,12 +120,6 @@ const sortOptions = [
   border: var(--border-ink-thin);
   border-radius: var(--radius-md);
   background: var(--paper-warm);
-}
-
-.toolbar_best_line {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--ink-dark);
 }
 
 .toolbar_rows {
