@@ -34,7 +34,7 @@
       </div>
     </template>
 
-    <div v-if="item" class="tc_drawer_viewport">
+    <div v-if="item" ref="viewportRef" class="tc_drawer_viewport">
       <DrawerHero
         :item="item"
         :season-count="isShowBrowse ? seasonList.length : 0"
@@ -92,30 +92,49 @@
               <div class="loading_text">正在载入分集目录与磁力档案…</div>
             </div>
 
-            <div v-else class="episodes_cards_flow">
-              <EpisodeCard
-                v-for="episode in episodeList"
-                :key="episode.episode"
-                :episode="episode"
-                :open="expandedEpisode === episode.episode"
-                :loading="expandedEpisode === episode.episode && episodeLoading"
-                :torrents="
-                  expandedEpisode === episode.episode
-                    ? displayedEpisodeTorrents
-                    : []
-                "
-                :chinese-filter-on="onlyChineseSubtitle"
-                :api-filtered="onlyChineseSubtitle"
-                :raw-count="
-                  expandedEpisode === episode.episode
-                    ? episodeTorrents.length
-                    : 0
-                "
-                :empty-kind="
-                  expandedEpisode === episode.episode ? episodeEmptyKind : ''
-                "
-                @toggle="toggleEpisode(episode.episode)"
-              />
+            <div v-else ref="episodeFlowRef" class="episodes_cards_flow">
+              <div
+                class="episodes_virtual_spacer"
+                :style="{ height: `${episodeListSize}px` }"
+              >
+                <div
+                  v-for="row in episodeVirtualRows"
+                  :key="row.key"
+                  class="episode_virtual_row"
+                  :data-index="row.index"
+                  :ref="measureEpisodeRow"
+                  :style="{
+                    transform: `translateY(${row.start - episodeScrollMargin}px)`,
+                  }"
+                >
+                  <EpisodeCard
+                    :episode="episodeList[row.index]"
+                    :open="expandedEpisode === episodeList[row.index]?.episode"
+                    :loading="
+                      expandedEpisode === episodeList[row.index]?.episode &&
+                      episodeLoading
+                    "
+                    :torrents="
+                      expandedEpisode === episodeList[row.index]?.episode
+                        ? displayedEpisodeTorrents
+                        : []
+                    "
+                    :chinese-filter-on="onlyChineseSubtitle"
+                    :api-filtered="onlyChineseSubtitle"
+                    :raw-count="
+                      expandedEpisode === episodeList[row.index]?.episode
+                        ? episodeTorrents.length
+                        : 0
+                    "
+                    :empty-kind="
+                      expandedEpisode === episodeList[row.index]?.episode
+                        ? episodeEmptyKind
+                        : ''
+                    "
+                    @toggle="toggleEpisode(episodeList[row.index].episode)"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </template>
@@ -170,7 +189,8 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
+import { useVirtualizer } from "@tanstack/vue-virtual";
 import DrawerHero from "./components/DrawerHero.vue";
 import SeasonCarousel from "./components/SeasonCarousel.vue";
 import SeasonPackPanel from "./components/SeasonPackPanel.vue";
@@ -220,6 +240,9 @@ const expandedQuality = ref("");
 const movieTorrents = ref([]);
 const movieLoading = ref(false);
 const torrentCache = new Map();
+const viewportRef = ref(null);
+const episodeFlowRef = ref(null);
+const episodeScrollMargin = ref(0);
 
 const viewOptions = computed(() => ({
   sortBy: sortBy.value,
@@ -259,6 +282,59 @@ const episodeList = computed(() => {
     name: `第 ${index + 1} 集`,
   }));
 });
+
+const episodeVirtualizer = useVirtualizer(
+  computed(() => ({
+    count: episodeList.value.length,
+    getScrollElement: () => viewportRef.value,
+    estimateSize: () => 148,
+    overscan: 8,
+    gap: 12,
+    scrollMargin: episodeScrollMargin.value,
+    enabled:
+      visible.value &&
+      isShowBrowse.value &&
+      !props.loading &&
+      episodeList.value.length > 0,
+    getItemKey: (index) => episodeList.value[index]?.episode ?? index,
+  })),
+);
+const episodeVirtualRows = computed(() =>
+  episodeVirtualizer.value.getVirtualItems(),
+);
+const episodeListSize = computed(() => episodeVirtualizer.value.getTotalSize());
+
+function syncEpisodeScrollMargin() {
+  const viewport = viewportRef.value;
+  const list = episodeFlowRef.value;
+  if (!viewport || !list) {
+    episodeScrollMargin.value = 0;
+    return;
+  }
+  episodeScrollMargin.value =
+    list.getBoundingClientRect().top -
+    viewport.getBoundingClientRect().top +
+    viewport.scrollTop;
+}
+
+function measureEpisodeRow(el) {
+  if (el) {
+    episodeVirtualizer.value.measureElement(el);
+  }
+}
+
+async function relayoutEpisodeList() {
+  await nextTick();
+  syncEpisodeScrollMargin();
+  episodeVirtualizer.value.getVirtualItems().forEach((row) => {
+    const node = episodeFlowRef.value?.querySelector(
+      `[data-index="${row.index}"]`,
+    );
+    if (node) {
+      episodeVirtualizer.value.measureElement(node);
+    }
+  });
+}
 
 /** API `subs=zh` is primary; lists are already server-filtered when 有中字 is on. */
 const displayedMovieTorrents = computed(() =>
@@ -404,12 +480,18 @@ watch(
       torrentCache.clear();
       movieTorrents.value = sortTorrents(props.item?.torrents || []);
       selectedSeason.value = pickDefaultSeason(seasonList.value);
+      if (isShowBrowse.value && selectedSeason.value != null) {
+        packOpen.value = true;
+      }
     } else if (!isShowBrowse.value && !onlyChineseSubtitle.value) {
       // Keep movie list in sync with parent detail refresh while filter is off.
       movieTorrents.value = sortTorrents(props.item?.torrents || []);
     }
     if (selectedSeason.value == null && seasonList.value.length) {
       selectedSeason.value = pickDefaultSeason(seasonList.value);
+      if (isShowBrowse.value) {
+        packOpen.value = true;
+      }
     }
   },
   { immediate: true },
@@ -418,16 +500,48 @@ watch(
 watch(visible, (val) => {
   if (!val) {
     resetBrowseState({ resetFilter: true });
+    return;
   }
+  relayoutEpisodeList();
 });
+
+watch(
+  [
+    () => props.loading,
+    selectedSeason,
+    packOpen,
+    expandedEpisode,
+    episodeLoading,
+    () => episodeList.value.length,
+  ],
+  () => {
+    relayoutEpisodeList();
+  },
+);
+
+watch(
+  () => [
+    visible.value,
+    isShowBrowse.value,
+    selectedSeason.value,
+    props.loading,
+  ],
+  ([isOpen, show, season, loading]) => {
+    if (!isOpen || !show || loading || season == null) {
+      return;
+    }
+    loadSeasonPacks();
+  },
+  { immediate: true },
+);
 
 function resetBrowseState({ resetFilter = false } = {}) {
   expandedEpisode.value = null;
-  packOpen.value = false;
   episodeTorrents.value = [];
   packTorrents.value = [];
   movieLoading.value = false;
   if (resetFilter) {
+    packOpen.value = false;
     onlyChineseSubtitle.value = false;
     sortBy.value = "score";
     verifiedOnly.value = false;
@@ -496,6 +610,36 @@ function buildLookupParams() {
   return withChineseSubtitleApiParam(params, onlyChineseSubtitle.value);
 }
 
+async function loadSeasonPacks() {
+  const season = selectedSeason.value;
+  if (!visible.value || !props.item || !isShowBrowse.value || season == null) {
+    return;
+  }
+  const cached = torrentCache.get(cacheKey(season, "pack"));
+  if (cached) {
+    packTorrents.value = cached;
+    packLoading.value = false;
+    return;
+  }
+  packLoading.value = true;
+  try {
+    const list = await fetchSeasonTorrents(season, "pack");
+    if (selectedSeason.value !== season) {
+      return;
+    }
+    packTorrents.value = list;
+  } catch {
+    if (selectedSeason.value !== season) {
+      return;
+    }
+    packTorrents.value = [];
+  } finally {
+    if (selectedSeason.value === season) {
+      packLoading.value = false;
+    }
+  }
+}
+
 async function fetchSeasonTorrents(season, episodeKey) {
   const key = cacheKey(season, episodeKey);
   if (torrentCache.has(key)) {
@@ -558,17 +702,7 @@ async function refetchVisibleSources() {
     await loadMovieTorrents({ force: true });
     return;
   }
-  const season = selectedSeason.value;
-  if (packOpen.value && season != null) {
-    packLoading.value = true;
-    try {
-      packTorrents.value = await fetchSeasonTorrents(season, "pack");
-    } catch {
-      packTorrents.value = [];
-    } finally {
-      packLoading.value = false;
-    }
-  }
+  await loadSeasonPacks();
   if (expandedEpisode.value != null && season != null) {
     episodeLoading.value = true;
     try {
@@ -589,8 +723,13 @@ function onSelectSeason(season) {
     return;
   }
   selectedSeason.value = season;
-  // 切换季度时保留字幕 / 排序等筛选
-  resetBrowseState({ resetFilter: false });
+  expandedEpisode.value = null;
+  episodeTorrents.value = [];
+  packTorrents.value = [];
+}
+
+function toggleSeasonPacks() {
+  packOpen.value = !packOpen.value;
 }
 
 async function toggleEpisode(episode) {
@@ -615,30 +754,6 @@ async function toggleEpisode(episode) {
     episodeTorrents.value = [];
   } finally {
     episodeLoading.value = false;
-  }
-}
-
-async function toggleSeasonPacks() {
-  if (packOpen.value) {
-    packOpen.value = false;
-    return;
-  }
-  packOpen.value = true;
-  const cached = torrentCache.get(cacheKey(selectedSeason.value, "pack"));
-  if (cached) {
-    packTorrents.value = cached;
-    return;
-  }
-  packLoading.value = true;
-  try {
-    packTorrents.value = await fetchSeasonTorrents(
-      selectedSeason.value,
-      "pack",
-    );
-  } catch {
-    packTorrents.value = [];
-  } finally {
-    packLoading.value = false;
   }
 }
 </script>

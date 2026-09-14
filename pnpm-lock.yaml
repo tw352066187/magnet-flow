@@ -23,6 +23,9 @@ importers:
       '@electron-toolkit/utils':
         specifier: ^4.0.0
         version: 4.0.0(electron@40.10.6)
+      '@tanstack/vue-virtual':
+        specifier: ^3.13.38
+        version: 3.13.38(vue@3.5.42)
       electron-mpv-video:
         specifier: ^0.1.1
         version: 0.1.1(patch_hash=502182951c321fa69e60db41b219db7757271162bba0f0157496fb23f2a888f9)
@@ -731,6 +734,14 @@ packages:
     resolution: {integrity: sha512-at8QVep6S3h5Y6gSbdGU06bRY5WJkf6WUduM9YtvYMbYhB1MOFfUgc6kehitQXzOtMSaT70q7f9ydPhpqu821w==}
     cpu: [x64]
     os: [win32]
+
+  '@tanstack/virtual-core@3.17.10':
+    resolution: {integrity: sha512-eMorKWIi2nekElu+8DgSMJR4iR+sTDeh+W8VjKiMH79yUfEDJ3W9aL/96/wwbxNjyV6EfN39HKszSxjd90zAqQ==}
+
+  '@tanstack/vue-virtual@3.13.38':
+    resolution: {integrity: sha512-9GE1RY5EBmA5w+0AR7AIL940EnGKik7o69QLDDcZg2sBLbitkjFRUD1BKxgKPD6WsCS/ptOPndARtDTkShH1jA==}
+    peerDependencies:
+      vue: ^2.7.0 || ^3.0.0
 
   '@types/debug@4.1.13':
     resolution: {integrity: sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw==}
@@ -2598,6 +2609,13 @@ snapshots:
 
   '@rollup/rollup-win32-x64-msvc@4.63.1':
     optional: true
+
+  '@tanstack/virtual-core@3.17.10': {}
+
+  '@tanstack/vue-virtual@3.13.38(vue@3.5.42)':
+    dependencies:
+      '@tanstack/virtual-core': 3.17.10
+      vue: 3.5.42
 
   '@types/debug@4.1.13':
     dependencies:
