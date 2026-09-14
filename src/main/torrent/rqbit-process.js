@@ -5,7 +5,7 @@ import { createSocket } from "node:dgram";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { RqbitClient } from "./rqbit-client.js";
-import { resolveSocksProxy } from "./proxy-detect.js";
+import { inspectSocksProxy } from "./proxy-detect.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -23,6 +23,11 @@ let listenPort = 4240;
 let socksProxy = "";
 let socksProxyManual = "";
 let resolvedSocksProxy = "";
+let lastProxyInspect = {
+  proxy: "",
+  source: "",
+  tunEnabled: null,
+};
 let downloadPath = "";
 let persistencePath = "";
 let restarting = false;
@@ -280,7 +285,15 @@ async function startProcess() {
 
   const binary = resolveRqbitBinary();
   apiPort = await pickFreePort();
-  resolvedSocksProxy = await resolveSocksProxy(socksProxyManual);
+  lastProxyInspect = await inspectSocksProxy(socksProxyManual);
+  resolvedSocksProxy = lastProxyInspect.proxy || "";
+  if (
+    resolvedSocksProxy &&
+    lastProxyInspect.source &&
+    lastProxyInspect.source !== "manual"
+  ) {
+    console.log("[proxy] 自动检测到 SOCKS 代理:", resolvedSocksProxy);
+  }
   // 仅手动填写的 SOCKS 才注入 rqbit。自动检测的 Clash 代理会阻断 DHT/UDP，导致磁力永远停在「获取元数据」。
   const btSocks = socksProxyManual ? resolvedSocksProxy : "";
   if (!socksProxyManual && resolvedSocksProxy) {
@@ -355,6 +368,15 @@ export async function restartRqbit(options = {}) {
 
 export function getResolvedSocksProxy() {
   return resolvedSocksProxy;
+}
+
+export function getProxyStatus() {
+  return {
+    proxy: lastProxyInspect.proxy || "",
+    source: lastProxyInspect.source || "",
+    tunEnabled: lastProxyInspect.tunEnabled ?? null,
+    downloadMode: socksProxyManual ? "socks" : "direct",
+  };
 }
 
 export function getRqbitClient() {

@@ -39,6 +39,58 @@ function isPortOpen(host, port, timeoutMs = 400) {
   });
 }
 
+function proxyFromClashConfig(config) {
+  if (!config || typeof config !== "object") {
+    return "";
+  }
+  const socksPort = Number(config["socks-port"] || config.socksPort || 0);
+  const mixedPort = Number(config["mixed-port"] || config.mixedPort || 0);
+  if (socksPort > 0) {
+    return `socks5://127.0.0.1:${socksPort}`;
+  }
+  if (mixedPort > 0) {
+    return `socks5://127.0.0.1:${mixedPort}`;
+  }
+  return "";
+}
+
+function tunFromClashConfig(config) {
+  if (!config || typeof config !== "object") {
+    return null;
+  }
+  const tun = config.tun;
+  if (tun == null) {
+    return false;
+  }
+  if (typeof tun === "boolean") {
+    return tun;
+  }
+  if (typeof tun.enable === "boolean") {
+    return tun.enable;
+  }
+  if (typeof tun.enabled === "boolean") {
+    return tun.enabled;
+  }
+  return false;
+}
+
+async function fetchClashConfig() {
+  for (const port of CLASH_API_PORTS) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/configs`, {
+        signal: AbortSignal.timeout(800),
+      });
+      if (!response.ok) {
+        continue;
+      }
+      return await response.json();
+    } catch {
+      // 非 Clash 或端口未开放
+    }
+  }
+  return null;
+}
+
 async function detectFromEnv() {
   for (const key of [
     "ALL_PROXY",
@@ -51,31 +103,6 @@ async function detectFromEnv() {
     const parsed = parseProxyUrl(process.env[key]);
     if (parsed) {
       return parsed;
-    }
-  }
-  return "";
-}
-
-async function detectFromClashApi() {
-  for (const port of CLASH_API_PORTS) {
-    try {
-      const response = await fetch(`http://127.0.0.1:${port}/configs`, {
-        signal: AbortSignal.timeout(800),
-      });
-      if (!response.ok) {
-        continue;
-      }
-      const config = await response.json();
-      const socksPort = config["socks-port"] || config.socksPort;
-      const mixedPort = config["mixed-port"] || config.mixedPort;
-      if (socksPort) {
-        return `socks5://127.0.0.1:${socksPort}`;
-      }
-      if (mixedPort) {
-        return `socks5://127.0.0.1:${mixedPort}`;
-      }
-    } catch {
-      // 非 Clash 或端口未开放
     }
   }
   return "";
@@ -126,30 +153,58 @@ async function detectFromLocalPorts() {
   return "";
 }
 
+function buildInspect(proxy, source, tunEnabled) {
+  return {
+    proxy: proxy || "",
+    source: source || "",
+    tunEnabled,
+  };
+}
+
+/**
+ * 检测本机 SOCKS5 与 Clash TUN 状态。
+ * @param {string} [manual] 用户手动指定的代理，优先使用
+ */
+export async function inspectSocksProxy(manual = "") {
+  const clashConfig = await fetchClashConfig();
+  const tunEnabled = tunFromClashConfig(clashConfig);
+
+  const explicit = parseProxyUrl(manual);
+  if (explicit) {
+    return buildInspect(explicit, "manual", tunEnabled);
+  }
+
+  const fromEnv = await detectFromEnv();
+  if (fromEnv) {
+    return buildInspect(fromEnv, "env", tunEnabled);
+  }
+
+  const fromClash = proxyFromClashConfig(clashConfig);
+  if (fromClash) {
+    return buildInspect(fromClash, "clash-api", tunEnabled);
+  }
+
+  const fromSystem = await detectFromWindowsRegistry();
+  if (fromSystem) {
+    return buildInspect(fromSystem, "system", tunEnabled);
+  }
+
+  const fromPort = await detectFromLocalPorts();
+  if (fromPort) {
+    return buildInspect(fromPort, "local-port", tunEnabled);
+  }
+
+  return buildInspect("", "", tunEnabled);
+}
+
 /**
  * 自动检测本机 SOCKS5 代理（Clash / 系统代理 / 环境变量）
  * @param {string} [manual] 用户手动指定的代理，优先使用
  */
 export async function resolveSocksProxy(manual = "") {
-  const explicit = parseProxyUrl(manual);
-  if (explicit) {
-    return explicit;
+  const result = await inspectSocksProxy(manual);
+  if (result.proxy && result.source && result.source !== "manual") {
+    console.log("[proxy] 自动检测到 SOCKS 代理:", result.proxy);
   }
-
-  const detectors = [
-    detectFromEnv,
-    detectFromClashApi,
-    detectFromWindowsRegistry,
-    detectFromLocalPorts,
-  ];
-
-  for (const detect of detectors) {
-    const proxy = await detect();
-    if (proxy) {
-      console.log("[proxy] 自动检测到 SOCKS 代理:", proxy);
-      return proxy;
-    }
-  }
-
-  return "";
+  return result.proxy;
 }

@@ -41,6 +41,14 @@ export const useSettingStore = defineStore("setting", () => {
     return window.magnetAPI.resetEngineSession();
   }
 
+  async function getProxyStatus() {
+    return window.magnetAPI.getProxyStatus();
+  }
+
+  async function redetectProxy() {
+    return window.magnetAPI.redetectProxy();
+  }
+
   async function saveHistory(item) {
     history.value = await window.magnetAPI.saveHistory(item);
   }
@@ -66,6 +74,8 @@ export const useSettingStore = defineStore("setting", () => {
     selectDownloadDir,
     openDownloadDir,
     resetEngineSession,
+    getProxyStatus,
+    redetectProxy,
     saveHistory,
     refreshHistory,
     setHistory,

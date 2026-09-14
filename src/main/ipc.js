@@ -18,6 +18,8 @@ import {
   applyDownloadLimit,
   applyMaxConcurrentDownloads,
   applySocksProxy,
+  getProxyStatus,
+  redetectAndRestartProxy,
   getTorrentLocation,
   getPlayableBytes,
   retryTorrent,
@@ -275,7 +277,10 @@ export function registerIpc(ipcMain) {
   ipcMain.handle("torrent:list", () => listTasks());
 
   ipcMain.handle("settings:get", () => settings);
-  ipcMain.handle("settings:update", (_event, patch) => {
+  ipcMain.handle("settings:proxyStatus", () => getProxyStatus());
+  ipcMain.handle("settings:redetectProxy", () => redetectAndRestartProxy());
+  ipcMain.handle("settings:update", async (_event, patch) => {
+    const prevSocks = settings.socksProxy;
     const next = { ...settings, ...patch };
     if (patch.maxConcurrentDownloads != null) {
       next.maxConcurrentDownloads = Math.min(
@@ -298,10 +303,12 @@ export function registerIpc(ipcMain) {
         },
       );
     }
-    if (patch.socksProxy != null) {
-      applySocksProxy(settings.socksProxy).catch((error) => {
-        console.error("应用 SOCKS 代理失败", error);
-      });
+    const nextSocks = String(settings.socksProxy || "").trim();
+    if (
+      patch.socksProxy != null &&
+      nextSocks !== String(prevSocks || "").trim()
+    ) {
+      await applySocksProxy(settings.socksProxy);
     }
     return settings;
   });
