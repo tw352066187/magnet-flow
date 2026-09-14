@@ -18,6 +18,38 @@ function tagCollections(items = []) {
   }));
 }
 
+function catalogRating(item = {}) {
+  return Number(item.ratingTmdb || item.rating || item.ratingImdb || 0);
+}
+
+function catalogSeeders(item = {}) {
+  const direct = Number(
+    item.maxSeeders || item.totalSeeders || item.seeders || 0,
+  );
+  if (direct) {
+    return direct;
+  }
+  const torrents = Array.isArray(item.torrents) ? item.torrents : [];
+  return torrents.reduce(
+    (max, torrent) => Math.max(max, Number(torrent.seeders || 0)),
+    0,
+  );
+}
+
+function sortCatalogItems(list = [], sortBy = "") {
+  const copy = [...list];
+  if (sortBy === "year") {
+    return copy.sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+  }
+  if (sortBy === "rating") {
+    return copy.sort((a, b) => catalogRating(b) - catalogRating(a));
+  }
+  if (sortBy === "seeders") {
+    return copy.sort((a, b) => catalogSeeders(b) - catalogSeeders(a));
+  }
+  return copy;
+}
+
 export const useSearchStore = defineStore("search", () => {
   const query = ref("");
   const type = ref("");
@@ -31,6 +63,8 @@ export const useSearchStore = defineStore("search", () => {
   const chartCountry = ref("US");
   const genre = ref("");
   const results = ref([]);
+  const resultsRaw = ref([]);
+  const lastFilterKey = ref("");
   const popular = ref([]);
   const chartItems = ref([]);
   const recentItems = ref([]);
@@ -51,6 +85,7 @@ export const useSearchStore = defineStore("search", () => {
   const loadingCollections = ref(false);
   const loadingCollection = ref(false);
   const loadingMore = ref(false);
+  let searchSeq = 0;
 
   const typedRecentItems = computed(() => {
     if (!type.value) {
@@ -171,6 +206,115 @@ export const useSearchStore = defineStore("search", () => {
     return params;
   }
 
+  function filterKey() {
+    return [
+      activeSearchQ.value.trim(),
+      type.value || "",
+      quality.value || "",
+      yearMin.value || "",
+      minRating.value || "",
+      genre.value || "",
+    ].join("|");
+  }
+
+  function activeSort() {
+    if (sort.value) {
+      return sort.value;
+    }
+    if (mode.value === "genre") {
+      return "seeders";
+    }
+    return "";
+  }
+
+  function commitResults(list, { append = false, totalCount = 0 } = {}) {
+    resultsRaw.value = append ? [...resultsRaw.value, ...list] : list;
+    results.value = sortCatalogItems(resultsRaw.value, activeSort());
+    total.value = totalCount;
+    lastFilterKey.value = filterKey();
+  }
+
+  function applyResultSort() {
+    if (!resultsRaw.value.length) {
+      return false;
+    }
+    results.value = sortCatalogItems(resultsRaw.value, activeSort());
+    return true;
+  }
+
+  async function executeSearch(extra = {}, { append = false } = {}) {
+    const seq = ++searchSeq;
+    const nextPage = append ? page.value + 1 : 1;
+    if (append) {
+      loadingMore.value = true;
+    } else {
+      searching.value = true;
+      resultsRaw.value = [];
+      results.value = [];
+      total.value = 0;
+    }
+    error.value = "";
+    try {
+      const data = await window.magnetAPI.search(
+        buildSearchParams({ page: nextPage, ...extra }),
+      );
+      if (seq !== searchSeq) {
+        return;
+      }
+      page.value = data.page || nextPage;
+      commitResults(data.results || [], {
+        append,
+        totalCount: data.total || 0,
+      });
+    } catch (err) {
+      if (seq !== searchSeq) {
+        return;
+      }
+      error.value = err.message || "搜索失败";
+      if (!append) {
+        resultsRaw.value = [];
+        results.value = [];
+        total.value = 0;
+        lastFilterKey.value = "";
+      }
+    } finally {
+      if (seq === searchSeq) {
+        searching.value = false;
+        loadingMore.value = false;
+      }
+    }
+  }
+
+  function hasNarrowingSearchFilter() {
+    return Boolean(quality.value || yearMin.value || minRating.value);
+  }
+
+  function applyLocalSort() {
+    const sorted = (list) => sortCatalogItems(list, sort.value);
+    if (mode.value === "chart") {
+      chartItems.value = sorted(chartItems.value);
+      return;
+    }
+    if (mode.value === "recent") {
+      recentItems.value = sorted(recentItems.value);
+      return;
+    }
+    if (mode.value === "collections") {
+      collectionItems.value = sorted(collectionItems.value);
+      return;
+    }
+    if (mode.value === "collection") {
+      collectionTitles.value = sorted(collectionTitles.value);
+      return;
+    }
+    popular.value = sorted(popular.value);
+  }
+
+  async function runFilteredCatalog({ append = false } = {}) {
+    mode.value = "search";
+    return executeSearch({ q: "" }, { append });
+  }
+
   async function loadPopular() {
     loadingPopular.value = true;
     error.value = "";
@@ -283,7 +427,9 @@ export const useSearchStore = defineStore("search", () => {
       page.value = data.page || nextPage;
       collectionTotal.value = data.total || 0;
       const list = tagCollections(data.items || []);
-      collectionItems.value = append ? [...collectionItems.value, ...list] : list;
+      collectionItems.value = append
+        ? [...collectionItems.value, ...list]
+        : list;
     } catch (err) {
       error.value = err.message || "加载系列合集失败";
       if (!append) {
@@ -331,36 +477,14 @@ export const useSearchStore = defineStore("search", () => {
 
     mode.value = "genre";
     rememberBrowseMode("genre");
-    const nextPage = append ? page.value + 1 : 1;
-    if (append) {
-      loadingMore.value = true;
-    } else {
-      searching.value = true;
-    }
-    error.value = "";
-    try {
-      const data = await window.magnetAPI.search(
-        buildSearchParams({
-          page: nextPage,
-          genre: genre.value,
-          sort: sort.value || "seeders",
-          q: "",
-        }),
-      );
-      page.value = data.page || nextPage;
-      total.value = data.total || 0;
-      const list = data.results || [];
-      results.value = append ? [...results.value, ...list] : list;
-    } catch (err) {
-      error.value = err.message || "加载题材列表失败";
-      if (!append) {
-        results.value = [];
-        total.value = 0;
-      }
-    } finally {
-      searching.value = false;
-      loadingMore.value = false;
-    }
+    return executeSearch(
+      {
+        q: "",
+        genre: genre.value,
+        sort: sort.value || "seeders",
+      },
+      { append },
+    );
   }
 
   function reloadBrowse() {
@@ -494,39 +618,37 @@ export const useSearchStore = defineStore("search", () => {
       activeSearchQ.value = String(overrideQ ?? query.value ?? "").trim();
     }
     const keyword = activeSearchQ.value.trim();
+    if (
+      !append &&
+      (mode.value === "search" || mode.value === "genre") &&
+      resultsRaw.value.length &&
+      filterKey() === lastFilterKey.value
+    ) {
+      applyResultSort();
+      return;
+    }
     if (!keyword) {
+      if (genre.value) {
+        return loadGenre({ append });
+      }
+      // 热门/榜单接口不吃排序、年份、评分；有收窄条件时改走搜索浏览
+      if (hasNarrowingSearchFilter()) {
+        return runFilteredCatalog({ append });
+      }
+      if (sort.value) {
+        applyLocalSort();
+        return;
+      }
       results.value = [];
+      resultsRaw.value = [];
       total.value = 0;
+      lastFilterKey.value = "";
       await reloadBrowse();
       return;
     }
 
     mode.value = "search";
-    const nextPage = append ? page.value + 1 : 1;
-    if (append) {
-      loadingMore.value = true;
-    } else {
-      searching.value = true;
-    }
-    error.value = "";
-    try {
-      const data = await window.magnetAPI.search(
-        buildSearchParams({ page: nextPage, q: keyword }),
-      );
-      page.value = data.page || nextPage;
-      total.value = data.total || 0;
-      const list = data.results || [];
-      results.value = append ? [...results.value, ...list] : list;
-    } catch (err) {
-      error.value = err.message || "搜索失败";
-      if (!append) {
-        results.value = [];
-        total.value = 0;
-      }
-    } finally {
-      searching.value = false;
-      loadingMore.value = false;
-    }
+    return executeSearch({ q: keyword }, { append });
   }
 
   function resetSearchFilters() {
@@ -545,7 +667,10 @@ export const useSearchStore = defineStore("search", () => {
     mode.value = "popular";
     rememberBrowseMode("popular");
     results.value = [];
+    resultsRaw.value = [];
     total.value = 0;
+    lastFilterKey.value = "";
+    searchSeq += 1;
     error.value = "";
     if (!popular.value.length) {
       loadPopular();
@@ -569,6 +694,7 @@ export const useSearchStore = defineStore("search", () => {
   }
 
   function retry() {
+    lastFilterKey.value = "";
     if (mode.value === "search") {
       return runSearch({ overrideQ: activeSearchQ.value });
     }

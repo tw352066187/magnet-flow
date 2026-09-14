@@ -184,7 +184,11 @@ export function searchContent(input = {}, apiKey = "") {
     !params.imdbid &&
     !params.tmdbid &&
     !params.type &&
-    !params.genre
+    !params.genre &&
+    !params.year_min &&
+    !params.year_max &&
+    !params.min_rating &&
+    !params.quality
   ) {
     throw new Error("请输入搜索关键词");
   }
@@ -192,9 +196,7 @@ export function searchContent(input = {}, apiKey = "") {
 }
 
 function asPagedList(data, fallbackPage = 1) {
-  const items = Array.isArray(data)
-    ? data
-    : data?.items || data?.results || [];
+  const items = Array.isArray(data) ? data : data?.items || data?.results || [];
   return {
     items,
     total: Number(data?.total) || items.length,
@@ -263,7 +265,11 @@ export function getCollection(input = {}, apiKey = "") {
   if (!params.locale) {
     params.locale = "zh";
   }
-  return getJson(`/api/v1/collections/${encodeURIComponent(id)}`, params, apiKey);
+  return getJson(
+    `/api/v1/collections/${encodeURIComponent(id)}`,
+    params,
+    apiKey,
+  );
 }
 
 export function autocomplete(input = {}, apiKey = "") {
