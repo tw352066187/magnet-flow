@@ -36,7 +36,10 @@ import { detectPlayers, openExternalPlayer } from "./player/external.js";
 import { closePlayerWindow, openPlayerWindow } from "./player-window.js";
 import {
   autocomplete as torrentClawAutocomplete,
+  getCollection,
+  getCollections,
   getPopular,
+  getRecent,
   getStreamingTop,
   searchContent,
 } from "./torrentclaw/client.js";
@@ -450,6 +453,15 @@ export function registerIpc(ipcMain) {
   });
   ipcMain.handle("search:autocomplete", async (_event, params) => {
     return torrentClawAutocomplete(params || {}, settings?.torrentClawApiKey);
+  });
+  ipcMain.handle("search:recent", async (_event, params) => {
+    return getRecent(params || {}, settings?.torrentClawApiKey);
+  });
+  ipcMain.handle("search:collections", async (_event, params) => {
+    return getCollections(params || {}, settings?.torrentClawApiKey);
+  });
+  ipcMain.handle("search:collection", async (_event, params) => {
+    return getCollection(params || {}, settings?.torrentClawApiKey);
   });
 
   ipcMain.handle("dialog:openSubtitle", async (event) => {

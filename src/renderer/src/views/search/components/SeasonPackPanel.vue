@@ -13,10 +13,10 @@
           {{ torrents.length }} 条整季包
         </span>
         <span
-          v-else-if="chineseFilterOn && !torrents.length && !loading"
+          v-else-if="emptyKind && !torrents.length && !loading"
           class="pack_badge pack_badge_filter_empty"
         >
-          无中字整季包
+          {{ emptyKind === "none" ? "暂无整季包" : "筛选无结果" }}
         </span>
         <span v-else-if="loading" class="pack_loading_tag">
           <icon-sync spin /> 正在检索整季包…
@@ -32,28 +32,32 @@
       <div v-if="loading" class="panel_loading">
         <icon-sync spin /> 正在调度整季合集种子…
       </div>
-      <div v-else-if="!torrents.length && chineseFilterOn" class="panel_empty">
-        当前筛选下没有中文字幕整季包，再点一次海报印章可查看全部。
+      <div v-else-if="!torrents.length && emptyKind === 'zh-sub'" class="panel_empty">
+        当前筛选下没有中文字幕整季包，把字幕切回「全部」可查看更多。
+      </div>
+      <div v-else-if="!torrents.length && emptyKind === 'verified'" class="panel_empty">
+        当前没有 TrueSpec 核验过的整季包，关闭「仅 TrueSpec」可查看全部。
+      </div>
+      <div v-else-if="!torrents.length && emptyKind === 'zh-audio'" class="panel_empty">
+        当前没有中文音轨整季包，切回「全部」音轨可查看更多。
+      </div>
+      <div v-else-if="!torrents.length && emptyKind === 'filtered'" class="panel_empty">
+        当前筛选下没有匹配的整季包，试试关掉 TrueSpec、中文音轨或中字筛选。
       </div>
       <div v-else-if="!torrents.length" class="panel_empty">
         本季暂未检索到整季合集包，请在下方按集挑选单集资源。
       </div>
-      <ul v-else class="torrents_flow_list">
-        <TorrentSourceCard
-          v-for="(torrent, idx) in torrents"
-          :key="torrent.infoHash || `pack-${idx}`"
-          :torrent="torrent"
-          hide-episode
-        />
-      </ul>
+      <TorrentQualityGroups v-else :groups="qualityGroups" hide-episode />
     </div>
   </div>
 </template>
 
 <script setup>
-import TorrentSourceCard from "./TorrentSourceCard.vue";
+import { computed } from "vue";
+import TorrentQualityGroups from "./TorrentQualityGroups.vue";
+import { groupTorrentsByQuality } from "../helpers/torrentFilters";
 
-defineProps({
+const props = defineProps({
   selectedSeason: {
     type: [Number, String],
     default: null,
@@ -82,9 +86,15 @@ defineProps({
     type: Boolean,
     default: false,
   },
+  emptyKind: {
+    type: String,
+    default: "",
+  },
 });
 
 defineEmits(["toggle"]);
+
+const qualityGroups = computed(() => groupTorrentsByQuality(props.torrents));
 </script>
 
 <style scoped>

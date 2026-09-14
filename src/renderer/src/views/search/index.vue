@@ -50,7 +50,10 @@
 
       <div
         v-if="
-          (searchStore.mode === 'search' || searchStore.mode === 'genre') &&
+          (searchStore.mode === 'search' ||
+            searchStore.mode === 'genre' ||
+            searchStore.mode === 'recent' ||
+            searchStore.mode === 'collections') &&
           searchStore.hasMore
         "
         class="search_more_section"
@@ -67,7 +70,7 @@
             {{
               searchStore.loadingMore
                 ? "正在调度下一卷档案..."
-                : `翻阅更多结果 (已加载 ${searchStore.results.length} / ${searchStore.total})`
+                : `翻阅更多结果 (已加载 ${loadedCount} / ${loadedTotal})`
             }}
           </span>
         </button>
@@ -85,7 +88,14 @@
 </template>
 
 <script setup>
-import { computed, onActivated, onDeactivated, onMounted, ref } from "vue";
+import {
+  computed,
+  onActivated,
+  onDeactivated,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { Message } from "@arco-design/web-vue";
 import Header from "./Header.vue";
 import SearchBar from "./SearchBar.vue";
@@ -112,6 +122,26 @@ const drawerVisible = ref(false);
 const selectedItem = ref(null);
 const pageBodyRef = ref(null);
 
+const loadedCount = computed(() => {
+  if (searchStore.mode === "recent") {
+    return searchStore.recentItems.length;
+  }
+  if (searchStore.mode === "collections") {
+    return searchStore.collectionItems.length;
+  }
+  return searchStore.results.length;
+});
+
+const loadedTotal = computed(() => {
+  if (searchStore.mode === "recent") {
+    return searchStore.recentTotal;
+  }
+  if (searchStore.mode === "collections") {
+    return searchStore.collectionTotal;
+  }
+  return searchStore.total;
+});
+
 const emptyText = computed(() => {
   if (searchStore.error) {
     return "网络连接失败或响应超时，请检查网络设置或稍后重试。";
@@ -124,6 +154,15 @@ const emptyText = computed(() => {
   }
   if (searchStore.mode === "genre") {
     return "该题材暂无可用片源，请尝试其他题材或调整清晰度筛选。";
+  }
+  if (searchStore.mode === "recent") {
+    return "暂未获取到最新收录，请点击右上角刷新重试。";
+  }
+  if (searchStore.mode === "collections") {
+    return "暂未获取到系列合集，请点击右上角刷新重试。";
+  }
+  if (searchStore.mode === "collection") {
+    return "该系列暂无收录影片，请返回合集馆另选一套。";
   }
   return "暂未获取到热门影视列表，请点击右上角刷新重试。";
 });
@@ -181,6 +220,10 @@ function buildDetailParams(item) {
 }
 
 async function onSelectCard(item) {
+  if (item.contentType === "collection") {
+    await searchStore.openCollection(item.id);
+    return;
+  }
   const isShow = item.contentType === "show";
   // 剧集必须补拉季/集目录；电影若已带种子可直接打开
   if (!isShow && item.torrents?.length) {
@@ -221,6 +264,20 @@ function restoreScroll() {
     }
   });
 }
+
+watch(
+  () => searchStore.mode,
+  (mode, prev) => {
+    if (
+      pageBodyRef.value &&
+      (mode === "collection" ||
+        (mode === "collections" && prev === "collection"))
+    ) {
+      pageBodyRef.value.scrollTop = 0;
+      searchStore.scrollTop = 0;
+    }
+  },
+);
 
 onMounted(() => {
   if (searchStore.hasCachedList()) {

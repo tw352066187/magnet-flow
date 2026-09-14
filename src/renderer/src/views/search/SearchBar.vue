@@ -113,57 +113,100 @@
       </transition>
     </div>
 
-    <!-- 筛选面板：类型与清晰度 -->
+    <!-- 筛选面板：类型与清晰度；重置固定在第一排右侧 -->
     <div class="search_filters_bar">
-      <!-- 类型筛选 -->
-      <div class="filter_group">
-        <span class="filter_label">类型</span>
-        <div class="filter_pills">
-          <button
-            v-for="opt in typeOptions"
-            :key="opt.value"
-            type="button"
-            class="pill_btn"
-            :class="{ is_active: (type || 'all') === opt.value }"
-            @click="onTypeFilter(opt.value)"
-          >
-            {{ opt.label }}
-          </button>
+      <div class="search_filters_main">
+        <!-- 类型筛选 -->
+        <div class="filter_group">
+          <span class="filter_label">类型</span>
+          <div class="filter_pills">
+            <button
+              v-for="opt in typeOptions"
+              :key="opt.value"
+              type="button"
+              class="pill_btn"
+              :class="{ is_active: (type || 'all') === opt.value }"
+              @click="onTypeFilter(opt.value)"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+
+        <!-- 清晰度筛选 -->
+        <div class="filter_group">
+          <span class="filter_label">清晰度</span>
+          <div class="filter_pills">
+            <button
+              v-for="opt in qualityOptions"
+              :key="opt.value"
+              type="button"
+              class="pill_btn"
+              :class="{ is_active: (quality || 'any') === opt.value }"
+              @click="onQualityFilter(opt.value)"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="filter_group">
+          <span class="filter_label">排序</span>
+          <div class="filter_pills">
+            <button
+              v-for="opt in sortOptions"
+              :key="opt.value"
+              type="button"
+              class="pill_btn"
+              :class="{ is_active: (sort || 'relevance') === opt.value }"
+              @click="onSortFilter(opt.value)"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="filter_group">
+          <span class="filter_label">年份</span>
+          <div class="filter_pills">
+            <button
+              v-for="opt in yearOptions"
+              :key="opt.value || 'any'"
+              type="button"
+              class="pill_btn"
+              :class="{ is_active: (yearMin || '') === opt.value }"
+              @click="onYearFilter(opt.value)"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="filter_group">
+          <span class="filter_label">评分</span>
+          <div class="filter_pills">
+            <button
+              v-for="opt in ratingOptions"
+              :key="opt.value || 'any'"
+              type="button"
+              class="pill_btn"
+              :class="{ is_active: (minRating || '') === opt.value }"
+              @click="onRatingFilter(opt.value)"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- 分隔线 -->
-      <div class="filter_divider" />
-
-      <!-- 清晰度筛选 -->
-      <div class="filter_group">
-        <span class="filter_label">清晰度</span>
-        <div class="filter_pills">
-          <button
-            v-for="opt in qualityOptions"
-            :key="opt.value"
-            type="button"
-            class="pill_btn"
-            :class="{ is_active: (quality || 'any') === opt.value }"
-            @click="onQualityFilter(opt.value)"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
-      </div>
-
-      <!-- 活跃筛选指示 -->
-      <div v-if="hasActiveFilters" class="filter_hint">
-        <!-- <span>已开启过滤</span> -->
-        <button
-          v-if="query || type || quality"
-          type="button"
-          class="quick_tag_btn clear_tag_btn"
-          @click="onResetAll"
-        >
-          <icon-close /> 重置
-        </button>
-      </div>
+      <button
+        v-if="hasResetAction"
+        type="button"
+        class="quick_tag_btn clear_tag_btn"
+        @click="onResetAll"
+      >
+        <icon-close /> 重置
+      </button>
     </div>
   </div>
 </template>
@@ -178,7 +221,8 @@ import {
 import { useSearchStore } from "@renderer/stores/search";
 
 const searchStore = useSearchStore();
-const { query, type, quality, searching } = storeToRefs(searchStore);
+const { query, type, quality, sort, yearMin, minRating, searching } =
+  storeToRefs(searchStore);
 
 const inputRef = ref(null);
 const suggestOpen = ref(false);
@@ -198,6 +242,29 @@ const qualityOptions = [
   { label: "4K 超清", value: "2160p" },
   { label: "1080P 高清", value: "1080p" },
   { label: "720P", value: "720p" },
+];
+
+const sortOptions = [
+  { label: "相关", value: "relevance" },
+  { label: "做种", value: "seeders" },
+  { label: "年份", value: "year" },
+  { label: "评分", value: "rating" },
+];
+
+const yearOptions = computed(() => {
+  const recentYear = String(new Date().getFullYear() - 2);
+  return [
+    { label: "不限", value: "" },
+    { label: "近 3 年", value: recentYear },
+    { label: "2020 起", value: "2020" },
+    { label: "2010 起", value: "2010" },
+  ];
+});
+
+const ratingOptions = [
+  { label: "不限", value: "" },
+  { label: "7.0+", value: "7" },
+  { label: "8.0+", value: "8" },
 ];
 
 const quickSearchTags = [
@@ -231,10 +298,14 @@ function contentTypeLabel(contentType) {
   return "电影";
 }
 
-const hasActiveFilters = computed(
+const hasResetAction = computed(
   () =>
+    Boolean(query.value) ||
     (type.value && type.value !== "all") ||
-    (quality.value && quality.value !== "any"),
+    (quality.value && quality.value !== "any") ||
+    Boolean(sort.value) ||
+    Boolean(yearMin.value) ||
+    Boolean(minRating.value),
 );
 
 function closeSuggest() {
@@ -348,9 +419,7 @@ function onClearInput() {
 }
 
 function onResetAll() {
-  query.value = "";
-  type.value = "";
-  quality.value = "";
+  searchStore.resetSearchFilters();
   clearSuggestResults();
   searchStore.runSearch();
   inputRef.value?.focus();
@@ -358,6 +427,11 @@ function onResetAll() {
 
 function onSelectSuggestion(item) {
   query.value = pickSuggestionDisplayTitle(item);
+  if (item.contentType === "collection") {
+    clearSuggestResults();
+    searchStore.openCollection(item.id);
+    return;
+  }
   if (item.contentType === "movie" || item.contentType === "show") {
     type.value = item.contentType;
   }
@@ -381,6 +455,21 @@ function onTypeFilter(value) {
 
 function onQualityFilter(value) {
   quality.value = value === "any" ? "" : value;
+  searchStore.runSearch();
+}
+
+function onSortFilter(value) {
+  sort.value = value === "relevance" ? "" : value;
+  searchStore.runSearch();
+}
+
+function onYearFilter(value) {
+  yearMin.value = value;
+  searchStore.runSearch();
+}
+
+function onRatingFilter(value) {
+  minRating.value = value;
   searchStore.runSearch();
 }
 </script>
@@ -471,6 +560,7 @@ function onQualityFilter(value) {
 }
 
 .clear_tag_btn {
+  flex-shrink: 0;
   background: var(--paper-warm);
   color: var(--ink-medium);
   border-style: dashed;
@@ -683,14 +773,22 @@ function onQualityFilter(value) {
   background: var(--paper-warm);
 }
 
-/* 底部筛选药丸栏 */
+/* 底部筛选药丸栏：左侧换行，重置钉在第一排右侧 */
 .search_filters_bar {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 16px;
-  flex-wrap: wrap;
   padding-top: 4px;
   border-top: 1.5px dashed var(--line-light);
+}
+
+.search_filters_main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
 }
 
 .filter_group {
@@ -738,19 +836,6 @@ function onQualityFilter(value) {
   border-color: var(--ink-black);
   font-weight: 800;
   box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
-}
-
-.filter_divider {
-  width: 1px;
-  height: 18px;
-  background: var(--line-light);
-}
-
-.filter_hint {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-medium);
-  margin-left: auto;
 }
 
 .suggest-fade-enter-active,

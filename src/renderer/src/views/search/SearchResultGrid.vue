@@ -41,7 +41,12 @@
     </div>
 
     <div v-else class="search_grid">
-      <SearchTicketCard
+      <component
+        :is="
+          item.contentType === 'collection'
+            ? CollectionTicketCard
+            : SearchTicketCard
+        "
         v-for="item in items"
         :key="cardKey(item)"
         :item="item"
@@ -52,6 +57,7 @@
 </template>
 
 <script setup>
+import CollectionTicketCard from "./components/CollectionTicketCard.vue";
 import SearchTicketCard from "./components/SearchTicketCard.vue";
 
 defineProps({
@@ -72,7 +78,7 @@ defineProps({
 defineEmits(["select", "reset"]);
 
 function cardKey(item) {
-  return `${item.contentType || "movie"}-${item.id || item.contentId || item.tmdbId || item.title}`;
+  return `${item.contentType || "movie"}-${item.id || item.contentId || item.tmdbId || item.title || item.name}`;
 }
 </script>
 

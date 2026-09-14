@@ -21,6 +21,14 @@
         <icon-left /> 返回热门胶卷
       </button>
       <button
+        v-else-if="searchStore.mode === 'collection'"
+        type="button"
+        class="section_action_link"
+        @click="searchStore.backToCollections()"
+      >
+        <icon-left /> 返回合集馆
+      </button>
+      <button
         v-else
         type="button"
         class="section_action_link"
@@ -46,6 +54,7 @@ const sectionTitle = computed(() =>
     chartService: searchStore.chartService,
     chartCountry: searchStore.chartCountry,
     genre: searchStore.genre,
+    collectionName: searchStore.activeCollection?.name,
   }),
 );
 
@@ -58,6 +67,18 @@ const sectionCount = computed(() => {
   }
   if (searchStore.mode === "chart" && searchStore.chartItems.length) {
     return `官方观看榜 (${searchStore.chartItems.length})`;
+  }
+  if (searchStore.mode === "recent" && searchStore.recentTotal) {
+    return `已载入 ${searchStore.recentItems.length} / ${searchStore.recentTotal}`;
+  }
+  if (searchStore.mode === "collections" && searchStore.collectionTotal) {
+    return `共 ${searchStore.collectionTotal} 个系列`;
+  }
+  if (searchStore.mode === "collection") {
+    const count =
+      searchStore.activeCollection?.movieCount ||
+      searchStore.collectionTitles.length;
+    return count ? `${count} 部影片` : "";
   }
   if (searchStore.mode === "popular" && searchStore.popular.length) {
     return `实时 P2P 做种活跃推荐 (${searchStore.popular.length})`;

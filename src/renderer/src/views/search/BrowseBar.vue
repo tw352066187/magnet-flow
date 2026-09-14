@@ -27,7 +27,7 @@
       </div>
     </div>
     <div class="browse_row">
-      <span class="browse_label">榜单</span>
+      <span class="browse_label">发现</span>
       <div class="browse_pills">
         <button
           type="button"
@@ -37,6 +37,31 @@
         >
           热门
         </button>
+        <button
+          type="button"
+          class="pill_btn"
+          :class="{ is_active: searchStore.mode === 'recent' }"
+          @click="searchStore.selectRecent()"
+        >
+          最新
+        </button>
+        <button
+          type="button"
+          class="pill_btn"
+          :class="{
+            is_active:
+              searchStore.mode === 'collections' ||
+              searchStore.mode === 'collection',
+          }"
+          @click="searchStore.selectCollections()"
+        >
+          合集
+        </button>
+      </div>
+    </div>
+    <div class="browse_row">
+      <span class="browse_label">榜单</span>
+      <div class="browse_pills">
         <button
           v-for="item in CHART_SERVICES"
           :key="item.value"

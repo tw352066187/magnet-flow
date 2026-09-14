@@ -39,9 +39,18 @@
         :item="item"
         :season-count="isShowBrowse ? seasonList.length : 0"
         :missing-magnets="missingMagnets"
-        :chinese-filter-on="onlyChineseSubtitle"
-        @toggle-chinese-filter="toggleChineseFilter"
       />
+
+      <div class="tc_container source_toolbar_wrap">
+        <TorrentSourceToolbar
+          v-model:sort-by="sortBy"
+          v-model:verified-only="verifiedOnly"
+          v-model:audio-lang="audioLang"
+          :chinese-filter="onlyChineseSubtitle"
+          :best-quality="bestQualityLabel"
+          @update:chinese-filter="setChineseFilter"
+        />
+      </div>
 
       <main class="tc_container tc_main_section">
         <template v-if="isShowBrowse">
@@ -60,6 +69,7 @@
             :chinese-filter-on="onlyChineseSubtitle"
             :raw-count="packTorrents.length"
             :api-filtered="onlyChineseSubtitle"
+            :empty-kind="packEmptyKind"
             @toggle="toggleSeasonPacks"
           />
 
@@ -104,6 +114,9 @@
                     ? episodeTorrents.length
                     : 0
                 "
+                :empty-kind="
+                  expandedEpisode === episode.episode ? episodeEmptyKind : ''
+                "
                 @toggle="toggleEpisode(episode.episode)"
               />
             </div>
@@ -119,15 +132,13 @@
                 共 {{ displayedMovieTorrents.length }} 条资源
               </span>
               <span
-                v-else-if="onlyChineseSubtitle"
+                v-else-if="movieEmptyKind && movieEmptyKind !== 'none'"
                 class="section_count_badge filter_empty_badge"
               >
-                中字筛选中
+                {{ movieEmptyBadge }}
               </span>
             </div>
-            <span class="section_head_tip"
-              >按画质评分、编码格式与做种健康度综合排序</span
-            >
+            <span class="section_head_tip">按画质分组，组内再按当前排序排列</span>
           </div>
 
           <div v-if="loading || movieLoading" class="sources_loading_state">
@@ -136,33 +147,20 @@
           </div>
 
           <div
-            v-else-if="!displayedMovieTorrents.length && onlyChineseSubtitle"
+            v-else-if="!displayedMovieTorrents.length"
             class="sources_empty_box"
           >
-            <div class="empty_tape_sm">NO ZH SUB / 无中字</div>
+            <div class="empty_tape_sm">{{ movieEmptyTape }}</div>
             <icon-cloud-download class="empty_sources_icon" />
-            <div class="empty_sources_title">当前筛选下没有中文字幕资源</div>
-            <div class="empty_sources_desc">
-              再点一次左上角海报印章，可关闭「有中文」筛选查看全部磁力。
-            </div>
+            <div class="empty_sources_title">{{ movieEmptyTitle }}</div>
+            <div class="empty_sources_desc">{{ movieEmptyDesc }}</div>
           </div>
 
-          <div v-else-if="!displayedMovieTorrents.length" class="sources_empty_box">
-            <div class="empty_tape_sm">NO SEEDS / 暂无资源</div>
-            <icon-cloud-download class="empty_sources_icon" />
-            <div class="empty_sources_title">暂未检索到该影片的可用磁力</div>
-            <div class="empty_sources_desc">
-              建议稍后重试，或尝试搜索影片的原名 / 英文别名以获取更多发布组源。
-            </div>
-          </div>
-
-          <ul v-else class="torrents_flow_list">
-            <TorrentSourceCard
-              v-for="(torrent, idx) in displayedMovieTorrents"
-              :key="torrent.infoHash || idx"
-              :torrent="torrent"
-            />
-          </ul>
+          <TorrentQualityGroups
+            v-else
+            v-model:expanded-key="expandedQuality"
+            :groups="movieQualityGroups"
+          />
         </template>
       </main>
     </div>
@@ -175,8 +173,16 @@ import DrawerHero from "./components/DrawerHero.vue";
 import SeasonCarousel from "./components/SeasonCarousel.vue";
 import SeasonPackPanel from "./components/SeasonPackPanel.vue";
 import EpisodeCard from "./components/EpisodeCard.vue";
-import TorrentSourceCard from "./components/TorrentSourceCard.vue";
+import TorrentSourceToolbar from "./components/TorrentSourceToolbar.vue";
+import TorrentQualityGroups from "./components/TorrentQualityGroups.vue";
 import { withChineseSubtitleApiParam } from "@renderer/utils/torrentclawQuery";
+import {
+  applyTorrentView,
+  describeTorrentEmpty,
+  groupTorrentsByQuality,
+  pickBestQualityLabel,
+  sortTorrents,
+} from "./helpers/torrentFilters";
 
 const visible = defineModel("visible", {
   type: Boolean,
@@ -206,9 +212,19 @@ const packLoading = ref(false);
 const episodeTorrents = ref([]);
 const packTorrents = ref([]);
 const onlyChineseSubtitle = ref(false);
+const sortBy = ref("score");
+const verifiedOnly = ref(false);
+const audioLang = ref("");
+const expandedQuality = ref("");
 const movieTorrents = ref([]);
 const movieLoading = ref(false);
 const torrentCache = new Map();
+
+const viewOptions = computed(() => ({
+  sortBy: sortBy.value,
+  verifiedOnly: verifiedOnly.value,
+  audioLang: audioLang.value,
+}));
 
 const seasonList = computed(() => {
   const raw = props.item?.seasons;
@@ -243,11 +259,121 @@ const episodeList = computed(() => {
   }));
 });
 
-/** API `subs=zh` is primary; lists are already server-filtered when stamp is on. */
-const allMovieTorrents = computed(() => sortTorrents(movieTorrents.value));
-const displayedMovieTorrents = computed(() => allMovieTorrents.value);
-const displayedPackTorrents = computed(() => packTorrents.value);
-const displayedEpisodeTorrents = computed(() => episodeTorrents.value);
+/** API `subs=zh` is primary; lists are already server-filtered when 有中字 is on. */
+const displayedMovieTorrents = computed(() =>
+  applyTorrentView(movieTorrents.value, viewOptions.value),
+);
+const displayedPackTorrents = computed(() =>
+  applyTorrentView(packTorrents.value, viewOptions.value),
+);
+const displayedEpisodeTorrents = computed(() =>
+  applyTorrentView(episodeTorrents.value, viewOptions.value),
+);
+const movieQualityGroups = computed(() =>
+  groupTorrentsByQuality(displayedMovieTorrents.value),
+);
+const toolbarSourceTorrents = computed(() => {
+  if (!isShowBrowse.value) {
+    return movieTorrents.value;
+  }
+  if (packOpen.value) {
+    return packTorrents.value;
+  }
+  if (expandedEpisode.value != null) {
+    return episodeTorrents.value;
+  }
+  return [];
+});
+const bestQualityLabel = computed(() =>
+  pickBestQualityLabel(toolbarSourceTorrents.value),
+);
+const movieEmptyKind = computed(() =>
+  describeTorrentEmpty({
+    rawCount: movieTorrents.value.length,
+    filteredCount: displayedMovieTorrents.value.length,
+    chineseFilterOn: onlyChineseSubtitle.value,
+    verifiedOnly: verifiedOnly.value,
+    audioLang: audioLang.value,
+  }),
+);
+const packEmptyKind = computed(() =>
+  describeTorrentEmpty({
+    rawCount: packTorrents.value.length,
+    filteredCount: displayedPackTorrents.value.length,
+    chineseFilterOn: onlyChineseSubtitle.value,
+    verifiedOnly: verifiedOnly.value,
+    audioLang: audioLang.value,
+  }),
+);
+const episodeEmptyKind = computed(() =>
+  describeTorrentEmpty({
+    rawCount: episodeTorrents.value.length,
+    filteredCount: displayedEpisodeTorrents.value.length,
+    chineseFilterOn: onlyChineseSubtitle.value,
+    verifiedOnly: verifiedOnly.value,
+    audioLang: audioLang.value,
+  }),
+);
+const movieEmptyBadge = computed(() => {
+  if (movieEmptyKind.value === "zh-sub") {
+    return "中字筛选中";
+  }
+  if (movieEmptyKind.value === "verified") {
+    return "TrueSpec 筛选中";
+  }
+  if (movieEmptyKind.value === "zh-audio") {
+    return "中文音轨筛选中";
+  }
+  if (movieEmptyKind.value === "filtered") {
+    return "筛选中";
+  }
+  return "";
+});
+const movieEmptyTape = computed(() => {
+  if (movieEmptyKind.value === "zh-sub") {
+    return "NO ZH SUB / 无中字";
+  }
+  if (movieEmptyKind.value === "verified") {
+    return "NO TRUESPEC / 未核验";
+  }
+  if (movieEmptyKind.value === "zh-audio") {
+    return "NO ZH AUDIO / 无中文音轨";
+  }
+  if (movieEmptyKind.value === "filtered") {
+    return "NO MATCH / 筛选为空";
+  }
+  return "NO SEEDS / 暂无资源";
+});
+const movieEmptyTitle = computed(() => {
+  if (movieEmptyKind.value === "zh-sub") {
+    return "当前筛选下没有中文字幕资源";
+  }
+  if (movieEmptyKind.value === "verified") {
+    return "当前没有 TrueSpec 核验过的磁力";
+  }
+  if (movieEmptyKind.value === "zh-audio") {
+    return "当前没有中文音轨资源";
+  }
+  if (movieEmptyKind.value === "filtered") {
+    return "当前筛选下没有匹配的磁力";
+  }
+  return "暂未检索到该影片的可用磁力";
+});
+const movieEmptyDesc = computed(() => {
+  if (movieEmptyKind.value === "zh-sub") {
+    return "把字幕切回「全部」，即可查看没有中文字幕的片源。";
+  }
+  if (movieEmptyKind.value === "verified") {
+    return "关掉工具栏里的「仅 TrueSpec」，即可查看尚未核验的片源。";
+  }
+  if (movieEmptyKind.value === "zh-audio") {
+    return "把音轨切回「全部」，即可查看更多语言版本。";
+  }
+  if (movieEmptyKind.value === "filtered") {
+    return "试试关掉 TrueSpec、中文音轨或中字筛选。";
+  }
+  return "建议稍后重试，或尝试搜索影片的原名 / 英文别名以获取更多发布组源。";
+});
 
 const visibleTorrents = computed(() => {
   if (!isShowBrowse.value) {
@@ -317,11 +443,18 @@ function resetBrowseState({ resetFilter = false } = {}) {
   movieLoading.value = false;
   if (resetFilter) {
     onlyChineseSubtitle.value = false;
+    sortBy.value = "score";
+    verifiedOnly.value = false;
+    audioLang.value = "";
+    expandedQuality.value = "";
   }
 }
 
-async function toggleChineseFilter() {
-  onlyChineseSubtitle.value = !onlyChineseSubtitle.value;
+async function setChineseFilter(enabled) {
+  if (onlyChineseSubtitle.value === enabled) {
+    return;
+  }
+  onlyChineseSubtitle.value = enabled;
   await refetchVisibleSources();
 }
 
@@ -334,16 +467,6 @@ function pickDefaultSeason(seasons) {
   return pool.reduce((max, row) =>
     Number(row.season) > Number(max.season) ? row : max,
   ).season;
-}
-
-function sortTorrents(list = []) {
-  return [...list].sort((a, b) => {
-    const scoreDiff = (b.qualityScore || 0) - (a.qualityScore || 0);
-    if (scoreDiff !== 0) {
-      return scoreDiff;
-    }
-    return (b.seeders || 0) - (a.seeders || 0);
-  });
 }
 
 function isSeasonPack(torrent) {
@@ -480,7 +603,7 @@ function onSelectSeason(season) {
     return;
   }
   selectedSeason.value = season;
-  // 切换季度时保留「有中文/CHS」筛选
+  // 切换季度时保留字幕 / 排序等筛选
   resetBrowseState({ resetFilter: false });
 }
 
