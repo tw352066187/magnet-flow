@@ -480,18 +480,12 @@ watch(
       torrentCache.clear();
       movieTorrents.value = sortTorrents(props.item?.torrents || []);
       selectedSeason.value = pickDefaultSeason(seasonList.value);
-      if (isShowBrowse.value && selectedSeason.value != null) {
-        packOpen.value = true;
-      }
     } else if (!isShowBrowse.value && !onlyChineseSubtitle.value) {
       // Keep movie list in sync with parent detail refresh while filter is off.
       movieTorrents.value = sortTorrents(props.item?.torrents || []);
     }
     if (selectedSeason.value == null && seasonList.value.length) {
       selectedSeason.value = pickDefaultSeason(seasonList.value);
-      if (isShowBrowse.value) {
-        packOpen.value = true;
-      }
     }
   },
   { immediate: true },
