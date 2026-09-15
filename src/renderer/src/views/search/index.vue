@@ -3,9 +3,12 @@
     <Header />
 
     <div ref="pageBodyRef" class="page_body">
-      <SearchBar />
+      <SearchBar ref="searchBarRef" />
 
-      <BrowseBar v-if="searchStore.mode !== 'search'" />
+      <CatalogFiltersBar
+        @focus-search="searchBarRef?.focusInput?.()"
+        @clear-suggest="searchBarRef?.clearSuggest?.()"
+      />
 
       <!-- 未配置 API Key 时仍能浏览片源，但磁力字段会被服务端剥离 -->
       <div v-if="needsApiKey" class="search_error_banner search_key_banner">
@@ -99,7 +102,7 @@ import {
 import { Message } from "@arco-design/web-vue";
 import Header from "./Header.vue";
 import SearchBar from "./SearchBar.vue";
-import BrowseBar from "./BrowseBar.vue";
+import CatalogFiltersBar from "./CatalogFiltersBar.vue";
 import SearchSectionHead from "./SearchSectionHead.vue";
 import SearchResultGrid from "./SearchResultGrid.vue";
 import TorrentPickDrawer from "./TorrentPickDrawer.vue";
@@ -121,6 +124,7 @@ const loadingDetail = ref(false);
 const drawerVisible = ref(false);
 const selectedItem = ref(null);
 const pageBodyRef = ref(null);
+const searchBarRef = ref(null);
 
 const loadedCount = computed(() => {
   if (searchStore.mode === "recent") {

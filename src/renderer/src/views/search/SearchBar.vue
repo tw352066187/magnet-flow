@@ -112,102 +112,6 @@
         </ul>
       </transition>
     </div>
-
-    <!-- 筛选面板：类型与清晰度；重置固定在第一排右侧 -->
-    <div class="search_filters_bar">
-      <div class="search_filters_main">
-        <!-- 类型筛选 -->
-        <div class="filter_group">
-          <span class="filter_label">类型</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in typeOptions"
-              :key="opt.value"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (type || 'all') === opt.value }"
-              @click="onTypeFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <!-- 清晰度筛选 -->
-        <div class="filter_group">
-          <span class="filter_label">清晰度</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in qualityOptions"
-              :key="opt.value"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (quality || 'any') === opt.value }"
-              @click="onQualityFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="filter_group">
-          <span class="filter_label">排序</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in sortOptions"
-              :key="opt.value"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (sort || 'relevance') === opt.value }"
-              @click="onSortFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="filter_group">
-          <span class="filter_label">年份</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in yearOptions"
-              :key="opt.value || 'any'"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (yearMin || '') === opt.value }"
-              @click="onYearFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="filter_group">
-          <span class="filter_label">评分</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in ratingOptions"
-              :key="opt.value || 'any'"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (minRating || '') === opt.value }"
-              @click="onRatingFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <button
-        v-if="hasResetAction"
-        type="button"
-        class="quick_tag_btn clear_tag_btn"
-        @click="onResetAll"
-      >
-        <icon-close /> 重置
-      </button>
-    </div>
   </div>
 </template>
 
@@ -221,8 +125,7 @@ import {
 import { useSearchStore } from "@renderer/stores/search";
 
 const searchStore = useSearchStore();
-const { query, type, quality, sort, yearMin, minRating, searching } =
-  storeToRefs(searchStore);
+const { query, type, searching } = storeToRefs(searchStore);
 
 const inputRef = ref(null);
 const suggestOpen = ref(false);
@@ -230,42 +133,6 @@ const suggestions = ref([]);
 const activeSuggestIndex = ref(-1);
 let suggestTimer = null;
 let suggestSeq = 0;
-
-const typeOptions = [
-  { label: "全部", value: "all" },
-  { label: "电影", value: "movie" },
-  { label: "剧集", value: "show" },
-];
-
-const qualityOptions = [
-  { label: "不限", value: "any" },
-  { label: "4K 超清", value: "2160p" },
-  { label: "1080P 高清", value: "1080p" },
-  { label: "720P", value: "720p" },
-];
-
-const sortOptions = [
-  { label: "相关", value: "relevance" },
-  { label: "做种", value: "seeders" },
-  { label: "年份", value: "year" },
-  { label: "评分", value: "rating" },
-];
-
-const yearOptions = computed(() => {
-  const recentYear = String(new Date().getFullYear() - 2);
-  return [
-    { label: "不限", value: "" },
-    { label: "近 3 年", value: recentYear },
-    { label: "2020 起", value: "2020" },
-    { label: "2010 起", value: "2010" },
-  ];
-});
-
-const ratingOptions = [
-  { label: "不限", value: "" },
-  { label: "7.0+", value: "7" },
-  { label: "8.0+", value: "8" },
-];
 
 const quickSearchTags = [
   { label: "星际穿越", text: "星际穿越", type: "movie" },
@@ -297,16 +164,6 @@ function contentTypeLabel(contentType) {
   }
   return "电影";
 }
-
-const hasResetAction = computed(
-  () =>
-    Boolean(query.value) ||
-    (type.value && type.value !== "all") ||
-    (quality.value && quality.value !== "any") ||
-    Boolean(sort.value) ||
-    Boolean(yearMin.value) ||
-    Boolean(minRating.value),
-);
 
 function closeSuggest() {
   suggestOpen.value = false;
@@ -418,13 +275,6 @@ function onClearInput() {
   inputRef.value?.focus();
 }
 
-function onResetAll() {
-  searchStore.resetSearchFilters();
-  clearSuggestResults();
-  searchStore.runSearch();
-  inputRef.value?.focus();
-}
-
 function onSelectSuggestion(item) {
   query.value = pickSuggestionDisplayTitle(item);
   if (item.contentType === "collection") {
@@ -451,30 +301,14 @@ function onQuickTag(tag) {
   searchStore.runSearch({ resetRefinement: true });
 }
 
-function onTypeFilter(value) {
-  type.value = value === "all" ? "" : value;
-  searchStore.runSearch();
-}
-
-function onQualityFilter(value) {
-  quality.value = value === "any" ? "" : value;
-  searchStore.runSearch();
-}
-
-function onSortFilter(value) {
-  sort.value = value === "relevance" ? "" : value;
-  searchStore.runSearch();
-}
-
-function onYearFilter(value) {
-  yearMin.value = value;
-  searchStore.runSearch();
-}
-
-function onRatingFilter(value) {
-  minRating.value = value;
-  searchStore.runSearch();
-}
+defineExpose({
+  focusInput() {
+    inputRef.value?.focus();
+  },
+  clearSuggest() {
+    clearSuggestResults();
+  },
+});
 </script>
 
 <style scoped>
@@ -774,71 +608,6 @@ function onRatingFilter(value) {
 
 .suggest_badge.collection {
   background: var(--paper-warm);
-}
-
-/* 底部筛选药丸栏：左侧换行，重置钉在第一排右侧 */
-.search_filters_bar {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding-top: 4px;
-  border-top: 1.5px dashed var(--line-light);
-}
-
-.search_filters_main {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
-  flex: 1;
-  min-width: 0;
-}
-
-.filter_group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.filter_label {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--ink-medium);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.filter_pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pill_btn {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--line-light);
-  background: var(--paper-base);
-  color: var(--ink-dark);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.pill_btn:hover {
-  border-color: var(--ink-black);
-  color: var(--ink-black);
-  background: #ffffff;
-}
-
-.pill_btn.is_active {
-  background: var(--ink-black);
-  color: #ffffff;
-  border-color: var(--ink-black);
-  font-weight: 800;
-  box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
 }
 
 .suggest-fade-enter-active,

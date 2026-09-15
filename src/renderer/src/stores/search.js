@@ -194,9 +194,6 @@ export const useSearchStore = defineStore("search", () => {
     if (quality.value) {
       params.quality = quality.value;
     }
-    if (sort.value) {
-      params.sort = sort.value;
-    }
     if (yearMin.value) {
       params.year_min = yearMin.value;
     }
@@ -329,6 +326,9 @@ export const useSearchStore = defineStore("search", () => {
       }
       const data = await window.magnetAPI.popular(params);
       popular.value = data.items || [];
+      if (sort.value) {
+        applyLocalSort();
+      }
     } catch (err) {
       error.value = err.message || "加载热门推荐失败";
       popular.value = [];
@@ -368,6 +368,9 @@ export const useSearchStore = defineStore("search", () => {
         throw settled[0].reason;
       }
       chartItems.value = items;
+      if (sort.value) {
+        applyLocalSort();
+      }
     } catch (err) {
       error.value = err.message || "加载流媒体榜单失败";
       chartItems.value = [];
@@ -396,6 +399,9 @@ export const useSearchStore = defineStore("search", () => {
       recentTotal.value = data.total || 0;
       const list = data.items || [];
       recentItems.value = append ? [...recentItems.value, ...list] : list;
+      if (sort.value) {
+        applyLocalSort();
+      }
     } catch (err) {
       error.value = err.message || "加载最新收录失败";
       if (!append) {
@@ -430,6 +436,9 @@ export const useSearchStore = defineStore("search", () => {
       collectionItems.value = append
         ? [...collectionItems.value, ...list]
         : list;
+      if (sort.value) {
+        applyLocalSort();
+      }
     } catch (err) {
       error.value = err.message || "加载系列合集失败";
       if (!append) {
@@ -459,6 +468,9 @@ export const useSearchStore = defineStore("search", () => {
       });
       activeCollection.value = data;
       collectionTitles.value = data.movies || data.items || [];
+      if (sort.value) {
+        applyLocalSort();
+      }
     } catch (err) {
       error.value = err.message || "加载合集详情失败";
       activeCollection.value = { id: collectionId };
@@ -481,7 +493,6 @@ export const useSearchStore = defineStore("search", () => {
       {
         q: "",
         genre: genre.value,
-        sort: sort.value || "seeders",
       },
       { append },
     );
@@ -601,16 +612,39 @@ export const useSearchStore = defineStore("search", () => {
     return loadGenre();
   }
 
-  function selectCountry(country) {
-    const nextCountry = String(country || "US");
-    if (chartCountry.value === nextCountry && mode.value === "chart") {
+  async function refetchCatalog({ append = false } = {}) {
+    if (!append) {
+      lastFilterKey.value = "";
+    }
+    const keyword = activeSearchQ.value.trim();
+    if (keyword) {
+      mode.value = "search";
+      return executeSearch({ q: keyword }, { append });
+    }
+    if (genre.value) {
+      return loadGenre({ append });
+    }
+    if (hasNarrowingSearchFilter()) {
+      return runFilteredCatalog({ append });
+    }
+    if (!append) {
+      results.value = [];
+      resultsRaw.value = [];
+      total.value = 0;
+    }
+    return reloadBrowse();
+  }
+
+  function applySortToCurrentView(value) {
+    sort.value = value === "relevance" ? "" : value;
+    if (
+      (mode.value === "search" || mode.value === "genre") &&
+      resultsRaw.value.length
+    ) {
+      applyResultSort();
       return;
     }
-    chartCountry.value = nextCountry;
-    if (mode.value !== "chart") {
-      return;
-    }
-    return loadChart();
+    applyLocalSort();
   }
 
   async function runSearch({
@@ -627,38 +661,7 @@ export const useSearchStore = defineStore("search", () => {
     if (!append) {
       activeSearchQ.value = String(overrideQ ?? query.value ?? "").trim();
     }
-    const keyword = activeSearchQ.value.trim();
-    if (
-      !append &&
-      (mode.value === "search" || mode.value === "genre") &&
-      resultsRaw.value.length &&
-      filterKey() === lastFilterKey.value
-    ) {
-      applyResultSort();
-      return;
-    }
-    if (!keyword) {
-      if (genre.value) {
-        return loadGenre({ append });
-      }
-      // 热门/榜单接口不吃排序、年份、评分；有收窄条件时改走搜索浏览
-      if (hasNarrowingSearchFilter()) {
-        return runFilteredCatalog({ append });
-      }
-      if (sort.value) {
-        applyLocalSort();
-        return;
-      }
-      results.value = [];
-      resultsRaw.value = [];
-      total.value = 0;
-      lastFilterKey.value = "";
-      await reloadBrowse();
-      return;
-    }
-
-    mode.value = "search";
-    return executeSearch({ q: keyword }, { append });
+    return refetchCatalog({ append });
   }
 
   function resetSearchFilters() {
@@ -706,7 +709,7 @@ export const useSearchStore = defineStore("search", () => {
   function retry() {
     lastFilterKey.value = "";
     if (mode.value === "search") {
-      return runSearch({ overrideQ: activeSearchQ.value });
+      return refetchCatalog();
     }
     return reloadBrowse();
   }
@@ -759,10 +762,11 @@ export const useSearchStore = defineStore("search", () => {
     selectCollections,
     selectChart,
     selectGenre,
-    selectCountry,
     openCollection,
     backToCollections,
     runSearch,
+    refetchCatalog,
+    applySortToCurrentView,
     backToPopular,
     resetSearchFilters,
     loadMore,
