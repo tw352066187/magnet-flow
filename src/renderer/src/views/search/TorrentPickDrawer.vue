@@ -190,7 +190,65 @@
         aria-label="回到顶部"
         @click="scrollDrawerToTop"
       >
-        <icon-up />
+        <svg
+          class="scroll_top_rocket"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+        >
+          <!-- 圆钝尾焰 -->
+          <path
+            d="M12 16.6c-2.2 1.4-3.4 3.6-2.8 5.4 0.8-1.1 1.6-1.8 2.8-2.2 1.2 0.4 2 1.1 2.8 2.2 0.6-1.8-0.6-4-2.8-5.4Z"
+            fill="currentColor"
+            fill-opacity="0.14"
+            stroke="currentColor"
+            stroke-width="1.35"
+            stroke-linejoin="round"
+          />
+          <!-- 左短鳍（圆角小翅膀） -->
+          <path
+            d="M7.4 14.2c-1.8 0.8-2.6 2.6-1.9 3.8 0.5-1.5 1.2-2.2 2.4-2.6-0.2-0.5-0.3-0.8-0.5-1.2Z"
+            fill="currentColor"
+            fill-opacity="0.1"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+          />
+          <!-- 右短鳍 -->
+          <path
+            d="M16.6 14.2c1.8 0.8 2.6 2.6 1.9 3.8-0.5-1.5-1.2-2.2-2.4-2.6 0.2-0.5 0.3-0.8 0.5-1.2Z"
+            fill="currentColor"
+            fill-opacity="0.1"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linejoin="round"
+          />
+          <!-- 胖圆机身 -->
+          <path
+            d="M12 3.6c4.8 0 6.6 4.2 6.4 8.2-0.2 3.4-2.4 5.2-6.4 5.2s-6.2-1.8-6.4-5.2C5.4 7.8 7.2 3.6 12 3.6Z"
+            fill="#ffffff"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linejoin="round"
+          />
+          <!-- 大圆舷窗 -->
+          <circle
+            cx="12"
+            cy="9.8"
+            r="2.35"
+            fill="#ede9df"
+            stroke="currentColor"
+            stroke-width="1.5"
+          />
+          <circle
+            cx="11.1"
+            cy="9"
+            r="0.45"
+            fill="currentColor"
+            fill-opacity="0.35"
+          />
+        </svg>
       </button>
     </div>
   </a-drawer>

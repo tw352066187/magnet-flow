@@ -329,6 +329,9 @@
   box-shadow: var(--shadow-comic-hover);
 }
 
-.scroll_top_fab :deep(svg) {
-  font-size: 16px;
+.scroll_top_rocket {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
 }
