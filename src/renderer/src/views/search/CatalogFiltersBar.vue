@@ -277,10 +277,9 @@ function onRatingFilter(value) {
 .catalog_filters_actions {
   flex-shrink: 0;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
   align-self: flex-start;
-  min-height: var(--catalog_action_height);
 }
 
 .catalog_filters_more {
@@ -370,18 +369,15 @@ function onRatingFilter(value) {
 }
 
 .reset_btn {
-  box-sizing: border-box;
-  height: var(--catalog_action_height);
   flex-shrink: 0;
   border: 1.5px dashed var(--ink-black);
   background: var(--paper-warm);
   color: var(--ink-medium);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 800;
-  padding: 0 10px;
+  padding: 4px 8px;
   border-radius: var(--radius-sm);
   cursor: pointer;
-  line-height: calc(var(--catalog_action_height) - 3px);
   box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
   transition:
     border-color var(--transition-fast),
@@ -403,9 +399,11 @@ function onRatingFilter(value) {
 
 .expand_toggle_btn {
   box-sizing: border-box;
-  width: var(--catalog_action_height);
-  height: var(--catalog_action_height);
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  align-self: stretch;
+  aspect-ratio: 1 / 1;
+  width: auto;
+  height: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
