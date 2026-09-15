@@ -197,56 +197,98 @@
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
         >
-          <!-- 圆钝尾焰 -->
-          <path
-            d="M12 16.6c-2.2 1.4-3.4 3.6-2.8 5.4 0.8-1.1 1.6-1.8 2.8-2.2 1.2 0.4 2 1.1 2.8 2.2 0.6-1.8-0.6-4-2.8-5.4Z"
+          <!-- 软萌尾焰 -->
+          <ellipse
+            cx="12"
+            cy="20.8"
+            rx="3.2"
+            ry="2"
             fill="currentColor"
-            fill-opacity="0.14"
+            fill-opacity="0.12"
             stroke="currentColor"
-            stroke-width="1.35"
-            stroke-linejoin="round"
+            stroke-width="1.2"
           />
-          <!-- 左短鳍（圆角小翅膀） -->
-          <path
-            d="M7.4 14.2c-1.8 0.8-2.6 2.6-1.9 3.8 0.5-1.5 1.2-2.2 2.4-2.6-0.2-0.5-0.3-0.8-0.5-1.2Z"
+          <ellipse
+            cx="9.6"
+            cy="19.6"
+            rx="1.4"
+            ry="1.1"
+            fill="currentColor"
+            fill-opacity="0.08"
+          />
+          <ellipse
+            cx="14.4"
+            cy="19.6"
+            rx="1.4"
+            ry="1.1"
+            fill="currentColor"
+            fill-opacity="0.08"
+          />
+          <!-- 圆乎乎小鳍 -->
+          <ellipse
+            cx="6.6"
+            cy="15.6"
+            rx="2.1"
+            ry="1.35"
+            transform="rotate(-28 6.6 15.6)"
             fill="currentColor"
             fill-opacity="0.1"
             stroke="currentColor"
-            stroke-width="1.4"
-            stroke-linejoin="round"
+            stroke-width="1.3"
           />
-          <!-- 右短鳍 -->
-          <path
-            d="M16.6 14.2c1.8 0.8 2.6 2.6 1.9 3.8-0.5-1.5-1.2-2.2-2.4-2.6 0.2-0.5 0.3-0.8 0.5-1.2Z"
+          <ellipse
+            cx="17.4"
+            cy="15.6"
+            rx="2.1"
+            ry="1.35"
+            transform="rotate(28 17.4 15.6)"
             fill="currentColor"
             fill-opacity="0.1"
             stroke="currentColor"
-            stroke-width="1.4"
-            stroke-linejoin="round"
+            stroke-width="1.3"
           />
-          <!-- 胖圆机身 -->
+          <!-- 超圆胖机身 -->
           <path
-            d="M12 3.6c4.8 0 6.6 4.2 6.4 8.2-0.2 3.4-2.4 5.2-6.4 5.2s-6.2-1.8-6.4-5.2C5.4 7.8 7.2 3.6 12 3.6Z"
+            d="M12 3.4c-4.8 0.2-7 4.2-6.8 8.4 0.2 3.8 2.8 5.6 6.8 5.6s6.6-1.8 6.8-5.6C19 7.6 16.8 3.6 12 3.4Z"
             fill="#ffffff"
             stroke="currentColor"
-            stroke-width="1.75"
+            stroke-width="1.65"
             stroke-linejoin="round"
           />
-          <!-- 大圆舷窗 -->
+          <!-- 腮红 -->
+          <ellipse
+            cx="8.4"
+            cy="11.6"
+            rx="1"
+            ry="0.55"
+            fill="#d4a3a3"
+            fill-opacity="0.5"
+          />
+          <ellipse
+            cx="15.6"
+            cy="11.6"
+            rx="1"
+            ry="0.55"
+            fill="#d4a3a3"
+            fill-opacity="0.5"
+          />
+          <!-- 大圆舷窗（小脸） -->
           <circle
             cx="12"
-            cy="9.8"
-            r="2.35"
+            cy="10.2"
+            r="2.55"
             fill="#ede9df"
             stroke="currentColor"
-            stroke-width="1.5"
+            stroke-width="1.45"
           />
-          <circle
-            cx="11.1"
-            cy="9"
-            r="0.45"
-            fill="currentColor"
-            fill-opacity="0.35"
+          <circle cx="11.15" cy="9.85" r="0.42" fill="currentColor" />
+          <circle cx="12.85" cy="9.85" r="0.42" fill="currentColor" />
+          <path
+            d="M11.35 11.15q0.65 0.55 1.3 0"
+            stroke="currentColor"
+            stroke-width="1.1"
+            stroke-linecap="round"
+            fill="none"
           />
         </svg>
       </button>
