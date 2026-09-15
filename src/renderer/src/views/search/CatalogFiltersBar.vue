@@ -1,7 +1,7 @@
 <template>
-  <div class="catalog_filters_bar">
-    <div class="catalog_filters_browse">
-      <div class="catalog_filters_row catalog_filters_row_inline">
+  <div class="catalog_filters_bar" :class="{ is_collapsed: !expanded }">
+    <div class="catalog_filters_top">
+      <div class="catalog_filters_top_main">
         <div class="filter_group">
           <span class="filter_label">发现</span>
           <div class="filter_pills">
@@ -55,8 +55,62 @@
             </button>
           </div>
         </div>
+
+        <div class="filter_group">
+          <span class="filter_label">排序</span>
+          <div class="filter_pills">
+            <button
+              v-for="opt in sortOptions"
+              :key="opt.value"
+              type="button"
+              class="pill_btn"
+              :class="{ is_active: (sort || 'relevance') === opt.value }"
+              @click="onSortFilter(opt.value)"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+        </div>
       </div>
 
+      <div class="catalog_filters_actions">
+        <button
+          type="button"
+          class="reset_btn"
+          :class="{ is_layout_hidden: !hasResetAction }"
+          :disabled="!hasResetAction"
+          :tabindex="hasResetAction ? 0 : -1"
+          :aria-hidden="hasResetAction ? 'false' : 'true'"
+          @click="onResetAll"
+        >
+          重置
+        </button>
+        <button
+          type="button"
+          class="expand_toggle_btn"
+          :aria-expanded="expanded ? 'true' : 'false'"
+          :title="expanded ? '收起筛选' : '展开筛选'"
+          @click="expanded = !expanded"
+        >
+          <svg
+            class="expand_toggle_icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              :d="expanded ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="square"
+              stroke-linejoin="miter"
+            />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div v-show="expanded" class="catalog_filters_more">
       <div class="catalog_filters_row">
         <span class="filter_label">题材</span>
         <div class="filter_pills">
@@ -84,10 +138,8 @@
           </button>
         </div>
       </div>
-    </div>
 
-    <div class="catalog_filters_server">
-      <div class="catalog_filters_server_main">
+      <div class="catalog_filters_row catalog_filters_row_inline">
         <div class="filter_group">
           <span class="filter_label">评分</span>
           <div class="filter_pills">
@@ -120,45 +172,12 @@
           </div>
         </div>
       </div>
-
-      <div class="catalog_filters_server_reset">
-        <button
-          type="button"
-          class="reset_btn"
-          :class="{ is_layout_hidden: !hasResetAction }"
-          :disabled="!hasResetAction"
-          :tabindex="hasResetAction ? 0 : -1"
-          :aria-hidden="hasResetAction ? 'false' : 'true'"
-          @click="onResetAll"
-        >
-          <icon-close /> 重置
-        </button>
-      </div>
-    </div>
-
-    <div class="catalog_filters_local">
-      <div class="catalog_filters_row">
-        <span class="filter_label">排序</span>
-        <div class="filter_pills">
-          <button
-            v-for="opt in sortOptions"
-            :key="opt.value"
-            type="button"
-            class="pill_btn"
-            :class="{ is_active: (sort || 'relevance') === opt.value }"
-            @click="onSortFilter(opt.value)"
-          >
-            {{ opt.label }}
-          </button>
-        </div>
-        <span class="catalog_filters_local_hint">仅重排当前列表</span>
-      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { storeToRefs } from "pinia";
 import { useSearchStore } from "@renderer/stores/search";
 import { CHART_SERVICES, GENRE_OPTIONS } from "./helpers/browseOptions";
@@ -167,6 +186,9 @@ const emit = defineEmits(["focus-search", "clear-suggest"]);
 
 const searchStore = useSearchStore();
 const { query, sort, yearMin, minRating } = storeToRefs(searchStore);
+
+/** 默认收起：只展示第一行 */
+const expanded = ref(false);
 
 const sortOptions = [
   { label: "相关", value: "relevance" },
@@ -224,7 +246,8 @@ function onRatingFilter(value) {
 <style scoped>
 .catalog_filters_bar {
   --catalog_row_gap: 12px;
-  --catalog_label_width: 40px;
+  --catalog_label_width: 28px;
+  --catalog_action_height: 28px;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -235,31 +258,48 @@ function onRatingFilter(value) {
   background: var(--paper-warm);
 }
 
-.catalog_filters_browse {
+.catalog_filters_top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--catalog_action_height);
+}
+
+.catalog_filters_top_main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.catalog_filters_actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: var(--catalog_action_height);
+}
+
+.catalog_filters_more {
   display: flex;
   flex-direction: column;
   gap: var(--catalog_row_gap);
+  margin-top: var(--catalog_row_gap);
 }
 
 .catalog_filters_row {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 28px;
+  min-height: var(--catalog_action_height);
 }
 
 .catalog_filters_row_inline {
   flex-wrap: wrap;
-  align-items: center;
   gap: 16px;
-  min-height: 28px;
-}
-
-.catalog_filters_row_inline .filter_group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 28px;
 }
 
 .catalog_filters_row .filter_pills {
@@ -269,54 +309,6 @@ function onRatingFilter(value) {
   gap: 6px;
 }
 
-.catalog_filters_server {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  margin-top: var(--catalog_row_gap);
-  padding-top: 0;
-}
-
-.catalog_filters_server_main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 16px;
-  row-gap: var(--catalog_row_gap);
-  flex: 1;
-  min-width: 0;
-}
-
-.catalog_filters_server_reset {
-  flex-shrink: 0;
-  align-self: flex-start;
-  min-height: 28px;
-  display: flex;
-  align-items: center;
-}
-
-.catalog_filters_server_reset .reset_btn.is_layout_hidden {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.catalog_filters_local {
-  margin-top: var(--catalog_row_gap);
-  padding-top: 0;
-}
-
-.catalog_filters_local .catalog_filters_row {
-  flex-wrap: wrap;
-}
-
-.catalog_filters_local_hint {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-dim);
-  letter-spacing: 0.02em;
-  flex-shrink: 0;
-}
-
 .filter_label {
   flex-shrink: 0;
   width: var(--catalog_label_width);
@@ -324,14 +316,15 @@ function onRatingFilter(value) {
   font-weight: 800;
   color: var(--ink-medium);
   letter-spacing: 0.03em;
-  line-height: 28px;
+  line-height: var(--catalog_action_height);
 }
 
 .filter_group {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 28px;
+  gap: 8px;
+  min-height: var(--catalog_action_height);
+  min-width: 0;
 }
 
 .filter_pills {
@@ -342,7 +335,7 @@ function onRatingFilter(value) {
 }
 
 .pill_btn {
-  height: 28px;
+  height: var(--catalog_action_height);
   padding: 0 10px;
   border-radius: var(--radius-sm);
   border: 1.5px solid var(--line-light);
@@ -377,14 +370,50 @@ function onRatingFilter(value) {
 }
 
 .reset_btn {
+  box-sizing: border-box;
+  height: var(--catalog_action_height);
   flex-shrink: 0;
   border: 1.5px dashed var(--ink-black);
   background: var(--paper-warm);
   color: var(--ink-medium);
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 800;
-  padding: 4px 8px;
+  padding: 0 10px;
   border-radius: var(--radius-sm);
+  cursor: pointer;
+  line-height: calc(var(--catalog_action_height) - 3px);
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow 180ms ease,
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.reset_btn.is_layout_hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.reset_btn:hover:not(:disabled) {
+  color: var(--ink-black);
+  border-style: solid;
+  background: #ffffff;
+}
+
+.expand_toggle_btn {
+  box-sizing: border-box;
+  width: var(--catalog_action_height);
+  height: var(--catalog_action_height);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1.5px solid var(--ink-black);
+  border-radius: 50%;
+  background: var(--paper-warm);
+  color: var(--ink-black);
   cursor: pointer;
   box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
   transition:
@@ -394,9 +423,13 @@ function onRatingFilter(value) {
     color var(--transition-fast);
 }
 
-.reset_btn:hover:not(:disabled) {
-  color: var(--ink-black);
-  border-style: solid;
+.expand_toggle_btn:hover {
   background: #ffffff;
+}
+
+.expand_toggle_icon {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 </style>
