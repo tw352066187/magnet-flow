@@ -89,38 +89,6 @@
     <div class="catalog_filters_server">
       <div class="catalog_filters_server_main">
         <div class="filter_group">
-          <span class="filter_label">类型</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in typeOptions"
-              :key="opt.value"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (type || 'all') === opt.value }"
-              @click="onTypeFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="filter_group">
-          <span class="filter_label">清晰度</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in qualityOptions"
-              :key="opt.value"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (quality || 'any') === opt.value }"
-              @click="onQualityFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="filter_group">
           <span class="filter_label">评分</span>
           <div class="filter_pills">
             <button
@@ -201,19 +169,6 @@ const searchStore = useSearchStore();
 const { query, type, quality, sort, yearMin, minRating } =
   storeToRefs(searchStore);
 
-const typeOptions = [
-  { label: "全部", value: "all" },
-  { label: "电影", value: "movie" },
-  { label: "剧集", value: "show" },
-];
-
-const qualityOptions = [
-  { label: "不限", value: "any" },
-  { label: "4K 超清", value: "2160p" },
-  { label: "1080P 高清", value: "1080p" },
-  { label: "720P", value: "720p" },
-];
-
 const sortOptions = [
   { label: "相关", value: "relevance" },
   { label: "做种", value: "seeders" },
@@ -252,16 +207,6 @@ function onResetAll() {
   emit("clear-suggest");
   searchStore.runSearch();
   emit("focus-search");
-}
-
-function onTypeFilter(value) {
-  type.value = value === "all" ? "" : value;
-  searchStore.refetchCatalog();
-}
-
-function onQualityFilter(value) {
-  quality.value = value === "any" ? "" : value;
-  searchStore.refetchCatalog();
 }
 
 function onSortFilter(value) {
