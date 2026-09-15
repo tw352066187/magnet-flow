@@ -62,7 +62,7 @@ function toneClass(key) {
   position: relative;
   margin: 0;
   padding: 16px 14px 14px;
-  border: 1.5px dashed var(--quality-border, var(--line-light));
+  border: 2px dashed var(--quality-border, var(--line-light));
   border-radius: var(--radius-md);
   background: #ffffff;
 }
@@ -102,7 +102,7 @@ function toneClass(key) {
   max-width: calc(100% - 40px);
   padding: 2px 8px;
   background: #ede9df;
-  border: 1.5px dashed var(--quality-border, var(--line-light));
+  border: 2px dashed var(--quality-border, var(--line-light));
   border-radius: var(--radius-sm);
   font-size: 15px;
   font-weight: 900;
