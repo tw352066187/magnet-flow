@@ -3,24 +3,16 @@
     <section
       v-for="group in groups"
       :key="group.key"
-      class="quality_group"
-      :class="{ is_open: expandedKey === group.key }"
+      class="quality_fieldset"
+      :class="toneClass(group.key)"
     >
-      <button
-        type="button"
-        class="quality_group_head"
-        @click="toggleGroup(group.key)"
-      >
-        <span class="group_title">{{ group.label }}</span>
-        <span class="group_meta">
-          {{ group.count }} 条 · ↑ {{ group.seeders }}
-          <template v-if="group.sizeHint">
-            · {{ formatBytes(group.sizeHint) }}
-          </template>
+      <span class="quality_legend">
+        {{ group.label }}
+        <span class="quality_legend_meta">
+          · {{ group.count }} 条 · ↑ {{ group.seeders }}
         </span>
-        <icon-down class="group_chevron" :class="{ is_open: expandedKey === group.key }" />
-      </button>
-      <ul v-if="expandedKey === group.key" class="torrents_flow_list">
+      </span>
+      <ul class="torrents_flow_list">
         <TorrentSourceCard
           v-for="(torrent, idx) in group.items"
           :key="torrent.infoHash || `${group.key}-${idx}`"
@@ -33,16 +25,9 @@
 </template>
 
 <script setup>
-import { watch } from "vue";
-import { formatBytes } from "@renderer/utils/format";
 import TorrentSourceCard from "./TorrentSourceCard.vue";
 
-const expandedKey = defineModel("expandedKey", {
-  type: String,
-  default: "",
-});
-
-const props = defineProps({
+defineProps({
   groups: {
     type: Array,
     default: () => [],
@@ -53,23 +38,16 @@ const props = defineProps({
   },
 });
 
-watch(
-  () => props.groups.map((group) => group.key).join("|"),
-  (signature) => {
-    if (!signature) {
-      expandedKey.value = "";
-      return;
-    }
-    const stillOpen = props.groups.some((group) => group.key === expandedKey.value);
-    if (!stillOpen) {
-      expandedKey.value = props.groups[0]?.key || "";
-    }
-  },
-  { immediate: true },
-);
+/** 各画质档虚线色：淡红 / 淡蓝 / 淡绿 / 淡褐，贴近档案风低饱和 */
+const TONE_CLASS = {
+  "2160p": "quality_tone_uhd",
+  "1080p": "quality_tone_fhd",
+  "720p": "quality_tone_hd",
+  other: "quality_tone_other",
+};
 
-function toggleGroup(key) {
-  expandedKey.value = expandedKey.value === key ? "" : key;
+function toneClass(key) {
+  return TONE_CLASS[key] || TONE_CLASS.other;
 }
 </script>
 
@@ -77,68 +55,71 @@ function toggleGroup(key) {
 .quality_groups {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
 }
 
-.quality_group {
-  border: var(--border-ink);
+.quality_fieldset {
+  position: relative;
+  margin: 0;
+  padding: 16px 14px 14px;
+  border: 1.5px dashed var(--quality-border, var(--line-light));
   border-radius: var(--radius-md);
   background: #ffffff;
-  box-shadow: var(--shadow-comic-sm);
-  overflow: hidden;
 }
 
-.quality_group.is_open {
-  border-color: var(--ink-black);
+/* 4K：淡红 */
+.quality_tone_uhd {
+  --quality-border: #d4a3a3;
+  --quality-legend: #8b4545;
 }
 
-.quality_group_head {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border: none;
-  background: var(--paper-warm);
-  color: var(--ink-black);
-  cursor: pointer;
-  text-align: left;
+/* 1080P：淡蓝 */
+.quality_tone_fhd {
+  --quality-border: #9eb8d4;
+  --quality-legend: #3d5f82;
 }
 
-.quality_group_head:hover {
-  background: #ffffff;
+/* 720P：淡绿 */
+.quality_tone_hd {
+  --quality-border: #9ec4b0;
+  --quality-legend: #3d6b55;
 }
 
-.group_title {
-  font-size: 13px;
+/* 其他：淡褐 */
+.quality_tone_other {
+  --quality-border: #c4b08a;
+  --quality-legend: #6b5638;
+}
+
+.quality_legend {
+  position: absolute;
+  left: 20px;
+  top: 0;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: calc(100% - 40px);
+  padding: 0 8px;
+  background: #ede9df;
+  font-size: 15px;
   font-weight: 900;
+  color: var(--quality-legend, var(--ink-black));
+  line-height: 1.2;
 }
 
-.group_meta {
-  flex: 1;
-  font-size: 12px;
+.quality_legend_meta {
+  font-size: 13px;
   font-weight: 700;
   color: var(--ink-medium);
-}
-
-.group_chevron {
-  font-size: 12px;
-  color: var(--ink-medium);
-  transition: transform 180ms ease;
-}
-
-.group_chevron.is_open {
-  transform: rotate(180deg);
 }
 
 .torrents_flow_list {
   list-style: none;
   margin: 0;
-  padding: 10px 12px 12px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: #ffffff;
-  border-top: 1.5px dashed var(--line-light);
 }
 </style>

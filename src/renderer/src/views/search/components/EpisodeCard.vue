@@ -27,9 +27,7 @@
           <h4 class="ep_title">
             <span class="ep_num_text">第 {{ episode.episode }} 集</span>
             <span
-              v-if="
-                episode.name && episode.name !== `第 ${episode.episode} 集`
-              "
+              v-if="episode.name && episode.name !== `第 ${episode.episode} 集`"
               class="ep_name_text"
             >
               · {{ episode.name }}
@@ -45,6 +43,10 @@
           <span v-if="episode.voteAverage" class="ep_rating"
             >★ {{ Number(episode.voteAverage).toFixed(1) }}</span
           >
+          <template v-if="torrentCount">
+            <span class="meta_dot">·</span>
+            <span class="ep_torrent_count">{{ torrentCount }} 条源</span>
+          </template>
         </div>
 
         <p v-if="episode.overview" class="ep_overview_snippet">
@@ -58,10 +60,7 @@
           <span v-else-if="open">收起</span>
           <span v-else>查看磁力</span>
           <icon-loading v-if="open && loading" spin />
-          <icon-down
-            v-else
-            :class="['toggle_chevron', { is_open: open }]"
-          />
+          <icon-down v-else :class="['toggle_chevron', { is_open: open }]" />
         </button>
       </div>
     </div>
@@ -70,16 +69,28 @@
       <div v-if="loading" class="panel_loading">
         <icon-sync spin /> 正在调度第 {{ episode.episode }} 集的最佳磁力源…
       </div>
-      <div v-else-if="!torrents.length && emptyKind === 'zh-sub'" class="panel_empty">
+      <div
+        v-else-if="!torrents.length && emptyKind === 'zh-sub'"
+        class="panel_empty"
+      >
         当前筛选下没有中文字幕资源，把字幕切回「全部」可查看更多。
       </div>
-      <div v-else-if="!torrents.length && emptyKind === 'verified'" class="panel_empty">
+      <div
+        v-else-if="!torrents.length && emptyKind === 'verified'"
+        class="panel_empty"
+      >
         当前没有 TrueSpec 核验过的资源，关闭「仅 TrueSpec」可查看全部。
       </div>
-      <div v-else-if="!torrents.length && emptyKind === 'zh-audio'" class="panel_empty">
+      <div
+        v-else-if="!torrents.length && emptyKind === 'zh-audio'"
+        class="panel_empty"
+      >
         当前没有中文音轨资源，切回「全部」音轨可查看更多。
       </div>
-      <div v-else-if="!torrents.length && emptyKind === 'filtered'" class="panel_empty">
+      <div
+        v-else-if="!torrents.length && emptyKind === 'filtered'"
+        class="panel_empty"
+      >
         当前筛选下没有匹配资源，试试关掉 TrueSpec、中文音轨或中字筛选。
       </div>
       <div v-else-if="!torrents.length" class="panel_empty">
@@ -112,21 +123,13 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
-  chineseFilterOn: {
-    type: Boolean,
-    default: false,
-  },
-  rawCount: {
-    type: Number,
-    default: 0,
-  },
-  apiFiltered: {
-    type: Boolean,
-    default: false,
-  },
   emptyKind: {
     type: String,
     default: "",
+  },
+  torrentCount: {
+    type: Number,
+    default: null,
   },
 });
 
@@ -309,6 +312,12 @@ function onImageError(e) {
 
 .ep_rating {
   color: #d97706;
+}
+
+.ep_torrent_count {
+  font-size: 12px;
+  font-weight: 700;
+  color: #4a6fa5;
 }
 
 .ep_overview_snippet {
