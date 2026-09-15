@@ -18,7 +18,12 @@
         :class="{ is_unplayable: hoverUnplayable }"
         :style="{ left: `${hoverRatio * 100}%` }"
       >
-        {{ formatDuration(hoverTime, hasHours) }}
+        <span class="progress_hover_time_value">{{
+          formatDuration(hoverTime, hasHours)
+        }}</span>
+        <span v-if="hoverUnplayable" class="progress_hover_time_hint"
+          >暂未下载</span
+        >
       </div>
 
       <div class="progress_track">
