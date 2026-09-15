@@ -55,22 +55,6 @@
             </button>
           </div>
         </div>
-
-        <div class="filter_group">
-          <span class="filter_label">排序</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in sortOptions"
-              :key="opt.value"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (sort || 'relevance') === opt.value }"
-              @click="onSortFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
       </div>
 
       <div class="catalog_filters_actions">
@@ -170,6 +154,22 @@
               {{ opt.label }}
             </button>
           </div>
+        </div>
+      </div>
+
+      <div class="catalog_filters_row">
+        <span class="filter_label">排序</span>
+        <div class="filter_pills">
+          <button
+            v-for="opt in sortOptions"
+            :key="opt.value"
+            type="button"
+            class="pill_btn"
+            :class="{ is_active: (sort || 'relevance') === opt.value }"
+            @click="onSortFilter(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
         </div>
       </div>
     </div>
@@ -277,7 +277,7 @@ function onRatingFilter(value) {
 .catalog_filters_actions {
   flex-shrink: 0;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 8px;
   align-self: flex-start;
 }
@@ -399,11 +399,13 @@ function onRatingFilter(value) {
 
 .expand_toggle_btn {
   box-sizing: border-box;
-  flex: 0 0 auto;
-  align-self: stretch;
-  aspect-ratio: 1 / 1;
-  width: auto;
-  height: auto;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  min-height: 30px;
+  max-width: 30px;
+  max-height: 30px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
