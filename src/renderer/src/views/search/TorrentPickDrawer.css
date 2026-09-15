@@ -133,7 +133,20 @@
     transparent 1px
   );
   background-size: 14px 14px;
-  border-bottom: 1.5px dashed var(--line-light);
+  transition:
+    box-shadow 180ms ease,
+    border-color var(--transition-fast);
+}
+
+.source_toolbar_wrap.is_stuck {
+  box-shadow: 0 8px 18px rgba(37, 40, 48, 0.16);
+}
+
+.toolbar_sticky_sentinel {
+  height: 1px;
+  width: 100%;
+  pointer-events: none;
+  visibility: hidden;
 }
 
 .episodes_list_section {

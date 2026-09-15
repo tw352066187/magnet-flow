@@ -41,7 +41,16 @@
         :missing-magnets="missingMagnets"
       />
 
-      <div class="tc_container source_toolbar_wrap">
+      <div
+        ref="toolbarStickySentinelRef"
+        class="toolbar_sticky_sentinel"
+        aria-hidden="true"
+      />
+
+      <div
+        class="tc_container source_toolbar_wrap"
+        :class="{ is_stuck: toolbarStickyStuck }"
+      >
         <TorrentSourceToolbar
           v-model:sort-by="sortBy"
           v-model:verified-only="verifiedOnly"
@@ -243,7 +252,10 @@ const episodeScrollMargin = ref(0);
 const showScrollTopFab = ref(false);
 const SCROLL_TOP_THRESHOLD = 240;
 const episodeListCacheTick = ref(0);
+const toolbarStickyStuck = ref(false);
+const toolbarStickySentinelRef = ref(null);
 let viewportScrollTarget = null;
+let toolbarStickyObserver = null;
 
 function bumpEpisodeListCache() {
   episodeListCacheTick.value += 1;
@@ -521,11 +533,15 @@ watch(visible, (val) => {
   if (!val) {
     resetBrowseState({ resetFilter: true });
     detachViewportScroll();
+    detachToolbarStickyObserver();
     showScrollTopFab.value = false;
     return;
   }
   relayoutEpisodeList();
-  nextTick(() => attachViewportScroll());
+  nextTick(() => {
+    attachViewportScroll();
+    attachToolbarStickyObserver();
+  });
 });
 
 watch([sortBy, verifiedOnly, audioLang, onlyChineseSubtitle], () => {
@@ -559,12 +575,35 @@ function detachViewportScroll() {
   }
 }
 
+function attachToolbarStickyObserver() {
+  detachToolbarStickyObserver();
+  const root = viewportRef.value;
+  const sentinel = toolbarStickySentinelRef.value;
+  if (!root || !sentinel) {
+    return;
+  }
+  toolbarStickyObserver = new IntersectionObserver(
+    ([entry]) => {
+      toolbarStickyStuck.value = !entry.isIntersecting;
+    },
+    { root, threshold: 0 },
+  );
+  toolbarStickyObserver.observe(sentinel);
+}
+
+function detachToolbarStickyObserver() {
+  toolbarStickyObserver?.disconnect();
+  toolbarStickyObserver = null;
+  toolbarStickyStuck.value = false;
+}
+
 function scrollDrawerToTop() {
   viewportRef.value?.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 onUnmounted(() => {
   detachViewportScroll();
+  detachToolbarStickyObserver();
 });
 
 watch(
