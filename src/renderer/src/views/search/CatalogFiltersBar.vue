@@ -166,8 +166,7 @@ import { CHART_SERVICES, GENRE_OPTIONS } from "./helpers/browseOptions";
 const emit = defineEmits(["focus-search", "clear-suggest"]);
 
 const searchStore = useSearchStore();
-const { query, type, quality, sort, yearMin, minRating } =
-  storeToRefs(searchStore);
+const { query, sort, yearMin, minRating } = storeToRefs(searchStore);
 
 const sortOptions = [
   { label: "相关", value: "relevance" },
@@ -195,8 +194,6 @@ const ratingOptions = [
 const hasResetAction = computed(
   () =>
     Boolean(query.value) ||
-    (type.value && type.value !== "all") ||
-    (quality.value && quality.value !== "any") ||
     Boolean(sort.value) ||
     Boolean(yearMin.value) ||
     Boolean(minRating.value),

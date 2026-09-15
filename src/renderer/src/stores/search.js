@@ -52,8 +52,6 @@ function sortCatalogItems(list = [], sortBy = "") {
 
 export const useSearchStore = defineStore("search", () => {
   const query = ref("");
-  const type = ref("");
-  const quality = ref("");
   const sort = ref("");
   const yearMin = ref("");
   const minRating = ref("");
@@ -87,13 +85,6 @@ export const useSearchStore = defineStore("search", () => {
   const loadingMore = ref(false);
   let searchSeq = 0;
 
-  const typedRecentItems = computed(() => {
-    if (!type.value) {
-      return recentItems.value;
-    }
-    return recentItems.value.filter((item) => item.contentType === type.value);
-  });
-
   const visibleItems = computed(() => {
     if (mode.value === "search" || mode.value === "genre") {
       return results.value;
@@ -102,7 +93,7 @@ export const useSearchStore = defineStore("search", () => {
       return chartItems.value;
     }
     if (mode.value === "recent") {
-      return typedRecentItems.value;
+      return recentItems.value;
     }
     if (mode.value === "collections") {
       return collectionItems.value;
@@ -188,12 +179,6 @@ export const useSearchStore = defineStore("search", () => {
     } else {
       delete params.q;
     }
-    if (type.value) {
-      params.type = type.value;
-    }
-    if (quality.value) {
-      params.quality = quality.value;
-    }
     if (yearMin.value) {
       params.year_min = yearMin.value;
     }
@@ -206,8 +191,6 @@ export const useSearchStore = defineStore("search", () => {
   function filterKey() {
     return [
       activeSearchQ.value.trim(),
-      type.value || "",
-      quality.value || "",
       yearMin.value || "",
       minRating.value || "",
       genre.value || "",
@@ -283,7 +266,7 @@ export const useSearchStore = defineStore("search", () => {
   }
 
   function hasNarrowingSearchFilter() {
-    return Boolean(quality.value || yearMin.value || minRating.value);
+    return Boolean(yearMin.value || minRating.value);
   }
 
   function applyLocalSort() {
@@ -321,9 +304,6 @@ export const useSearchStore = defineStore("search", () => {
         limit: 24,
         page: 1,
       };
-      if (type.value) {
-        params.type = type.value;
-      }
       const data = await window.magnetAPI.popular(params);
       popular.value = data.items || [];
       if (sort.value) {
@@ -341,12 +321,7 @@ export const useSearchStore = defineStore("search", () => {
     loadingChart.value = true;
     error.value = "";
     try {
-      const showTypes =
-        type.value === "movie"
-          ? ["movie"]
-          : type.value === "show"
-            ? ["series"]
-            : ["movie", "series"];
+      const showTypes = ["movie", "series"];
       const settled = await Promise.allSettled(
         showTypes.map((showType) =>
           window.magnetAPI.streamingTop({
@@ -666,8 +641,6 @@ export const useSearchStore = defineStore("search", () => {
 
   function resetSearchFilters() {
     query.value = "";
-    type.value = "";
-    quality.value = "";
     sort.value = "";
     yearMin.value = "";
     minRating.value = "";
@@ -716,8 +689,6 @@ export const useSearchStore = defineStore("search", () => {
 
   return {
     query,
-    type,
-    quality,
     sort,
     yearMin,
     minRating,

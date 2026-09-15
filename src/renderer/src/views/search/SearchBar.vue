@@ -125,7 +125,7 @@ import {
 import { useSearchStore } from "@renderer/stores/search";
 
 const searchStore = useSearchStore();
-const { query, type, searching } = storeToRefs(searchStore);
+const { query, searching } = storeToRefs(searchStore);
 
 const inputRef = ref(null);
 const suggestOpen = ref(false);
@@ -282,9 +282,6 @@ function onSelectSuggestion(item) {
     searchStore.openCollection(item.id);
     return;
   }
-  if (item.contentType === "movie" || item.contentType === "show") {
-    type.value = item.contentType;
-  }
   clearSuggestResults();
   searchStore.runSearch({
     overrideQ: pickSuggestionSearchQuery(item),
@@ -294,9 +291,6 @@ function onSelectSuggestion(item) {
 
 function onQuickTag(tag) {
   query.value = tag.text;
-  if (tag.type) {
-    type.value = tag.type;
-  }
   clearSuggestResults();
   searchStore.runSearch({ resetRefinement: true });
 }
