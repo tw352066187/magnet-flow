@@ -1,6 +1,11 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { normalizeSearchQuery } from "@renderer/utils/torrentclawQuery";
+import {
+  loadSearchQueryHistory,
+  pushSearchQueryHistory,
+  removeSearchQueryHistory,
+} from "@renderer/utils/searchQueryHistory";
 
 const BROWSE_MODES = [
   "popular",
@@ -75,6 +80,7 @@ export const useSearchStore = defineStore("search", () => {
   const collectionTotal = ref(0);
   const error = ref("");
   const activeSearchQ = ref("");
+  const queryHistory = ref(loadSearchQueryHistory());
   const scrollTop = ref(0);
   const searching = ref(false);
   const loadingPopular = ref(false);
@@ -635,8 +641,15 @@ export const useSearchStore = defineStore("search", () => {
     }
     if (!append) {
       activeSearchQ.value = String(overrideQ ?? query.value ?? "").trim();
+      if (activeSearchQ.value) {
+        queryHistory.value = pushSearchQueryHistory(activeSearchQ.value);
+      }
     }
     return refetchCatalog({ append });
+  }
+
+  function removeQueryHistory(keyword) {
+    queryHistory.value = removeSearchQueryHistory(keyword);
   }
 
   function resetSearchFilters() {
@@ -710,6 +723,7 @@ export const useSearchStore = defineStore("search", () => {
     collectionTotal,
     error,
     activeSearchQ,
+    queryHistory,
     scrollTop,
     searching,
     loadingPopular,
@@ -736,6 +750,7 @@ export const useSearchStore = defineStore("search", () => {
     openCollection,
     backToCollections,
     runSearch,
+    removeQueryHistory,
     refetchCatalog,
     applySortToCurrentView,
     backToPopular,

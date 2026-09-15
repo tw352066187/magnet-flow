@@ -112,22 +112,78 @@
         </ul>
       </transition>
     </div>
+
+    <div v-if="queryHistory.length" class="search_history_row">
+      <span class="search_history_label">历史</span>
+      <div ref="historyTrackRef" class="search_history_track">
+        <div
+          v-for="keyword in visibleHistory"
+          :key="keyword"
+          class="search_history_chip_item"
+        >
+          <button
+            type="button"
+            class="search_history_chip_main"
+            :title="keyword"
+            @click="onHistoryKeyword(keyword)"
+          >
+            {{ keyword }}
+          </button>
+          <button
+            type="button"
+            class="search_history_chip_remove"
+            title="删除此条历史"
+            aria-label="删除此条历史"
+            @click.stop="onRemoveHistory(keyword)"
+          >
+            <icon-close />
+          </button>
+        </div>
+      </div>
+      <div
+        ref="historyMeasureRef"
+        class="search_history_measure"
+        aria-hidden="true"
+      >
+        <div
+          v-for="keyword in queryHistory"
+          :key="'measure-' + keyword"
+          class="search_history_chip_item"
+        >
+          <span class="search_history_chip_main">{{ keyword }}</span>
+          <span class="search_history_chip_remove_measure" aria-hidden="true">
+            ×
+          </span>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { storeToRefs } from "pinia";
 import {
   pickSuggestionDisplayTitle,
   pickSuggestionSearchQuery,
 } from "@renderer/utils/torrentclawQuery";
+import { loadSearchQueryHistory } from "@renderer/utils/searchQueryHistory";
 import { useSearchStore } from "@renderer/stores/search";
 
 const searchStore = useSearchStore();
-const { query, searching } = storeToRefs(searchStore);
+const { query, searching, queryHistory } = storeToRefs(searchStore);
 
 const inputRef = ref(null);
+const historyTrackRef = ref(null);
+const historyMeasureRef = ref(null);
+const visibleHistoryCount = ref(0);
 const suggestOpen = ref(false);
 const suggestions = ref([]);
 const activeSuggestIndex = ref(-1);
@@ -154,6 +210,57 @@ const suggestionOptions = computed(() =>
     contentType: item.contentType,
   })),
 );
+
+/** 历史已按时间新→旧；只取当前行宽能完整放下的前缀 */
+const visibleHistory = computed(() => {
+  const list = queryHistory.value;
+  if (!list.length) {
+    return [];
+  }
+  const limit = visibleHistoryCount.value;
+  if (limit <= 0) {
+    return [];
+  }
+  return list.slice(0, limit);
+});
+
+const HISTORY_CHIP_GAP = 6;
+
+function recalcVisibleHistory() {
+  const track = historyTrackRef.value;
+  const measure = historyMeasureRef.value;
+  const list = queryHistory.value;
+  if (!track || !measure || !list.length) {
+    visibleHistoryCount.value = 0;
+    return;
+  }
+  const maxWidth = track.clientWidth;
+  if (maxWidth <= 0) {
+    return;
+  }
+  const chips = measure.querySelectorAll(".search_history_chip_item");
+  let used = 0;
+  let count = 0;
+  for (let i = 0; i < chips.length; i += 1) {
+    const chipWidth = chips[i].getBoundingClientRect().width;
+    const nextWidth =
+      count === 0 ? chipWidth : used + HISTORY_CHIP_GAP + chipWidth;
+    if (nextWidth > maxWidth + 0.5) {
+      break;
+    }
+    used = nextWidth;
+    count += 1;
+  }
+  visibleHistoryCount.value = Math.max(count, 0);
+}
+
+let historyResizeObserver = null;
+
+function scheduleRecalcVisibleHistory() {
+  nextTick(() => {
+    recalcVisibleHistory();
+  });
+}
 
 function contentTypeLabel(contentType) {
   if (contentType === "show") {
@@ -229,11 +336,25 @@ function onDocumentPointerDown(event) {
 
 onMounted(() => {
   document.addEventListener("pointerdown", onDocumentPointerDown);
+  queryHistory.value = loadSearchQueryHistory();
+  scheduleRecalcVisibleHistory();
+  if (historyTrackRef.value && typeof ResizeObserver !== "undefined") {
+    historyResizeObserver = new ResizeObserver(() => {
+      recalcVisibleHistory();
+    });
+    historyResizeObserver.observe(historyTrackRef.value);
+  }
+});
+
+watch(queryHistory, () => {
+  scheduleRecalcVisibleHistory();
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocumentPointerDown);
   clearTimeout(suggestTimer);
+  historyResizeObserver?.disconnect();
+  historyResizeObserver = null;
 });
 
 function onSuggestArrow(step) {
@@ -293,6 +414,17 @@ function onQuickTag(tag) {
   query.value = tag.text;
   clearSuggestResults();
   searchStore.runSearch({ resetRefinement: true });
+}
+
+function onHistoryKeyword(keyword) {
+  query.value = keyword;
+  clearSuggestResults();
+  searchStore.runSearch({ resetRefinement: true });
+  inputRef.value?.focus();
+}
+
+function onRemoveHistory(keyword) {
+  searchStore.removeQueryHistory(keyword);
 }
 
 defineExpose({
@@ -410,6 +542,128 @@ defineExpose({
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.search_history_row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.search_history_label {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-medium);
+}
+
+.search_history_track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.search_history_measure {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  height: 0;
+  overflow: hidden;
+}
+
+.search_history_chip_item {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  max-width: 180px;
+  height: 28px;
+  padding-right: 3px;
+  border: 1.5px solid var(--line-light);
+  border-radius: var(--radius-sm);
+  background: var(--paper-base);
+  overflow: hidden;
+  box-sizing: border-box;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow 180ms ease,
+    background var(--transition-fast);
+}
+
+.search_history_chip_item:hover {
+  border-color: var(--ink-black);
+  background: #ffffff;
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
+}
+
+.search_history_chip_main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--ink-dark);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 2px 0 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  transition: color var(--transition-fast);
+}
+
+.search_history_chip_item:hover .search_history_chip_main {
+  color: var(--ink-black);
+}
+
+.search_history_chip_remove {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-medium);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.search_history_chip_remove:hover {
+  color: var(--ink-black);
+  background: var(--paper-warm);
+}
+
+.search_history_chip_remove :deep(svg) {
+  width: 10px;
+  height: 10px;
+}
+
+.search_history_chip_remove_measure {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+  font-size: 10px;
 }
 
 .search_input_wrap {
