@@ -408,7 +408,7 @@ function onEnterKey() {
 
 function onSubmit() {
   clearSuggestResults();
-  searchStore.runSearch();
+  searchStore.runSearch({ resetRefinement: true });
 }
 
 function onClearInput() {
@@ -436,7 +436,10 @@ function onSelectSuggestion(item) {
     type.value = item.contentType;
   }
   clearSuggestResults();
-  searchStore.runSearch({ overrideQ: pickSuggestionSearchQuery(item) });
+  searchStore.runSearch({
+    overrideQ: pickSuggestionSearchQuery(item),
+    resetRefinement: true,
+  });
 }
 
 function onQuickTag(tag) {
@@ -445,7 +448,7 @@ function onQuickTag(tag) {
     type.value = tag.type;
   }
   clearSuggestResults();
-  searchStore.runSearch();
+  searchStore.runSearch({ resetRefinement: true });
 }
 
 function onTypeFilter(value) {

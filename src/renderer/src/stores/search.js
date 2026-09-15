@@ -613,7 +613,17 @@ export const useSearchStore = defineStore("search", () => {
     return loadChart();
   }
 
-  async function runSearch({ append = false, overrideQ } = {}) {
+  async function runSearch({
+    append = false,
+    overrideQ,
+    resetRefinement = false,
+  } = {}) {
+    if (resetRefinement && !append) {
+      sort.value = "";
+      yearMin.value = "";
+      minRating.value = "";
+      lastFilterKey.value = "";
+    }
     if (!append) {
       activeSearchQ.value = String(overrideQ ?? query.value ?? "").trim();
     }
