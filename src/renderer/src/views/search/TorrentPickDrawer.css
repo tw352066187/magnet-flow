@@ -140,6 +140,8 @@
 
 .source_toolbar_wrap.is_stuck {
   box-shadow: 0 8px 18px rgba(37, 40, 48, 0.16);
+  padding-top: 12px;
+
 }
 
 .toolbar_sticky_sentinel {

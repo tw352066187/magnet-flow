@@ -116,7 +116,7 @@ const sortOptions = [
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px 14px;
+  padding: 12px 14px 12px;
   border: var(--border-ink-thin);
   border-radius: var(--radius-md);
   background: var(--paper-warm);
