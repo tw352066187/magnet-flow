@@ -56,6 +56,8 @@
           v-model:verified-only="verifiedOnly"
           v-model:audio-lang="audioLang"
           v-model:chinese-filter="onlyChineseSubtitle"
+          :searching="toolbarSearching"
+          @search="onToolbarRemoteSearch"
         />
       </div>
 
@@ -264,6 +266,10 @@ import EpisodeCard from "./components/EpisodeCard.vue";
 import TorrentSourceToolbar from "./components/TorrentSourceToolbar.vue";
 import TorrentQualityGroups from "./components/TorrentQualityGroups.vue";
 import {
+  buildDrawerRemoteParams,
+  drawerRemoteCacheFingerprint,
+} from "@renderer/utils/torrentclawQuery";
+import {
   applyTorrentView,
   describeTorrentEmpty,
   groupTorrentsByQuality,
@@ -303,6 +309,7 @@ const verifiedOnly = ref(false);
 const audioLang = ref("");
 const movieTorrents = ref([]);
 const movieLoading = ref(false);
+const toolbarRemoteSearching = ref(false);
 const torrentCache = new Map();
 const viewportRef = ref(null);
 const episodeFlowRef = ref(null);
@@ -325,14 +332,11 @@ function getEpisodeTorrentCount(episodeNum) {
   if (season == null || episodeNum == null) {
     return null;
   }
-  const key = cacheKey(season, episodeNum);
-  if (!torrentCache.has(key)) {
+  const cached = getCachedTorrentList(season, episodeNum);
+  if (!cached) {
     return null;
   }
-  const total = applyTorrentView(
-    torrentCache.get(key),
-    viewOptions.value,
-  ).length;
+  const total = applyTorrentView(cached, viewOptions.value).length;
   return total > 0 ? total : null;
 }
 
@@ -342,6 +346,14 @@ const viewOptions = computed(() => ({
   audioLang: audioLang.value,
   chineseFilterOn: onlyChineseSubtitle.value,
 }));
+
+const toolbarSearching = computed(
+  () =>
+    toolbarRemoteSearching.value ||
+    movieLoading.value ||
+    packLoading.value ||
+    episodeLoading.value,
+);
 
 const seasonList = computed(() => {
   const raw = props.item?.seasons;
@@ -733,9 +745,29 @@ function isSeasonPack(torrent) {
   );
 }
 
-function cacheKey(season, episodeKey) {
+function remoteFingerprintFromView() {
+  return drawerRemoteCacheFingerprint({
+    chineseFilterOn: onlyChineseSubtitle.value,
+    audioLang: audioLang.value,
+  });
+}
+
+function cacheKey(season, episodeKey, remoteFp = "all") {
   const id = props.item?.tmdbId || props.item?.id || "x";
-  return `${id}:${season}:${episodeKey}`;
+  return `${id}:${remoteFp}:${season}:${episodeKey}`;
+}
+
+function getCachedTorrentList(season, episodeKey) {
+  const remoteFp = remoteFingerprintFromView();
+  const remoteKey = cacheKey(season, episodeKey, remoteFp);
+  if (torrentCache.has(remoteKey)) {
+    return torrentCache.get(remoteKey);
+  }
+  const baseKey = cacheKey(season, episodeKey, "all");
+  if (torrentCache.has(baseKey)) {
+    return torrentCache.get(baseKey);
+  }
+  return null;
 }
 
 function buildLookupParams() {
@@ -764,7 +796,7 @@ async function loadSeasonPacks() {
   if (!visible.value || !props.item || !isShowBrowse.value || season == null) {
     return;
   }
-  const cached = torrentCache.get(cacheKey(season, "pack"));
+  const cached = getCachedTorrentList(season, "pack");
   if (cached) {
     packTorrents.value = cached;
     packLoading.value = false;
@@ -789,13 +821,21 @@ async function loadSeasonPacks() {
   }
 }
 
-async function fetchSeasonTorrents(season, episodeKey) {
-  const key = cacheKey(season, episodeKey);
-  if (torrentCache.has(key)) {
+async function fetchSeasonTorrents(
+  season,
+  episodeKey,
+  { force = false, remote = false } = {},
+) {
+  const remoteFp = remote ? remoteFingerprintFromView() : "all";
+  const key = cacheKey(season, episodeKey, remoteFp);
+  if (!force && torrentCache.has(key)) {
     return torrentCache.get(key);
   }
+  const base = remote
+    ? buildDrawerRemoteParams(buildLookupParams(), viewOptions.value)
+    : buildLookupParams();
   const params = {
-    ...buildLookupParams(),
+    ...base,
     season,
   };
   if (episodeKey !== "pack") {
@@ -817,17 +857,24 @@ async function fetchSeasonTorrents(season, episodeKey) {
   return filtered;
 }
 
-async function loadMovieTorrents() {
+async function loadMovieTorrents({ forceRemote = false } = {}) {
   if (!props.item || isShowBrowse.value) {
     return;
   }
-  if (Array.isArray(props.item.torrents) && props.item.torrents.length) {
+  if (
+    !forceRemote &&
+    Array.isArray(props.item.torrents) &&
+    props.item.torrents.length
+  ) {
     movieTorrents.value = sortTorrents(props.item.torrents);
     return;
   }
   movieLoading.value = true;
   try {
-    const data = await window.magnetAPI.search(buildLookupParams());
+    const params = forceRemote
+      ? buildDrawerRemoteParams(buildLookupParams(), viewOptions.value)
+      : buildLookupParams();
+    const data = await window.magnetAPI.search(params);
     const match =
       (data.results || []).find((row) => row.id === props.item?.id) ||
       data.results?.[0];
@@ -859,7 +906,7 @@ async function toggleEpisode(episode) {
     return;
   }
   expandedEpisode.value = episode;
-  const cached = torrentCache.get(cacheKey(selectedSeason.value, episode));
+  const cached = getCachedTorrentList(selectedSeason.value, episode);
   if (cached) {
     episodeTorrents.value = cached;
     return;
@@ -875,6 +922,58 @@ async function toggleEpisode(episode) {
     episodeTorrents.value = [];
   } finally {
     episodeLoading.value = false;
+  }
+}
+
+async function onToolbarRemoteSearch() {
+  if (!props.item || toolbarSearching.value) {
+    return;
+  }
+  if (!isShowBrowse.value) {
+    await loadMovieTorrents({ forceRemote: true });
+    return;
+  }
+  const season = selectedSeason.value;
+  if (season == null) {
+    return;
+  }
+  toolbarRemoteSearching.value = true;
+  packLoading.value = true;
+  const episode = expandedEpisode.value;
+  if (episode != null) {
+    episodeLoading.value = true;
+  }
+  try {
+    const packList = await fetchSeasonTorrents(season, "pack", {
+      force: true,
+      remote: true,
+    });
+    if (selectedSeason.value === season) {
+      packTorrents.value = packList;
+    }
+    if (episode != null) {
+      const epList = await fetchSeasonTorrents(season, episode, {
+        force: true,
+        remote: true,
+      });
+      if (
+        selectedSeason.value === season &&
+        expandedEpisode.value === episode
+      ) {
+        episodeTorrents.value = epList;
+      }
+    }
+  } catch {
+    if (selectedSeason.value === season) {
+      packTorrents.value = [];
+      if (episode != null && expandedEpisode.value === episode) {
+        episodeTorrents.value = [];
+      }
+    }
+  } finally {
+    packLoading.value = false;
+    episodeLoading.value = false;
+    toolbarRemoteSearching.value = false;
   }
 }
 </script>
