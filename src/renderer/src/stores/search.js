@@ -660,6 +660,23 @@ export const useSearchStore = defineStore("search", () => {
     activeSearchQ.value = "";
   }
 
+  /** 清空筛选与浏览 Tab，保留搜索框 query / 已提交关键词 activeSearchQ */
+  async function resetCatalogFiltersKeepQuery() {
+    sort.value = "";
+    yearMin.value = "";
+    minRating.value = "";
+    genre.value = "";
+    lastFilterKey.value = "";
+    const keyword = activeSearchQ.value.trim();
+    if (keyword) {
+      mode.value = "search";
+      return executeSearch({ q: keyword });
+    }
+    mode.value = "popular";
+    rememberBrowseMode("popular");
+    return loadPopular();
+  }
+
   function backToPopular() {
     resetSearchFilters();
     genre.value = "";
@@ -755,6 +772,7 @@ export const useSearchStore = defineStore("search", () => {
     applySortToCurrentView,
     backToPopular,
     resetSearchFilters,
+    resetCatalogFiltersKeepQuery,
     loadMore,
     retry,
   };

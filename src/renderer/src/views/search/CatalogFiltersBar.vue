@@ -271,7 +271,7 @@ import { CHART_SERVICES, GENRE_OPTIONS } from "./helpers/browseOptions";
 const emit = defineEmits(["focus-search", "clear-suggest"]);
 
 const searchStore = useSearchStore();
-const { query, sort, yearMin, minRating } = storeToRefs(searchStore);
+const { sort, yearMin, minRating, genre, mode } = storeToRefs(searchStore);
 
 /** 默认收起：只展示第一行 */
 const expanded = ref(false);
@@ -300,16 +300,16 @@ const ratingOptions = [
 
 const hasResetAction = computed(
   () =>
-    Boolean(query.value) ||
     Boolean(sort.value) ||
     Boolean(yearMin.value) ||
-    Boolean(minRating.value),
+    Boolean(minRating.value) ||
+    Boolean(genre.value) ||
+    mode.value !== "popular",
 );
 
 function onResetAll() {
-  searchStore.resetSearchFilters();
+  void searchStore.resetCatalogFiltersKeepQuery();
   emit("clear-suggest");
-  searchStore.runSearch();
   emit("focus-search");
 }
 
