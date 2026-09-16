@@ -55,6 +55,98 @@
             </button>
           </div>
         </div>
+
+        <div class="filter_group">
+          <span class="filter_label">排序</span>
+          <div class="filter_pills filter_pills_sort">
+            <a-tooltip
+              v-for="opt in sortOptions"
+              :key="opt.value"
+              :content="opt.label"
+              position="top"
+            >
+              <button
+                type="button"
+                class="pill_btn pill_btn_icon"
+                :class="{ is_active: sort === opt.value }"
+                :aria-label="opt.label"
+                @click="onSortFilter(opt.value)"
+              >
+                <svg
+                  v-if="opt.value === 'seeders'"
+                  class="sort_pill_icon sort_pill_icon_flame"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M12 2.8c1.3 3.3 3.5 4.8 4.8 7.4 1.3 2.6.7 6.2-1.7 8.2-2.8 2.3-7 1.9-8.4-1.8-1.4-3.6 1.1-6.5 2.5-8.5.6 1.8 1.8 2.8 2.8 2.4 1.1-.4 1.1-4 .0-7.7Z"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M12 14.2c-.8.8-1 1.6-.6 2.4.6.6 1.5.6 2 0 .4-.8 0-1.6-.4-2-.4-.4-.7-.4-1-.4Z"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+                <svg
+                  v-else-if="opt.value === 'year'"
+                  class="sort_pill_icon sort_pill_icon_calendar"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <rect
+                    x="4.5"
+                    y="5.5"
+                    width="15"
+                    height="14.5"
+                    rx="2.5"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                  <path
+                    d="M4.5 10h15"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                  />
+                  <path
+                    d="M8.5 3.5v3M15.5 3.5v3"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                  <circle cx="8.5" cy="13.5" r="0.85" fill="currentColor" />
+                  <circle cx="12" cy="13.5" r="0.85" fill="currentColor" />
+                  <circle cx="15.5" cy="13.5" r="0.85" fill="currentColor" />
+                  <circle cx="8.5" cy="16.5" r="0.85" fill="currentColor" />
+                  <circle cx="12" cy="16.5" r="0.85" fill="currentColor" />
+                  <circle cx="15.5" cy="16.5" r="0.85" fill="currentColor" />
+                </svg>
+                <svg
+                  v-else-if="opt.value === 'rating'"
+                  class="sort_pill_icon sort_pill_icon_star"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M12 3.2l2.6 5.8 6.3.7-4.7 4.3 1.3 6.3-5.5-3.2-5.5 3.2 1.3-6.3-4.7-4.3 6.3-.7L12 3.2Z"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+            </a-tooltip>
+          </div>
+        </div>
       </div>
 
       <div class="catalog_filters_actions">
@@ -154,22 +246,6 @@
               {{ opt.label }}
             </button>
           </div>
-        </div>
-      </div>
-
-      <div class="catalog_filters_row">
-        <span class="filter_label">排序</span>
-        <div class="filter_pills">
-          <button
-            v-for="opt in sortOptions"
-            :key="opt.value"
-            type="button"
-            class="pill_btn"
-            :class="{ is_active: sort === opt.value }"
-            @click="onSortFilter(opt.value)"
-          >
-            {{ opt.label }}
-          </button>
         </div>
       </div>
     </div>
@@ -361,6 +437,31 @@ function onRatingFilter(value) {
   border-color: var(--ink-black);
   font-weight: 800;
   box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
+}
+
+.pill_btn_icon {
+  width: var(--catalog_action_height);
+  min-width: var(--catalog_action_height);
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.filter_pills_sort :deep(.arco-tooltip-content) {
+  font-size: 12px;
+}
+
+.sort_pill_icon {
+  width: 15px;
+  height: 15px;
+  display: block;
+  flex-shrink: 0;
+  transition: transform var(--transition-fast);
+}
+
+.pill_btn.is_active .sort_pill_icon_star {
+  fill: currentColor;
 }
 
 .pill_btn:disabled {
