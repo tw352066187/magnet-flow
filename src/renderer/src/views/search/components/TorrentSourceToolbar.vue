@@ -165,13 +165,14 @@ const sortOptions = [
     color var(--transition-fast);
 }
 
-.pill_btn:hover {
+.pill_btn:not(.is_active):hover {
   border-color: var(--ink-black);
   color: var(--ink-black);
   background: #ffffff;
 }
 
-.pill_btn.is_active {
+.pill_btn.is_active,
+.pill_btn.is_active:hover {
   background: var(--ink-black);
   color: #ffffff;
   border-color: var(--ink-black);

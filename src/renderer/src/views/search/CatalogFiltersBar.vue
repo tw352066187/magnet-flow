@@ -72,24 +72,34 @@
                 :aria-label="opt.label"
                 @click="onSortFilter(opt.value)"
               >
+                <!-- 做种：种子发芽 🌱 (双叶萌芽，契合 BT 做种生态) -->
                 <svg
                   v-if="opt.value === 'seeders'"
-                  class="sort_pill_icon sort_pill_icon_flame"
+                  class="sort_pill_icon sort_pill_icon_sprout"
                   viewBox="0 0 24 24"
                   fill="none"
                   aria-hidden="true"
                 >
+                  <!-- 破土小主茎 -->
                   <path
-                    d="M12 2.8c1.3 3.3 3.5 4.8 4.8 7.4 1.3 2.6.7 6.2-1.7 8.2-2.8 2.3-7 1.9-8.4-1.8-1.4-3.6 1.1-6.5 2.5-8.5.6 1.8 1.8 2.8 2.8 2.4 1.1-.4 1.1-4 .0-7.7Z"
+                    d="M12 21c0-5 .5-7.8 1.2-9.5"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                  />
+                  <!-- 左侧初展小嫩叶 -->
+                  <path
+                    d="M12 14.2c-1.8-3.4-5-4.4-7-3.2-.9 2 .2 4.6 3.8 5.6 1.6.4 2.6-.2 3.2-2.4Z"
                     stroke="currentColor"
                     stroke-width="1.8"
                     stroke-linecap="round"
                     stroke-linejoin="round"
                   />
+                  <!-- 右侧挺拔萌发大嫩叶 -->
                   <path
-                    d="M12 14.2c-.8.8-1 1.6-.6 2.4.6.6 1.5.6 2 0 .4-.8 0-1.6-.4-2-.4-.4-.7-.4-1-.4Z"
+                    d="M13 11.8c1.8-4.2 5.5-5.6 7.8-4.2 1.1 2.2-.2 5.6-4.4 6.8-1.7.5-2.9-.2-3.4-2.6Z"
                     stroke="currentColor"
-                    stroke-width="1.5"
+                    stroke-width="1.8"
                     stroke-linecap="round"
                     stroke-linejoin="round"
                   />
@@ -425,13 +435,14 @@ function onRatingFilter(value) {
     color var(--transition-fast);
 }
 
-.pill_btn:hover:not(:disabled) {
+.pill_btn:not(.is_active):hover:not(:disabled) {
   border-color: var(--ink-black);
   color: var(--ink-black);
   background: #ffffff;
 }
 
-.pill_btn.is_active {
+.pill_btn.is_active,
+.pill_btn.is_active:hover {
   background: var(--ink-black);
   color: #ffffff;
   border-color: var(--ink-black);
@@ -460,6 +471,7 @@ function onRatingFilter(value) {
   transition: transform var(--transition-fast);
 }
 
+.pill_btn.is_active .sort_pill_icon_sprout,
 .pill_btn.is_active .sort_pill_icon_star {
   fill: currentColor;
 }
