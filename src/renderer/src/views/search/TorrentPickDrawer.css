@@ -114,7 +114,7 @@
 }
 
 .tc_main_section {
-  padding-top: 16px;
+  padding-top: 8px;
   padding-bottom: 60px;
   display: flex;
   flex-direction: column;
@@ -125,8 +125,8 @@
   position: sticky;
   top: 0;
   z-index: 30;
-  padding-top: 20px;
-  padding-bottom: 12px;
+  padding-top: 16px;
+  padding-bottom: 16px;
   background-color: var(--paper-base);
   background-image: radial-gradient(
     rgba(37, 40, 48, 0.04) 1px,
@@ -140,7 +140,6 @@
 
 .source_toolbar_wrap.is_stuck {
   box-shadow: 0 8px 18px rgba(37, 40, 48, 0.16);
-  padding-top: 12px;
 
 }
 

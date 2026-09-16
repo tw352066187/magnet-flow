@@ -332,11 +332,15 @@ function getEpisodeTorrentCount(episodeNum) {
   if (season == null || episodeNum == null) {
     return null;
   }
-  const cached = getCachedTorrentList(season, episodeNum);
-  if (!cached) {
+  const fp = remoteFingerprintFromView();
+  const hasLoaded =
+    torrentCache.has(cacheKey(season, episodeNum, fp)) ||
+    torrentCache.has(cacheKey(season, episodeNum, "all"));
+  if (!hasLoaded) {
     return null;
   }
-  const total = applyTorrentView(cached, viewOptions.value).length;
+  const raw = resolveRawTorrentList(season, episodeNum, []);
+  const total = applyTorrentView(raw, viewOptions.value).length;
   return total > 0 ? total : null;
 }
 
@@ -441,46 +445,75 @@ async function relayoutEpisodeList() {
   });
 }
 
-/** 工具栏四项均为本地筛 + 排序，不再请求 subs=zh。 */
+/** 工具栏 pill：本地筛排；同条件优先用该指纹下的接口缓存，再回退 all 基线。 */
 const displayedMovieTorrents = computed(() =>
-  applyTorrentView(movieTorrents.value, viewOptions.value),
+  applyTorrentView(
+    resolveRawTorrentList("_", "movie", movieTorrents.value),
+    viewOptions.value,
+  ),
 );
-const displayedPackTorrents = computed(() =>
-  applyTorrentView(packTorrents.value, viewOptions.value),
-);
-const displayedEpisodeTorrents = computed(() =>
-  applyTorrentView(episodeTorrents.value, viewOptions.value),
-);
+const displayedPackTorrents = computed(() => {
+  const season = selectedSeason.value;
+  if (season == null) {
+    return [];
+  }
+  return applyTorrentView(
+    resolveRawTorrentList(season, "pack", packTorrents.value),
+    viewOptions.value,
+  );
+});
+const displayedEpisodeTorrents = computed(() => {
+  const season = selectedSeason.value;
+  const episode = expandedEpisode.value;
+  if (season == null || episode == null) {
+    return [];
+  }
+  return applyTorrentView(
+    resolveRawTorrentList(season, episode, episodeTorrents.value),
+    viewOptions.value,
+  );
+});
 const movieQualityGroups = computed(() =>
   groupTorrentsByQuality(displayedMovieTorrents.value),
 );
 const movieEmptyKind = computed(() =>
   describeTorrentEmpty({
-    rawCount: movieTorrents.value.length,
+    rawCount: resolveRawTorrentList("_", "movie", movieTorrents.value).length,
     filteredCount: displayedMovieTorrents.value.length,
     chineseFilterOn: onlyChineseSubtitle.value,
     verifiedOnly: verifiedOnly.value,
     audioLang: audioLang.value,
   }),
 );
-const packEmptyKind = computed(() =>
-  describeTorrentEmpty({
-    rawCount: packTorrents.value.length,
+const packEmptyKind = computed(() => {
+  const season = selectedSeason.value;
+  const rawCount =
+    season == null
+      ? 0
+      : resolveRawTorrentList(season, "pack", packTorrents.value).length;
+  return describeTorrentEmpty({
+    rawCount,
     filteredCount: displayedPackTorrents.value.length,
     chineseFilterOn: onlyChineseSubtitle.value,
     verifiedOnly: verifiedOnly.value,
     audioLang: audioLang.value,
-  }),
-);
-const episodeEmptyKind = computed(() =>
-  describeTorrentEmpty({
-    rawCount: episodeTorrents.value.length,
+  });
+});
+const episodeEmptyKind = computed(() => {
+  const season = selectedSeason.value;
+  const episode = expandedEpisode.value;
+  const rawCount =
+    season == null || episode == null
+      ? 0
+      : resolveRawTorrentList(season, episode, episodeTorrents.value).length;
+  return describeTorrentEmpty({
+    rawCount,
     filteredCount: displayedEpisodeTorrents.value.length,
     chineseFilterOn: onlyChineseSubtitle.value,
     verifiedOnly: verifiedOnly.value,
     audioLang: audioLang.value,
-  }),
-);
+  });
+});
 const movieEmptyBadge = computed(() => {
   if (movieEmptyKind.value === "zh-sub") {
     return "中字筛选中";
@@ -584,13 +617,13 @@ watch(
       resetBrowseState({ resetFilter: true });
       torrentCache.clear();
       bumpEpisodeListCache();
-      movieTorrents.value = sortTorrents(props.item?.torrents || []);
+      setMovieAllBaseline(sortTorrents(props.item?.torrents || []));
       selectedSeason.value = pickDefaultSeason(seasonList.value);
       if (!isShowBrowse.value && !movieTorrents.value.length) {
         loadMovieTorrents();
       }
     } else if (!isShowBrowse.value) {
-      movieTorrents.value = sortTorrents(props.item?.torrents || []);
+      setMovieAllBaseline(sortTorrents(props.item?.torrents || []));
     }
     if (selectedSeason.value == null && seasonList.value.length) {
       selectedSeason.value = pickDefaultSeason(seasonList.value);
@@ -757,17 +790,37 @@ function cacheKey(season, episodeKey, remoteFp = "all") {
   return `${id}:${remoteFp}:${season}:${episodeKey}`;
 }
 
-function getCachedTorrentList(season, episodeKey) {
-  const remoteFp = remoteFingerprintFromView();
-  const remoteKey = cacheKey(season, episodeKey, remoteFp);
-  if (torrentCache.has(remoteKey)) {
-    return torrentCache.get(remoteKey);
+function movieAllCacheKey() {
+  return cacheKey("_", "movie", "all");
+}
+
+function setMovieAllBaseline(list = []) {
+  const sorted = sortTorrents(list);
+  movieTorrents.value = sorted;
+  torrentCache.set(movieAllCacheKey(), sorted);
+}
+
+/**
+ * 当前筛选指纹下：有接口缓存则用接口列表；否则用 all 基线再本地筛。
+ */
+function resolveRawTorrentList(season, episodeKey, fallback = []) {
+  const fp = remoteFingerprintFromView();
+  const fpKey = cacheKey(season, episodeKey, fp);
+  if (torrentCache.has(fpKey)) {
+    return torrentCache.get(fpKey);
   }
-  const baseKey = cacheKey(season, episodeKey, "all");
-  if (torrentCache.has(baseKey)) {
-    return torrentCache.get(baseKey);
+  const allKey = cacheKey(season, episodeKey, "all");
+  if (torrentCache.has(allKey)) {
+    return torrentCache.get(allKey);
   }
-  return null;
+  if (Array.isArray(fallback)) {
+    return fallback;
+  }
+  return fallback?.value || [];
+}
+
+function hasAllScopeCache(season, episodeKey) {
+  return torrentCache.has(cacheKey(season, episodeKey, "all"));
 }
 
 function buildLookupParams() {
@@ -796,9 +849,8 @@ async function loadSeasonPacks() {
   if (!visible.value || !props.item || !isShowBrowse.value || season == null) {
     return;
   }
-  const cached = getCachedTorrentList(season, "pack");
-  if (cached) {
-    packTorrents.value = cached;
+  if (hasAllScopeCache(season, "pack")) {
+    packTorrents.value = torrentCache.get(cacheKey(season, "pack", "all"));
     packLoading.value = false;
     return;
   }
@@ -866,7 +918,7 @@ async function loadMovieTorrents({ forceRemote = false } = {}) {
     Array.isArray(props.item.torrents) &&
     props.item.torrents.length
   ) {
-    movieTorrents.value = sortTorrents(props.item.torrents);
+    setMovieAllBaseline(props.item.torrents);
     return;
   }
   movieLoading.value = true;
@@ -878,9 +930,20 @@ async function loadMovieTorrents({ forceRemote = false } = {}) {
     const match =
       (data.results || []).find((row) => row.id === props.item?.id) ||
       data.results?.[0];
-    movieTorrents.value = sortTorrents(match?.torrents || []);
+    const list = sortTorrents(match?.torrents || []);
+    if (forceRemote) {
+      const fp = remoteFingerprintFromView();
+      torrentCache.set(cacheKey("_", "movie", fp), list);
+      if (fp === "all") {
+        setMovieAllBaseline(list);
+      }
+    } else {
+      setMovieAllBaseline(list);
+    }
   } catch {
-    movieTorrents.value = [];
+    if (!forceRemote) {
+      setMovieAllBaseline([]);
+    }
   } finally {
     movieLoading.value = false;
   }
@@ -906,9 +969,9 @@ async function toggleEpisode(episode) {
     return;
   }
   expandedEpisode.value = episode;
-  const cached = getCachedTorrentList(selectedSeason.value, episode);
-  if (cached) {
-    episodeTorrents.value = cached;
+  const season = selectedSeason.value;
+  if (hasAllScopeCache(season, episode)) {
+    episodeTorrents.value = torrentCache.get(cacheKey(season, episode, "all"));
     return;
   }
   episodeLoading.value = true;
