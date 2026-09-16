@@ -1,19 +1,21 @@
 import { spawn, execSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import { createServer } from "node:net";
 import { createSocket } from "node:dgram";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { RqbitClient } from "./rqbit-client.js";
 import { inspectSocksProxy } from "./proxy-detect.js";
+import { resolveResourcePath, resolveTrackersFile } from "./trackers.js";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// 绕过代理 DNS 劫持（如 Clash 198.18.0.x）的 DHT 引导节点真实 IP
+// 绕过代理 DNS 劫持（如 Clash 198.18.0.x）的 DHT 引导节点真实 IP。
+// 前 3 个为原有节点；后 3 个 2026-09-16 经 DoH（cloudflare-dns.com）现查：
+// 67.215.246.10 = router.bittorrent.com, 87.98.162.88 = dht.transmissionbt.com,
+// 82.221.103.244 = router.utorrent.com（均为 UDP 6881）。IP 会变，失效时刷新。
 const DHT_BOOTSTRAP_ADDRS = [
   "87.98.154.64:6881",
   "188.165.131.54:25401",
   "193.161.193.99:6881",
+  "67.215.246.10:6881",
+  "87.98.162.88:6881",
+  "82.221.103.244:6881",
 ].join(",");
 
 let child = null;
@@ -70,31 +72,12 @@ function registerProcessExitHook() {
   });
 }
 
-function resolveResourcePath(...parts) {
-  const candidates = [
-    join(process.resourcesPath, ...parts),
-    join(process.cwd(), "resources", ...parts),
-    join(__dirname, "../../resources", ...parts),
-    join(__dirname, "../../../resources", ...parts),
-  ];
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) {
-      return candidate;
-    }
-  }
-  return null;
-}
-
 function resolveRqbitBinary() {
   const path = resolveResourcePath("bin", "rqbit.exe");
   if (!path) {
     throw new Error("未找到 rqbit.exe，请先运行 pnpm postinstall");
   }
   return path;
-}
-
-function resolveTrackersFile() {
-  return resolveResourcePath("trackers.txt");
 }
 
 async function pickFreePort(preferred = 0) {
@@ -126,17 +109,46 @@ function canBindUdpPort(port) {
   });
 }
 
-async function pickFreeUdpPort(preferred = 4240) {
-  if (await canBindUdpPort(preferred)) {
-    return preferred;
+function canBindTcpPort(port) {
+  return new Promise((resolve) => {
+    const server = createServer();
+    server.unref();
+    server.once("error", () => {
+      resolve(false);
+    });
+    server.listen(port, "0.0.0.0", () => {
+      server.close(() => resolve(true));
+    });
+  });
+}
+
+/** --listen-port 是 TCP+UDP 共用，两者都可绑才算可用 */
+async function checkListenPort(port) {
+  if (!(await canBindUdpPort(port))) {
+    return { ok: false, blocked: "UDP" };
+  }
+  if (!(await canBindTcpPort(port))) {
+    return { ok: false, blocked: "TCP" };
+  }
+  return { ok: true, blocked: "" };
+}
+
+async function pickFreeListenPort(preferred = 4240) {
+  const first = await checkListenPort(preferred);
+  if (first.ok) {
+    return { port: preferred, blocked: "" };
   }
   for (let offset = 1; offset <= 50; offset += 1) {
     const candidate = preferred + offset;
     if (candidate > 65530) {
       break;
     }
-    if (await canBindUdpPort(candidate)) {
-      return candidate;
+    const checked = await checkListenPort(candidate);
+    if (checked.ok) {
+      console.warn(
+        `[rqbit] 端口 ${preferred} 的 ${first.blocked} 被占用，改用 ${candidate}`,
+      );
+      return { port: candidate, blocked: first.blocked };
     }
   }
   throw new Error(`无法找到可用 BitTorrent 端口（${preferred} 起）`);
@@ -156,9 +168,11 @@ function killStaleRqbitProcesses() {
 
 async function ensureListenPort() {
   const preferred = listenPort || 4240;
-  const available = await pickFreeUdpPort(preferred);
+  const { port: available, blocked } = await pickFreeListenPort(preferred);
   if (available !== preferred) {
-    console.warn(`[rqbit] 端口 ${preferred} 被占用，改用 ${available}`);
+    console.warn(
+      `[rqbit] 端口 ${preferred} 被占用${blocked ? `（${blocked}）` : ""}，改用 ${available}`,
+    );
   }
   listenPort = available;
 }
@@ -175,7 +189,8 @@ function buildArgs({
     "--dht-bootstrap-addrs",
     DHT_BOOTSTRAP_ADDRS,
     "-i",
-    "30s",
+    // Tracker 重报间隔：30s 过于激进易被限流/封禁，180s 兼顾发现速度与长期稳定
+    "180s",
     "--http-api-listen-addr",
     `127.0.0.1:${port}`,
     "--listen-port",

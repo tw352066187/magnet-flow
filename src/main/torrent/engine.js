@@ -21,38 +21,35 @@ import {
 } from "./rqbit-process.js";
 import { fetchTorrentByInfoHash, setMetadataProxy } from "./magnet-metadata.js";
 import { setSearchProxy } from "../torrentclaw/client.js";
+import { enrichMagnet } from "./trackers.js";
 
 const STATS_INTERVAL = 1000;
 const HAVES_CACHE_MS = 500;
-const HEAD_PREFETCH_BYTES = 4 * 1024 * 1024;
-const TAIL_PREFETCH_BYTES = 512 * 1024;
+/** 按文件大小分档的播放预取量：大文件给足头部缓冲与 moov 尾部 */
+function prefetchPlan(fileLength) {
+  const length = Number(fileLength) || 0;
+  if (length > 4 * 1024 * 1024 * 1024) {
+    return { head: 12 * 1024 * 1024, tail: 2 * 1024 * 1024 };
+  }
+  if (length >= 1024 * 1024 * 1024) {
+    return { head: 8 * 1024 * 1024, tail: 1024 * 1024 };
+  }
+  return { head: 4 * 1024 * 1024, tail: 512 * 1024 };
+}
+
+// 判定 faststart 需采集的文件头部大小
+const MOOV_PROBE_BYTES = 2 * 1024 * 1024;
 const METADATA_TIMEOUT = 120_000;
 const MAGNET_ADD_TIMEOUT = 45_000;
 const TORRENT_FILE_TIMEOUT = 15_000;
 const METADATA_POLL_INTERVAL = 1000;
-
-const PUBLIC_TRACKERS = [
-  "udp://tracker.opentrackr.org:1337/announce",
-  "udp://open.stealth.si:80/announce",
-  "udp://tracker.torrent.eu.org:451/announce",
-  "udp://exodus.desync.com:6969/announce",
-  "udp://open.demonii.com:1337/announce",
-  "udp://tracker.openbittorrent.com:6969/announce",
-  "udp://explodie.org:6969/announce",
-  "udp://tracker.moeking.me:6969/announce",
-  "http://tracker.opentrackr.org:1337/announce",
-  "http://explodie.org:6969/announce",
-  "http://open.acgtracker.com:1096/announce",
-  "https://tracker.nanoha.org:443/announce",
-  "https://tracker.imgoingto.icu:443/announce",
-];
 
 let broadcast = () => {};
 let statsTimer = null;
 let downloadPath = "";
 let listenPort = 4240;
 let socksProxy = "";
-let uploadLimit = 1024 * 1024;
+let uploadLimit = 0;
 let downloadLimit = -1;
 let maxConcurrentDownloads = 3;
 
@@ -89,17 +86,6 @@ function parseDisplayName(magnetUri) {
   } catch {
     return match[1];
   }
-}
-
-function enrichMagnet(uri) {
-  let result = uri.trim();
-  for (const tracker of PUBLIC_TRACKERS) {
-    const encoded = encodeURIComponent(tracker);
-    if (!result.includes(encoded) && !result.includes(tracker)) {
-      result += `&tr=${encoded}`;
-    }
-  }
-  return result;
 }
 
 function getClient() {
@@ -818,6 +804,7 @@ async function applyDownloadSelection(
   record.tailReady = !isHtml5Friendly(record.files?.[playIndex]?.name);
   if (record.headPrefetchKey !== playIndex) {
     record.headPrefetchKey = undefined;
+    record.faststart = undefined;
   }
   record._static = null;
   record._onlyFilesKey = undefined;
@@ -919,6 +906,93 @@ async function finalizeRecord(
   return snapshotOf(record, stats);
 }
 
+/** 磁力链路：加入 session，超时则轮询等元数据（原串行逻辑） */
+async function resolveMagnetDetail(infoHash, enriched, targetPath) {
+  try {
+    const result = await addOrReplaceTorrent(infoHash, enriched, {
+      outputFolder: targetPath,
+      timeoutMs: MAGNET_ADD_TIMEOUT,
+    });
+    return result.details || result;
+  } catch (error) {
+    if (isAlreadyExistsError(error)) {
+      return getClient().getTorrent(infoHash);
+    }
+    if (isTimeoutError(error)) {
+      return waitForTorrentFiles(infoHash);
+    }
+    throw error;
+  }
+}
+
+/**
+ * 双轨取元数据：磁力 DHT 立即启动，同时跑 HTTP 种子缓存。
+ * 谁先拿到可用元数据用谁；缓存命中但磁力已先赢则丢弃缓存。
+ */
+async function resolveDetailParallel(infoHash, enriched, targetPath) {
+  let magnetDetail = null;
+  let magnetFailed = null;
+  const magnetDone = (async () => {
+    try {
+      const result = await addOrReplaceTorrent(infoHash, enriched, {
+        outputFolder: targetPath,
+        timeoutMs: MAGNET_ADD_TIMEOUT,
+      });
+      magnetDetail = result.details || result;
+      if (
+        !isUsableDetail(magnetDetail, infoHash) &&
+        isIncompleteDetail(magnetDetail)
+      ) {
+        magnetDetail = await waitForTorrentFiles(infoHash);
+      }
+    } catch (error) {
+      try {
+        if (isAlreadyExistsError(error)) {
+          magnetDetail = await getClient().getTorrent(infoHash);
+        } else if (isTimeoutError(error)) {
+          magnetDetail = await waitForTorrentFiles(infoHash);
+        } else {
+          magnetFailed = error;
+        }
+      } catch (inner) {
+        magnetFailed = inner;
+      }
+    }
+  })();
+
+  const cacheBytes = await fetchTorrentByInfoHash(infoHash).catch(() => null);
+  if (cacheBytes && !isUsableDetail(magnetDetail, infoHash)) {
+    try {
+      const result = await addOrReplaceTorrent(infoHash, cacheBytes, {
+        outputFolder: targetPath,
+        timeoutMs: TORRENT_FILE_TIMEOUT,
+      });
+      const cached = result.details || result;
+      if (isUsableDetail(cached, infoHash)) {
+        console.info("[engine] 已用种子文件加入任务", infoHash);
+        return cached;
+      }
+      // 缓存种子不可用（无视频/坏元数据），交还磁力链路做最终判定
+      logRejectedDetail("http-cache", infoHash, cached);
+    } catch (error) {
+      console.warn("[engine] 种子文件加入失败，回退磁力", error?.message);
+      // 替换途中若清空了会话，补回磁力任务，磁力轮询会自行收敛
+      addOrReplaceTorrent(infoHash, enriched, {
+        outputFolder: targetPath,
+        timeoutMs: MAGNET_ADD_TIMEOUT,
+      }).catch(() => {});
+    }
+  } else if (cacheBytes) {
+    console.info("[engine] 磁力已先拿到元数据，丢弃缓存种子", infoHash);
+  }
+
+  await magnetDone;
+  if (magnetFailed) {
+    throw magnetFailed;
+  }
+  return magnetDetail;
+}
+
 async function prepareMagnet(record, magnetUri, options = {}) {
   const targetPath = options.downloadPath || downloadPath;
   const enriched = enrichMagnet(magnetUri);
@@ -927,49 +1001,14 @@ async function prepareMagnet(record, magnetUri, options = {}) {
   try {
     let detail = null;
 
-    if (!skipCache) {
-      const torrentBytes = await fetchTorrentByInfoHash(record.infoHash);
-      if (torrentBytes) {
-        try {
-          const result = await addOrReplaceTorrent(
-            record.infoHash,
-            torrentBytes,
-            {
-              outputFolder: targetPath,
-              timeoutMs: TORRENT_FILE_TIMEOUT,
-            },
-          );
-          detail = result.details || result;
-          if (!isUsableDetail(detail, record.infoHash)) {
-            logRejectedDetail("http-cache", record.infoHash, detail);
-            await discardTorrentHashes(record.infoHash, detail?.info_hash);
-            detail = null;
-          } else {
-            console.info("[engine] 已用种子文件加入任务", record.infoHash);
-          }
-        } catch (error) {
-          console.warn("[engine] 种子文件加入失败，回退磁力", error.message);
-          await discardTorrentHashes(record.infoHash);
-        }
-      }
-    }
-
-    if (!isUsableDetail(detail, record.infoHash)) {
-      try {
-        const result = await addOrReplaceTorrent(record.infoHash, enriched, {
-          outputFolder: targetPath,
-          timeoutMs: MAGNET_ADD_TIMEOUT,
-        });
-        detail = result.details || result;
-      } catch (error) {
-        if (isAlreadyExistsError(error)) {
-          detail = await getClient().getTorrent(record.infoHash);
-        } else if (isTimeoutError(error)) {
-          detail = await waitForTorrentFiles(record.infoHash);
-        } else {
-          throw error;
-        }
-      }
+    if (skipCache) {
+      detail = await resolveMagnetDetail(record.infoHash, enriched, targetPath);
+    } else {
+      detail = await resolveDetailParallel(
+        record.infoHash,
+        enriched,
+        targetPath,
+      );
     }
 
     if (
@@ -1020,25 +1059,88 @@ function stopPlayPrefetch(infoHash) {
   stopTailPrefetch(infoHash);
 }
 
-async function readStreamRange(url, start, end, signal) {
+async function readStreamRange(
+  url,
+  start,
+  end,
+  signal,
+  { collectPrefixBytes = 0 } = {},
+) {
   const response = await fetch(url, {
     headers: { Range: `bytes=${start}-${end}` },
     signal,
   });
   if (!response.ok && response.status !== 206) {
-    return false;
+    return { ok: false, prefix: null };
   }
   const reader = response.body?.getReader();
   if (!reader) {
-    return false;
+    return { ok: false, prefix: null };
   }
+  let prefix = collectPrefixBytes > 0 ? Buffer.alloc(0) : null;
   while (true) {
-    const { done } = await reader.read();
+    const { done, value } = await reader.read();
     if (done) {
       break;
     }
+    if (prefix && prefix.length < collectPrefixBytes && value) {
+      prefix = Buffer.concat([
+        prefix,
+        Buffer.from(value.subarray(0, collectPrefixBytes - prefix.length)),
+      ]);
+    }
   }
-  return true;
+  return { ok: true, prefix };
+}
+
+/**
+ * 判定 MP4/m4v 是否 faststart（moov 在 mdat/moof 之前）。
+ * prefix 为文件头部字节；截断、非 MP4、探测失败一律返回 false（保持拉尾部）。
+ */
+function isFaststartMp4(prefix) {
+  if (!prefix || prefix.length < 8) {
+    return false;
+  }
+  if (prefix.toString("ascii", 4, 8) !== "ftyp") {
+    return false;
+  }
+  let offset = 0;
+  while (offset + 8 <= prefix.length) {
+    let size = prefix.readUInt32BE(offset);
+    const type = prefix.toString("ascii", offset + 4, offset + 8);
+    if (type === "moov") {
+      return true;
+    }
+    if (type === "mdat" || type === "moof") {
+      return false;
+    }
+    let headerLen = 8;
+    if (size === 1) {
+      // 64 位 largesize
+      if (offset + 16 > prefix.length) {
+        return false;
+      }
+      const high = prefix.readUInt32BE(offset + 8);
+      const low = prefix.readUInt32BE(offset + 12);
+      if (high > 0x1fffff) {
+        return false;
+      }
+      size = high * 0x100000000 + low;
+      headerLen = 16;
+    } else if (size === 0) {
+      // box 延续到文件尾，无法判定
+      return false;
+    }
+    if (size < headerLen || offset + size > prefix.length) {
+      return false;
+    }
+    offset += size;
+  }
+  return false;
+}
+
+function isMp4Family(fileName = "") {
+  return /\.(mp4|m4v)$/i.test(String(fileName || ""));
 }
 
 function shouldSkipPrefetch(map, record, fileIndex) {
@@ -1065,16 +1167,38 @@ async function startHeadPrefetch(record) {
   }
 
   stopHeadPrefetch(record.infoHash);
-  const bytes = Math.min(HEAD_PREFETCH_BYTES, file.length);
+  const plan = prefetchPlan(file.length);
+  const bytes = Math.min(plan.head, file.length);
+  // 仅 MP4 家族需要探测 faststart，顺带采集头部供判定
+  const probeMp4 = isMp4Family(file.name);
   const client = getClient();
   const url = client.buildStreamUrl(record.infoHash, fileIndex, file.name);
   const controller = new AbortController();
   headPrefetches.set(record.infoHash, { controller, fileIndex });
 
   try {
-    const ok = await readStreamRange(url, 0, bytes - 1, controller.signal);
+    const { ok, prefix } = await readStreamRange(
+      url,
+      0,
+      bytes - 1,
+      controller.signal,
+      {
+        collectPrefixBytes: probeMp4 ? MOOV_PROBE_BYTES : 0,
+      },
+    );
     if (ok) {
       record.headPrefetchKey = fileIndex;
+      // faststart 的 moov 已在头部，无需再拉尾部
+      if (probeMp4 && isFaststartMp4(prefix)) {
+        record.faststart = true;
+        record.tailReady = true;
+        stopTailPrefetch(record.infoHash);
+        console.info(
+          "[engine] 检测到 faststart，跳过尾部预取",
+          record.infoHash,
+        );
+        pushUpdate();
+      }
     }
   } catch (error) {
     if (error?.name !== "AbortError") {
@@ -1091,10 +1215,13 @@ async function startHeadPrefetch(record) {
 async function startTailPrefetch(record) {
   const fileIndex = record.selectedFileIndex;
   const file = record.files?.[fileIndex];
+  const plan = prefetchPlan(file?.length);
   if (
     !file ||
     !isHtml5Friendly(file.name) ||
-    file.length < TAIL_PREFETCH_BYTES * 2
+    file.length < plan.tail * 2 ||
+    // 头部已判定 faststart，moov 不在尾部
+    record.faststart === true
   ) {
     record.tailReady = true;
     return;
@@ -1110,14 +1237,14 @@ async function startTailPrefetch(record) {
 
   stopTailPrefetch(record.infoHash);
   record.tailReady = false;
-  const start = Math.max(0, file.length - TAIL_PREFETCH_BYTES);
+  const start = Math.max(0, file.length - plan.tail);
   const client = getClient();
   const url = client.buildStreamUrl(record.infoHash, fileIndex, file.name);
   const controller = new AbortController();
   tailPrefetches.set(record.infoHash, { controller, fileIndex });
 
   try {
-    const ok = await readStreamRange(
+    const { ok } = await readStreamRange(
       url,
       start,
       file.length - 1,
@@ -1491,6 +1618,7 @@ async function applyPlaybackFile(record, fileIndex) {
   record.selectedFileIndex = fileIndex;
   record.tailReady = !isHtml5Friendly(record.files?.[fileIndex]?.name);
   record.headPrefetchKey = undefined;
+  record.faststart = undefined;
   await ensureRecordFiles(record);
   record._static = null;
   startPlayPrefetch(record);
@@ -1508,7 +1636,11 @@ export async function initEngine({
 }) {
   broadcast = onBroadcast || (() => {});
   downloadPath = path;
-  uploadLimit = Number(upload) || 1024 * 1024;
+  // 0 = 不限速，注意不能用 || 回退，否则 0 会被误判回旧默认
+  {
+    const up = Number(upload);
+    uploadLimit = Number.isFinite(up) && up >= 0 ? up : 0;
+  }
   downloadLimit = download ?? -1;
   maxConcurrentDownloads = clampConcurrentDownloads(concurrent);
   listenPort = Number(btPort) || 4240;
