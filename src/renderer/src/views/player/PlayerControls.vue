@@ -15,9 +15,15 @@
       <div
         v-if="hoverTime !== null"
         class="progress_hover_time"
+        :class="{ is_unplayable: hoverUnplayable }"
         :style="{ left: `${hoverRatio * 100}%` }"
       >
-        {{ formatDuration(hoverTime, hasHours) }}
+        <span class="progress_hover_time_value">{{
+          formatDuration(hoverTime, hasHours)
+        }}</span>
+        <span v-if="hoverUnplayable" class="progress_hover_time_hint"
+          >暂未下载</span
+        >
       </div>
 
       <div class="progress_track">
@@ -173,9 +179,10 @@
 </template>
 
 <script setup>
+import { computed } from "vue";
 import { formatDuration } from "@renderer/utils/format";
 
-defineProps({
+const props = defineProps({
   controlsVisible: { type: Boolean, default: true },
   paused: { type: Boolean, default: true },
   hoverTime: { type: [Number, null], default: null },
@@ -194,6 +201,12 @@ defineProps({
   isFullscreen: { type: Boolean, default: false },
   speedOptions: { type: Array, default: () => [] },
 });
+
+const hoverUnplayable = computed(
+  () =>
+    props.showDownloadHatch &&
+    props.hoverRatio >= props.downloadRatio - 0.0001,
+);
 
 defineEmits([
   "controls-enter",

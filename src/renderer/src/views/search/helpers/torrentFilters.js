@@ -1,3 +1,5 @@
+import { hasChineseTorrent } from "@renderer/utils/torrentChinese";
+
 const ZH_AUDIO_CODES = new Set([
   "zh",
   "chi",
@@ -29,9 +31,12 @@ export function matchChineseAudio(torrent = {}) {
 
 export function filterTorrents(
   list = [],
-  { verifiedOnly = false, audioLang = "" } = {},
+  { verifiedOnly = false, audioLang = "", chineseFilterOn = false } = {},
 ) {
   return list.filter((torrent) => {
+    if (chineseFilterOn && !hasChineseTorrent(torrent)) {
+      return false;
+    }
     if (verifiedOnly && !torrent.verified) {
       return false;
     }
@@ -64,10 +69,15 @@ export function sortTorrents(list = [], sortBy = "score") {
 
 export function applyTorrentView(
   list = [],
-  { sortBy = "score", verifiedOnly = false, audioLang = "" } = {},
+  {
+    sortBy = "score",
+    verifiedOnly = false,
+    audioLang = "",
+    chineseFilterOn = false,
+  } = {},
 ) {
   return sortTorrents(
-    filterTorrents(list, { verifiedOnly, audioLang }),
+    filterTorrents(list, { verifiedOnly, audioLang, chineseFilterOn }),
     sortBy,
   );
 }
@@ -133,11 +143,10 @@ export function describeTorrentEmpty({
   if (!rawCount) {
     return "none";
   }
-  const localOn = verifiedOnly || audioLang === "zh";
-  if (chineseFilterOn && !localOn) {
+  if (chineseFilterOn && !verifiedOnly && audioLang !== "zh") {
     return "zh-sub";
   }
-  if (verifiedOnly && audioLang !== "zh" && !chineseFilterOn) {
+  if (verifiedOnly && !chineseFilterOn && audioLang !== "zh") {
     return "verified";
   }
   if (audioLang === "zh" && !verifiedOnly && !chineseFilterOn) {

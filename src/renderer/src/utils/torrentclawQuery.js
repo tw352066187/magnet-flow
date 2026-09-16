@@ -50,3 +50,44 @@ export function withChineseSubtitleApiParam(params = {}, enabled = false) {
   }
   return next;
 }
+
+/** 选源抽屉远程检索 cache 指纹（与 API subs/lang 一致） */
+export function drawerRemoteCacheFingerprint({
+  chineseFilterOn = false,
+  audioLang = "",
+} = {}) {
+  const parts = [];
+  if (chineseFilterOn) {
+    parts.push("subzh");
+  }
+  if (audioLang === "zh") {
+    parts.push("langzh");
+  }
+  return parts.length ? parts.join("_") : "all";
+}
+
+/**
+ * 选源抽屉点「检索」时拼 TorrentClaw 查询参数。
+ * verifiedOnly 无 API 字段，仍由本地 filterTorrents 处理。
+ */
+export function buildDrawerRemoteParams(
+  base = {},
+  {
+    sortBy = "score",
+    chineseFilterOn = false,
+    audioLang = "",
+  } = {},
+) {
+  let params = withChineseSubtitleApiParam(base, chineseFilterOn);
+  if (audioLang === "zh") {
+    params.lang = CHINESE_SUBTITLE_API_CODE;
+  } else {
+    delete params.lang;
+  }
+  if (sortBy === "seeders" || sortBy === "size") {
+    params.sort = sortBy;
+  } else {
+    delete params.sort;
+  }
+  return params;
+}

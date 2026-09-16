@@ -973,8 +973,12 @@ textarea,
   position: absolute;
   bottom: 24px;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   background: #ffffff;
-  border: 1.5px solid var(--ink-black);
+  border: 1.5px dashed var(--ink-black);
   color: var(--ink-black);
   font-size: 12px;
   font-weight: 800;
@@ -984,6 +988,22 @@ textarea,
   white-space: nowrap;
   font-family: monospace;
   box-shadow: 1.5px 1.5px 0 var(--shadow-color);
+}
+
+.progress_hover_time_value {
+  line-height: 1.2;
+}
+
+.progress_hover_time_hint {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: rgba(148, 72, 62, 0.95);
+}
+
+/* 悬停在不可播放（斜纹）区间：陶土红虚线边框 */
+.progress_hover_time.is_unplayable {
+  border-color: rgba(148, 72, 62, 0.9);
 }
 
 /* 控制栏操作行 */

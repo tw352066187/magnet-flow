@@ -24,7 +24,7 @@
       <div class="empty_desc">
         {{
           emptyText ||
-          "尝试更换更通用的影片译名，或在上方调整类型与清晰度筛选条件。"
+          "尝试更换更通用的影片译名，或在上方调整评分、年份等筛选条件。"
         }}
       </div>
       <div class="empty_actions">

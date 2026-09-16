@@ -113,159 +113,82 @@
       </transition>
     </div>
 
-    <!-- 筛选面板：类型与清晰度；重置固定在第一排右侧 -->
-    <div class="search_filters_bar">
-      <div class="search_filters_main">
-        <!-- 类型筛选 -->
-        <div class="filter_group">
-          <span class="filter_label">类型</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in typeOptions"
-              :key="opt.value"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (type || 'all') === opt.value }"
-              @click="onTypeFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <!-- 清晰度筛选 -->
-        <div class="filter_group">
-          <span class="filter_label">清晰度</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in qualityOptions"
-              :key="opt.value"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (quality || 'any') === opt.value }"
-              @click="onQualityFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="filter_group">
-          <span class="filter_label">排序</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in sortOptions"
-              :key="opt.value"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (sort || 'relevance') === opt.value }"
-              @click="onSortFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="filter_group">
-          <span class="filter_label">年份</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in yearOptions"
-              :key="opt.value || 'any'"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (yearMin || '') === opt.value }"
-              @click="onYearFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
-        </div>
-
-        <div class="filter_group">
-          <span class="filter_label">评分</span>
-          <div class="filter_pills">
-            <button
-              v-for="opt in ratingOptions"
-              :key="opt.value || 'any'"
-              type="button"
-              class="pill_btn"
-              :class="{ is_active: (minRating || '') === opt.value }"
-              @click="onRatingFilter(opt.value)"
-            >
-              {{ opt.label }}
-            </button>
-          </div>
+    <div v-if="queryHistory.length" class="search_history_row">
+      <span class="search_history_label">历史</span>
+      <div ref="historyTrackRef" class="search_history_track">
+        <div
+          v-for="keyword in visibleHistory"
+          :key="keyword"
+          class="search_history_chip_item"
+        >
+          <button
+            type="button"
+            class="search_history_chip_main"
+            :title="keyword"
+            @click="onHistoryKeyword(keyword)"
+          >
+            {{ keyword }}
+          </button>
+          <button
+            type="button"
+            class="search_history_chip_remove"
+            title="删除此条历史"
+            aria-label="删除此条历史"
+            @click.stop="onRemoveHistory(keyword)"
+          >
+            <icon-close />
+          </button>
         </div>
       </div>
-
-      <button
-        v-if="hasResetAction"
-        type="button"
-        class="quick_tag_btn clear_tag_btn"
-        @click="onResetAll"
+      <div
+        ref="historyMeasureRef"
+        class="search_history_measure"
+        aria-hidden="true"
       >
-        <icon-close /> 重置
-      </button>
+        <div
+          v-for="keyword in queryHistory"
+          :key="'measure-' + keyword"
+          class="search_history_chip_item"
+        >
+          <span class="search_history_chip_main">{{ keyword }}</span>
+          <span class="search_history_chip_remove_measure" aria-hidden="true">
+            ×
+          </span>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { storeToRefs } from "pinia";
 import {
   pickSuggestionDisplayTitle,
   pickSuggestionSearchQuery,
 } from "@renderer/utils/torrentclawQuery";
+import { loadSearchQueryHistory } from "@renderer/utils/searchQueryHistory";
 import { useSearchStore } from "@renderer/stores/search";
 
 const searchStore = useSearchStore();
-const { query, type, quality, sort, yearMin, minRating, searching } =
-  storeToRefs(searchStore);
+const { query, searching, queryHistory } = storeToRefs(searchStore);
 
 const inputRef = ref(null);
+const historyTrackRef = ref(null);
+const historyMeasureRef = ref(null);
+const visibleHistoryCount = ref(0);
 const suggestOpen = ref(false);
 const suggestions = ref([]);
 const activeSuggestIndex = ref(-1);
 let suggestTimer = null;
 let suggestSeq = 0;
-
-const typeOptions = [
-  { label: "全部", value: "all" },
-  { label: "电影", value: "movie" },
-  { label: "剧集", value: "show" },
-];
-
-const qualityOptions = [
-  { label: "不限", value: "any" },
-  { label: "4K 超清", value: "2160p" },
-  { label: "1080P 高清", value: "1080p" },
-  { label: "720P", value: "720p" },
-];
-
-const sortOptions = [
-  { label: "相关", value: "relevance" },
-  { label: "做种", value: "seeders" },
-  { label: "年份", value: "year" },
-  { label: "评分", value: "rating" },
-];
-
-const yearOptions = computed(() => {
-  const recentYear = String(new Date().getFullYear() - 2);
-  return [
-    { label: "不限", value: "" },
-    { label: "近 3 年", value: recentYear },
-    { label: "2020 起", value: "2020" },
-    { label: "2010 起", value: "2010" },
-  ];
-});
-
-const ratingOptions = [
-  { label: "不限", value: "" },
-  { label: "7.0+", value: "7" },
-  { label: "8.0+", value: "8" },
-];
 
 const quickSearchTags = [
   { label: "星际穿越", text: "星际穿越", type: "movie" },
@@ -288,6 +211,57 @@ const suggestionOptions = computed(() =>
   })),
 );
 
+/** 历史已按时间新→旧；只取当前行宽能完整放下的前缀 */
+const visibleHistory = computed(() => {
+  const list = queryHistory.value;
+  if (!list.length) {
+    return [];
+  }
+  const limit = visibleHistoryCount.value;
+  if (limit <= 0) {
+    return [];
+  }
+  return list.slice(0, limit);
+});
+
+const HISTORY_CHIP_GAP = 6;
+
+function recalcVisibleHistory() {
+  const track = historyTrackRef.value;
+  const measure = historyMeasureRef.value;
+  const list = queryHistory.value;
+  if (!track || !measure || !list.length) {
+    visibleHistoryCount.value = 0;
+    return;
+  }
+  const maxWidth = track.clientWidth;
+  if (maxWidth <= 0) {
+    return;
+  }
+  const chips = measure.querySelectorAll(".search_history_chip_item");
+  let used = 0;
+  let count = 0;
+  for (let i = 0; i < chips.length; i += 1) {
+    const chipWidth = chips[i].getBoundingClientRect().width;
+    const nextWidth =
+      count === 0 ? chipWidth : used + HISTORY_CHIP_GAP + chipWidth;
+    if (nextWidth > maxWidth + 0.5) {
+      break;
+    }
+    used = nextWidth;
+    count += 1;
+  }
+  visibleHistoryCount.value = Math.max(count, 0);
+}
+
+let historyResizeObserver = null;
+
+function scheduleRecalcVisibleHistory() {
+  nextTick(() => {
+    recalcVisibleHistory();
+  });
+}
+
 function contentTypeLabel(contentType) {
   if (contentType === "show") {
     return "剧集";
@@ -297,16 +271,6 @@ function contentTypeLabel(contentType) {
   }
   return "电影";
 }
-
-const hasResetAction = computed(
-  () =>
-    Boolean(query.value) ||
-    (type.value && type.value !== "all") ||
-    (quality.value && quality.value !== "any") ||
-    Boolean(sort.value) ||
-    Boolean(yearMin.value) ||
-    Boolean(minRating.value),
-);
 
 function closeSuggest() {
   suggestOpen.value = false;
@@ -372,11 +336,25 @@ function onDocumentPointerDown(event) {
 
 onMounted(() => {
   document.addEventListener("pointerdown", onDocumentPointerDown);
+  queryHistory.value = loadSearchQueryHistory();
+  scheduleRecalcVisibleHistory();
+  if (historyTrackRef.value && typeof ResizeObserver !== "undefined") {
+    historyResizeObserver = new ResizeObserver(() => {
+      recalcVisibleHistory();
+    });
+    historyResizeObserver.observe(historyTrackRef.value);
+  }
+});
+
+watch(queryHistory, () => {
+  scheduleRecalcVisibleHistory();
 });
 
 onBeforeUnmount(() => {
   document.removeEventListener("pointerdown", onDocumentPointerDown);
   clearTimeout(suggestTimer);
+  historyResizeObserver?.disconnect();
+  historyResizeObserver = null;
 });
 
 function onSuggestArrow(step) {
@@ -408,18 +386,11 @@ function onEnterKey() {
 
 function onSubmit() {
   clearSuggestResults();
-  searchStore.runSearch();
+  searchStore.runSearch({ resetRefinement: true });
 }
 
 function onClearInput() {
   query.value = "";
-  clearSuggestResults();
-  searchStore.runSearch();
-  inputRef.value?.focus();
-}
-
-function onResetAll() {
-  searchStore.resetSearchFilters();
   clearSuggestResults();
   searchStore.runSearch();
   inputRef.value?.focus();
@@ -432,46 +403,38 @@ function onSelectSuggestion(item) {
     searchStore.openCollection(item.id);
     return;
   }
-  if (item.contentType === "movie" || item.contentType === "show") {
-    type.value = item.contentType;
-  }
   clearSuggestResults();
-  searchStore.runSearch({ overrideQ: pickSuggestionSearchQuery(item) });
+  searchStore.runSearch({
+    overrideQ: pickSuggestionSearchQuery(item),
+    resetRefinement: true,
+  });
 }
 
 function onQuickTag(tag) {
   query.value = tag.text;
-  if (tag.type) {
-    type.value = tag.type;
-  }
   clearSuggestResults();
-  searchStore.runSearch();
+  searchStore.runSearch({ resetRefinement: true });
 }
 
-function onTypeFilter(value) {
-  type.value = value === "all" ? "" : value;
-  searchStore.runSearch();
+function onHistoryKeyword(keyword) {
+  query.value = keyword;
+  clearSuggestResults();
+  searchStore.runSearch({ resetRefinement: true });
+  inputRef.value?.focus();
 }
 
-function onQualityFilter(value) {
-  quality.value = value === "any" ? "" : value;
-  searchStore.runSearch();
+function onRemoveHistory(keyword) {
+  searchStore.removeQueryHistory(keyword);
 }
 
-function onSortFilter(value) {
-  sort.value = value === "relevance" ? "" : value;
-  searchStore.runSearch();
-}
-
-function onYearFilter(value) {
-  yearMin.value = value;
-  searchStore.runSearch();
-}
-
-function onRatingFilter(value) {
-  minRating.value = value;
-  searchStore.runSearch();
-}
+defineExpose({
+  focusInput() {
+    inputRef.value?.focus();
+  },
+  clearSuggest() {
+    clearSuggestResults();
+  },
+});
 </script>
 
 <style scoped>
@@ -579,6 +542,128 @@ function onRatingFilter(value) {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.search_history_row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.search_history_label {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-medium);
+}
+
+.search_history_track {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.search_history_measure {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  height: 0;
+  overflow: hidden;
+}
+
+.search_history_chip_item {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  max-width: 180px;
+  height: 28px;
+  padding-right: 3px;
+  border: 1.5px solid var(--line-light);
+  border-radius: var(--radius-sm);
+  background: var(--paper-base);
+  overflow: hidden;
+  box-sizing: border-box;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow 180ms ease,
+    background var(--transition-fast);
+}
+
+.search_history_chip_item:hover {
+  border-color: var(--ink-black);
+  background: #ffffff;
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
+}
+
+.search_history_chip_main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--ink-dark);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 2px 0 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  transition: color var(--transition-fast);
+}
+
+.search_history_chip_item:hover .search_history_chip_main {
+  color: var(--ink-black);
+}
+
+.search_history_chip_remove {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-medium);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.search_history_chip_remove:hover {
+  color: var(--ink-black);
+  background: var(--paper-warm);
+}
+
+.search_history_chip_remove :deep(svg) {
+  width: 10px;
+  height: 10px;
+}
+
+.search_history_chip_remove_measure {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  margin-right: 3px;
+  font-size: 10px;
 }
 
 .search_input_wrap {
@@ -771,71 +856,6 @@ function onRatingFilter(value) {
 
 .suggest_badge.collection {
   background: var(--paper-warm);
-}
-
-/* 底部筛选药丸栏：左侧换行，重置钉在第一排右侧 */
-.search_filters_bar {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding-top: 4px;
-  border-top: 1.5px dashed var(--line-light);
-}
-
-.search_filters_main {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
-  flex: 1;
-  min-width: 0;
-}
-
-.filter_group {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.filter_label {
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--ink-medium);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.filter_pills {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pill_btn {
-  height: 28px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1.5px solid var(--line-light);
-  background: var(--paper-base);
-  color: var(--ink-dark);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.pill_btn:hover {
-  border-color: var(--ink-black);
-  color: var(--ink-black);
-  background: #ffffff;
-}
-
-.pill_btn.is_active {
-  background: var(--ink-black);
-  color: #ffffff;
-  border-color: var(--ink-black);
-  font-weight: 800;
-  box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
 }
 
 .suggest-fade-enter-active,

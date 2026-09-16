@@ -83,10 +83,32 @@
         </div>
       </div>
     </div>
+
+    <div class="toolbar_actions">
+      <button
+        type="button"
+        class="remote_search_btn"
+        :disabled="searching"
+        @click="emit('search')"
+      >
+        <icon-loading v-if="searching" spin class="remote_search_icon" />
+        <icon-search v-else class="remote_search_icon" />
+        <span>{{ searching ? "检索中…" : "检索" }}</span>
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup>
+defineProps({
+  searching: {
+    type: Boolean,
+    default: false,
+  },
+});
+
+const emit = defineEmits(["search"]);
+
 const sortBy = defineModel("sortBy", {
   type: String,
   default: "score",
@@ -114,9 +136,10 @@ const sortOptions = [
 <style scoped>
 .source_toolbar {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 12px;
   border: var(--border-ink-thin);
   border-radius: var(--radius-md);
   background: var(--paper-warm);
@@ -124,9 +147,56 @@ const sortOptions = [
 
 .toolbar_rows {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: center;
   gap: 14px 18px;
+  min-width: 0;
+}
+
+.toolbar_actions {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.remote_search_btn {
+  height: 32px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: var(--border-ink-thick);
+  border-radius: var(--radius-sm);
+  background: var(--ink-black);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: var(--shadow-comic-sm);
+  white-space: nowrap;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow 180ms ease,
+    background var(--transition-fast);
+}
+
+.remote_search_btn:hover:not(:disabled) {
+  box-shadow: var(--shadow-comic-hover);
+}
+
+.remote_search_btn:active:not(:disabled) {
+  box-shadow: var(--shadow-comic-press);
+}
+
+.remote_search_btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.remote_search_icon {
+  font-size: 14px;
 }
 
 .toolbar_group {
@@ -165,13 +235,14 @@ const sortOptions = [
     color var(--transition-fast);
 }
 
-.pill_btn:hover {
+.pill_btn:not(.is_active):hover {
   border-color: var(--ink-black);
   color: var(--ink-black);
   background: #ffffff;
 }
 
-.pill_btn.is_active {
+.pill_btn.is_active,
+.pill_btn.is_active:hover {
   background: var(--ink-black);
   color: #ffffff;
   border-color: var(--ink-black);

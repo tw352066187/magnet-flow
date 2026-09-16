@@ -3,9 +3,12 @@
     <Header />
 
     <div ref="pageBodyRef" class="page_body">
-      <SearchBar />
+      <SearchBar ref="searchBarRef" />
 
-      <BrowseBar v-if="searchStore.mode !== 'search'" />
+      <CatalogFiltersBar
+        @focus-search="searchBarRef?.focusInput?.()"
+        @clear-suggest="searchBarRef?.clearSuggest?.()"
+      />
 
       <!-- 未配置 API Key 时仍能浏览片源，但磁力字段会被服务端剥离 -->
       <div v-if="needsApiKey" class="search_error_banner search_key_banner">
@@ -99,7 +102,7 @@ import {
 import { Message } from "@arco-design/web-vue";
 import Header from "./Header.vue";
 import SearchBar from "./SearchBar.vue";
-import BrowseBar from "./BrowseBar.vue";
+import CatalogFiltersBar from "./CatalogFiltersBar.vue";
 import SearchSectionHead from "./SearchSectionHead.vue";
 import SearchResultGrid from "./SearchResultGrid.vue";
 import TorrentPickDrawer from "./TorrentPickDrawer.vue";
@@ -121,6 +124,7 @@ const loadingDetail = ref(false);
 const drawerVisible = ref(false);
 const selectedItem = ref(null);
 const pageBodyRef = ref(null);
+const searchBarRef = ref(null);
 
 const loadedCount = computed(() => {
   if (searchStore.mode === "recent") {
@@ -147,13 +151,13 @@ const emptyText = computed(() => {
     return "网络连接失败或响应超时，请检查网络设置或稍后重试。";
   }
   if (searchStore.mode === "search") {
-    return "未能检索到符合条件的磁力资源，请尝试精简关键词或调整清晰度筛选。";
+    return "未能检索到符合条件的磁力资源，请尝试精简关键词或调整评分、年份筛选。";
   }
   if (searchStore.mode === "chart") {
     return "暂未获取到该流媒体榜单，请切换国家或点击右上角刷新重试。";
   }
   if (searchStore.mode === "genre") {
-    return "该题材暂无可用片源，请尝试其他题材或调整清晰度筛选。";
+    return "该题材暂无可用片源，请尝试其他题材或调整评分、年份筛选。";
   }
   if (searchStore.mode === "recent") {
     return "暂未获取到最新收录，请点击右上角刷新重试。";
@@ -212,9 +216,6 @@ function buildDetailParams(item) {
       params.year_min = item.year;
       params.year_max = item.year;
     }
-  }
-  if (searchStore.quality && !(isShow && hasExactId)) {
-    params.quality = searchStore.quality;
   }
   return params;
 }
