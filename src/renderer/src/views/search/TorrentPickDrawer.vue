@@ -191,106 +191,64 @@
         @click="scrollDrawerToTop"
       >
         <svg
-          class="scroll_top_rocket"
-          viewBox="0 0 24 24"
+          class="scroll_top_paint_bg"
+          viewBox="0 0 44 44"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
         >
-          <!-- 软萌尾焰 -->
-          <ellipse
-            cx="12"
-            cy="20.8"
-            rx="3.2"
-            ry="2"
-            fill="currentColor"
-            fill-opacity="0.12"
-            stroke="currentColor"
-            stroke-width="1.2"
-          />
-          <ellipse
-            cx="9.6"
-            cy="19.6"
-            rx="1.4"
-            ry="1.1"
-            fill="currentColor"
-            fill-opacity="0.08"
-          />
-          <ellipse
-            cx="14.4"
-            cy="19.6"
-            rx="1.4"
-            ry="1.1"
-            fill="currentColor"
-            fill-opacity="0.08"
-          />
-          <!-- 圆乎乎小鳍 -->
-          <ellipse
-            cx="6.6"
-            cy="15.6"
-            rx="2.1"
-            ry="1.35"
-            transform="rotate(-28 6.6 15.6)"
-            fill="currentColor"
-            fill-opacity="0.1"
-            stroke="currentColor"
-            stroke-width="1.3"
-          />
-          <ellipse
-            cx="17.4"
-            cy="15.6"
-            rx="2.1"
-            ry="1.35"
-            transform="rotate(28 17.4 15.6)"
-            fill="currentColor"
-            fill-opacity="0.1"
-            stroke="currentColor"
-            stroke-width="1.3"
-          />
-          <!-- 超圆胖机身 -->
-          <path
-            d="M12 3.4c-4.8 0.2-7 4.2-6.8 8.4 0.2 3.8 2.8 5.6 6.8 5.6s6.6-1.8 6.8-5.6C19 7.6 16.8 3.6 12 3.4Z"
-            fill="#ffffff"
-            stroke="currentColor"
-            stroke-width="1.65"
-            stroke-linejoin="round"
-          />
-          <!-- 腮红 -->
-          <ellipse
-            cx="8.4"
-            cy="11.6"
-            rx="1"
-            ry="0.55"
-            fill="#d4a3a3"
-            fill-opacity="0.5"
-          />
-          <ellipse
-            cx="15.6"
-            cy="11.6"
-            rx="1"
-            ry="0.55"
-            fill="#d4a3a3"
-            fill-opacity="0.5"
-          />
-          <!-- 大圆舷窗（小脸） -->
+          <defs>
+            <clipPath id="scroll_top_paint_clip">
+              <circle cx="22" cy="22" r="18" />
+            </clipPath>
+          </defs>
           <circle
-            cx="12"
-            cy="10.2"
-            r="2.55"
-            fill="#ede9df"
+            class="scroll_top_disc"
+            cx="22"
+            cy="22"
+            r="18"
             stroke="currentColor"
-            stroke-width="1.45"
+            stroke-width="2"
           />
-          <circle cx="11.15" cy="9.85" r="0.42" fill="currentColor" />
-          <circle cx="12.85" cy="9.85" r="0.42" fill="currentColor" />
-          <path
-            d="M11.35 11.15q0.65 0.55 1.3 0"
-            stroke="currentColor"
-            stroke-width="1.1"
-            stroke-linecap="round"
-            fill="none"
-          />
+          <g clip-path="url(#scroll_top_paint_clip)" class="scroll_top_strokes">
+            <path
+              d="M8 15h28"
+              stroke="#ffd4cc"
+              stroke-width="4"
+              stroke-linecap="round"
+              opacity="0.55"
+            />
+            <path
+              d="M7 19.5h30"
+              stroke="#f0a89e"
+              stroke-width="4.5"
+              stroke-linecap="round"
+              opacity="0.45"
+            />
+            <path
+              d="M8 24h28"
+              stroke="#e89288"
+              stroke-width="4"
+              stroke-linecap="round"
+              opacity="0.32"
+            />
+            <path
+              d="M9 28.5h26"
+              stroke="#ffc8c0"
+              stroke-width="3.5"
+              stroke-linecap="round"
+              opacity="0.4"
+            />
+            <path
+              d="M10 32.5h24"
+              stroke="#dea098"
+              stroke-width="3"
+              stroke-linecap="round"
+              opacity="0.28"
+            />
+          </g>
         </svg>
+        <icon-up class="scroll_top_icon" />
       </button>
     </div>
   </a-drawer>

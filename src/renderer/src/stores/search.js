@@ -617,7 +617,7 @@ export const useSearchStore = defineStore("search", () => {
   }
 
   function applySortToCurrentView(value) {
-    sort.value = value === "relevance" ? "" : value;
+    sort.value = value;
     if (
       (mode.value === "search" || mode.value === "genre") &&
       resultsRaw.value.length

@@ -165,7 +165,7 @@
             :key="opt.value"
             type="button"
             class="pill_btn"
-            :class="{ is_active: (sort || 'relevance') === opt.value }"
+            :class="{ is_active: sort === opt.value }"
             @click="onSortFilter(opt.value)"
           >
             {{ opt.label }}
@@ -191,7 +191,6 @@ const { query, sort, yearMin, minRating } = storeToRefs(searchStore);
 const expanded = ref(false);
 
 const sortOptions = [
-  { label: "相关", value: "relevance" },
   { label: "做种", value: "seeders" },
   { label: "年份", value: "year" },
   { label: "评分", value: "rating" },
