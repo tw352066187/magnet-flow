@@ -7,7 +7,6 @@
     }"
     @click.stop="$emit('click')"
   >
-    <div class="video_hud_halo" />
     <div class="video_hud_icon_wrap">
       <component
         :is="hudIcon"
