@@ -226,6 +226,279 @@ defineEmits([
 </script>
 
 <style scoped>
+.video_controls_container {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  padding: 38px 20px 16px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.5) 30%,
+    rgba(0, 0, 0, 0.9) 100%
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity 240ms ease, transform 240ms ease;
+  pointer-events: auto;
+}
+
+.video_controls_container.is_hidden {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+
+.progress_area {
+  position: relative;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.progress_track {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(0, 0, 0, 0.4);
+  transition: height 140ms ease;
+}
+
+.progress_area:hover .progress_track {
+  height: 8px;
+}
+
+.progress_buffer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.5);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+  transition: width 300ms ease;
+}
+
+.progress_hatch {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-color: rgba(132, 58, 52, 0.16);
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'9'%20height%3D'9'%20viewBox%3D'0%200%209%209'%3E%3Cpath%20d%3D'M-2%2C2.5%20l5%2C-5%20M0%2C9%20l9%2C-9%20M6.5%2C11.5%20l5%2C-5'%20stroke%3D'rgba(148%2C72%2C62%2C0.55)'%20stroke-width%3D'2.25'%20fill%3D'none'%20stroke-linecap%3D'square'%2F%3E%3C%2Fsvg%3E");
+  background-size: 10px 10px;
+  background-repeat: repeat;
+}
+
+.progress_played {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  background: #ffffff;
+  border-radius: var(--radius-full);
+  pointer-events: none;
+}
+
+.progress_thumb {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--ink-black);
+  transform: translate(-50%, -50%) scale(0);
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
+  transition: transform 160ms var(--ease-rubber);
+  pointer-events: none;
+}
+
+.progress_area:hover .progress_thumb {
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.progress_hover_time {
+  position: absolute;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: #ffffff;
+  border: 1.5px dashed var(--ink-black);
+  color: var(--ink-black);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: monospace;
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
+}
+
+.progress_hover_time_value {
+  line-height: 1.2;
+}
+
+.progress_hover_time_hint {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: rgba(148, 72, 62, 0.95);
+}
+
+.progress_hover_time.is_unplayable {
+  border-color: rgba(148, 72, 62, 0.9);
+}
+
+.control_row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #ffffff;
+}
+
+.control_group_left,
+.control_group_right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.video_controls_container *:focus,
+.video_controls_container *:focus-visible {
+  outline: none;
+}
+
+.control_time {
+  font-size: 12px;
+  color: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 90px;
+  flex-shrink: 0;
+  user-select: none;
+  margin-left: 2px;
+  white-space: nowrap;
+}
+
+.control_time.has_hours {
+  min-width: 126px;
+}
+
+.control_time_current {
+  color: #ffffff;
+  font-weight: 800;
+  min-width: 38px;
+  text-align: right;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.control_time.has_hours .control_time_current {
+  min-width: 56px;
+}
+
+.control_time_sep {
+  color: rgba(255, 255, 255, 0.45);
+  margin: 0 4px;
+  flex-shrink: 0;
+}
+
+.control_time_total {
+  color: rgba(255, 255, 255, 0.7);
+  min-width: 38px;
+  text-align: left;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.control_time.has_hours .control_time_total {
+  min-width: 56px;
+}
+
+.control_divider {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.3);
+  margin: 0 4px;
+}
+
+.volume_wrap {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.volume_slider_box {
+  width: 76px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.volume_track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.3);
+  transition: height 140ms ease;
+}
+
+.volume_slider_box:hover .volume_track {
+  height: 6px;
+}
+
+.volume_fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: #ffffff;
+  border-radius: var(--radius-full);
+  pointer-events: none;
+}
+
+.volume_thumb {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1.5px solid var(--ink-black);
+  transform: translate(-50%, -50%) scale(0.9);
+  box-shadow: 1px 1px 0 var(--shadow-color);
+  transition: transform 140ms ease;
+  pointer-events: none;
+}
+
+.volume_slider_box:hover .volume_thumb {
+  transform: translate(-50%, -50%) scale(1.2);
+}
+
 .speed_btn {
   min-width: 44px;
   font-size: 12px;

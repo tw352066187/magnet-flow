@@ -128,4 +128,10 @@ function onPasteFromClipboard() {
   flex-direction: column;
   gap: 14px;
 }
+
+.task_list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 </style>

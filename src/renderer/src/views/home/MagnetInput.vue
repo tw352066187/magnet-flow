@@ -131,6 +131,43 @@ defineExpose({
 </script>
 
 <style scoped>
+.magnet_box {
+  padding: 18px 22px;
+  margin-bottom: 24px;
+}
+
+.magnet_input_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-black);
+}
+
+.magnet_quick_tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.magnet_actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.magnet_btn_group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .magnet_title_box {
   display: flex;
   align-items: center;

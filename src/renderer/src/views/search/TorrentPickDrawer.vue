@@ -1042,3 +1042,66 @@ async function onToolbarRemoteSearch() {
 </script>
 
 <style scoped src="./TorrentPickDrawer.css"></style>
+
+<style scoped>
+/* 抽屉挂载到 body，使用 :global 保持样式归属本组件 */
+:global(.vintage_torrent_drawer .arco-drawer) {
+  background: var(--paper-base) !important;
+  border-left: var(--border-ink-thick) !important;
+  box-shadow: -6px 0 0 var(--shadow-color) !important;
+}
+
+:global(.vintage_torrent_drawer.vintage_fullscreen_drawer) {
+  z-index: 80 !important;
+}
+
+:global(.vintage_torrent_drawer.vintage_fullscreen_drawer .arco-drawer) {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+:global(.vintage_torrent_drawer .arco-drawer-header) {
+  height: 54px !important;
+  padding: 0 24px !important;
+  background: #ffffff !important;
+  border-bottom: 1.5px solid var(--ink-black) !important;
+}
+
+:global(.vintage_torrent_drawer .arco-drawer-body) {
+  padding: 20px !important;
+  background-color: var(--paper-base) !important;
+  background-image: radial-gradient(
+    rgba(37, 40, 48, 0.04) 1px,
+    transparent 1px
+  ) !important;
+  background-size: 14px 14px !important;
+}
+
+:global(.vintage_torrent_drawer.vintage_fullscreen_drawer .arco-drawer-body) {
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+:global(.vintage_torrent_drawer .arco-drawer-close-btn) {
+  color: var(--ink-black) !important;
+  font-size: 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: var(--radius-sm) !important;
+  border: 1.5px solid var(--ink-black) !important;
+  background: #ffffff !important;
+  box-shadow: var(--shadow-comic-xs) !important;
+  cursor: pointer !important;
+  transition:
+    background var(--transition-fast),
+    box-shadow 180ms ease !important;
+}
+
+:global(.vintage_torrent_drawer .arco-drawer-close-btn:hover) {
+  background: var(--paper-warm) !important;
+  box-shadow: var(--shadow-comic-sm) !important;
+}
+</style>
