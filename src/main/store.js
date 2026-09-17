@@ -10,7 +10,8 @@ const FILE_NAMES = {
 
 const DEFAULT_SETTINGS = {
   downloadPath: "",
-  uploadLimit: 1024 * 1024,
+  // 0 = 不限速。BT 互惠算法下上传越少越容易被远端 choke，默认不限速对下载更友好
+  uploadLimit: 0,
   downloadLimit: -1,
   listenPort: 4240,
   socksProxy: "",
@@ -20,6 +21,9 @@ const DEFAULT_SETTINGS = {
   maxConcurrentDownloads: 3,
   torrentClawApiKey: "",
 };
+
+// 历史默认上传限速（v3.6.x 及之前为 1 MB/s），用于一次性迁移存量配置
+const LEGACY_DEFAULT_UPLOAD_LIMIT = 1024 * 1024;
 
 function dataDir() {
   return app.getPath("userData");
@@ -57,7 +61,7 @@ function clampConcurrentDownloads(value) {
 export function loadSettings() {
   const saved = readJson(FILE_NAMES.settings, {});
   const downloadPath = saved.downloadPath || join(dataDir(), "downloads");
-  return {
+  const settings = {
     ...DEFAULT_SETTINGS,
     ...saved,
     downloadPath,
@@ -66,6 +70,17 @@ export function loadSettings() {
       saved.maxConcurrentDownloads ?? DEFAULT_SETTINGS.maxConcurrentDownloads,
     ),
   };
+  // 一次性迁移：存量配置若仍是旧默认 1 MB/s（且用户未手动调整过标记），改为不限速
+  if (
+    saved.uploadLimitMigrated !== true &&
+    saved.uploadLimit === LEGACY_DEFAULT_UPLOAD_LIMIT
+  ) {
+    settings.uploadLimit = 0;
+    settings.uploadLimitMigrated = true;
+    console.info("[settings] 上传限速已从旧默认 1 MB/s 迁移为不限速");
+    writeJson(FILE_NAMES.settings, settings);
+  }
+  return settings;
 }
 
 export function saveSettings(settings) {

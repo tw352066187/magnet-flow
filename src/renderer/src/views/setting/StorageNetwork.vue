@@ -32,7 +32,7 @@
       <div>
         <div class="setting_label">上传速率限制</div>
         <div class="setting_desc">
-          限制 P2P 上行带宽占用，设为 0 表示不限速（默认 1 MB/s）
+          限制 P2P 上行带宽占用，设为 0 表示不限速（默认不限速；上传限得越低，下载可能越慢）
         </div>
       </div>
       <a-input-number

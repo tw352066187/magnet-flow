@@ -4,7 +4,7 @@ import { ref } from "vue";
 export const useSettingStore = defineStore("setting", () => {
   const settings = ref({
     downloadPath: "",
-    uploadLimit: 1024 * 1024,
+    uploadLimit: 0,
     downloadLimit: -1,
     listenPort: 4240,
     socksProxy: "",
