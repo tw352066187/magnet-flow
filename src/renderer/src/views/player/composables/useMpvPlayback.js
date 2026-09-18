@@ -13,10 +13,8 @@ import {
   IconBackward,
   IconExclamationCircleFill,
   IconForward,
-  IconMuteFill,
   IconPause,
   IconPlayArrow,
-  IconSoundFill,
 } from "@arco-design/web-vue/es/icon";
 
 export function useMpvPlayback(props, emit) {
@@ -655,7 +653,6 @@ export function useMpvPlayback(props, emit) {
       lastNonMuteVolume = normalized;
     }
     playerEl()?.setVolume(Math.round(normalized * 100));
-    showHud(IconSoundFill, `音量 ${Math.round(normalized * 100)}%`);
     persistVolume();
   }
 
@@ -702,12 +699,10 @@ export function useMpvPlayback(props, emit) {
       isMuted.value = false;
       volume.value = lastNonMuteVolume || DEFAULT_VOLUME;
       playerEl()?.setVolume(Math.round(volume.value * 100));
-      showHud(IconSoundFill, `音量 ${Math.round(volume.value * 100)}%`);
     } else {
       lastNonMuteVolume = volume.value;
       isMuted.value = true;
       playerEl()?.setVolume(0);
-      showHud(IconMuteFill, "静音");
     }
   }
 

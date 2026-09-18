@@ -1,6 +1,5 @@
 <template>
   <article
-    ref="cardRef"
     class="task_card"
     :class="{ is_selected: selected }"
     :data-hash="task.infoHash"
@@ -251,7 +250,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, ref } from "vue";
 import { Message, Modal } from "@arco-design/web-vue";
 import {
   formatBytes,
@@ -262,7 +261,6 @@ import {
 import { openExternal } from "@renderer/utils/player";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
 import { useTorrentStore } from "@renderer/stores/torrent";
-import { bindRubberJelly } from "@renderer/utils/motion";
 
 const props = defineProps({
   task: {
@@ -274,17 +272,6 @@ const props = defineProps({
 const selected = defineModel("selected", {
   type: Boolean,
   default: false,
-});
-
-const cardRef = ref(null);
-let unbindHover = null;
-
-onMounted(() => {
-  unbindHover = bindRubberJelly(cardRef.value, { y: -5, rotate: -1.2 });
-});
-
-onUnmounted(() => {
-  unbindHover?.();
 });
 
 const torrentStore = useTorrentStore();
@@ -429,6 +416,15 @@ async function onRemoveFile(fileIndex) {
 .task_card {
   height: auto;
   align-items: start;
+}
+
+.task_card:hover {
+  border-color: var(--ink-dark);
+  box-shadow: var(--shadow-comic-hover);
+}
+
+.task_card:active {
+  box-shadow: var(--shadow-comic);
 }
 
 .task_card.is_selected {
@@ -643,8 +639,8 @@ async function onRemoveFile(fileIndex) {
 }
 
 .task_btn_secondary:active:not(:disabled) {
-  box-shadow: var(--shadow-comic-press) !important;
-  transition-duration: 0.12s !important;
+  box-shadow: var(--comic-btn-press-shadow) !important;
+  transition-duration: var(--comic-btn-press-duration) !important;
 }
 
 .task_btn_delete {
@@ -673,8 +669,8 @@ async function onRemoveFile(fileIndex) {
 }
 
 .task_btn_delete:active {
-  box-shadow: var(--shadow-comic-press) !important;
-  transition-duration: 0.12s !important;
+  box-shadow: var(--comic-btn-press-shadow) !important;
+  transition-duration: var(--comic-btn-press-duration) !important;
 }
 
 .task_video_count {

@@ -337,7 +337,7 @@ watch(
 }
 
 .carousel_nav_btn:active {
-  box-shadow: var(--shadow-comic-xs);
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .fade_nav-enter-active,

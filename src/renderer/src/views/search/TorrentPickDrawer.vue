@@ -790,33 +790,6 @@ function scrollDrawerToTop() {
   if (!viewport) {
     return;
   }
-  const fab = scrollTopFabRef.value;
-  if (fab && !prefersReducedMotion()) {
-    // 橡皮管皮球弹射蓄力与反冲动效 (Squash & Rocket Spring)
-    const tl = gsap.timeline();
-    tl.to(fab, {
-      scaleX: 1.25,
-      scaleY: 0.75,
-      y: 4,
-      duration: 0.1,
-      ease: "power1.in",
-    })
-      .to(fab, {
-        scaleX: 0.85,
-        scaleY: 1.28,
-        y: -14,
-        duration: 0.18,
-        ease: "power2.out",
-      })
-      .to(fab, {
-        scaleX: 1,
-        scaleY: 1,
-        y: 0,
-        duration: 0.25,
-        ease: "rubberJelly",
-        clearProps: "transform",
-      });
-  }
   scrollElementToTop(viewport);
 }
 

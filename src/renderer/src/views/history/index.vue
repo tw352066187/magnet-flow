@@ -114,34 +114,25 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, onUnmounted, ref } from "vue";
+import { nextTick, onMounted, ref } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { useSettingStore } from "@renderer/stores/setting";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { formatDuration } from "@renderer/utils/format";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
-import { emptyStateIn, playPageEnter, bindRubberJelly } from "@renderer/utils/motion";
+import { emptyStateIn, playPageEnter } from "@renderer/utils/motion";
 
 const settingStore = useSettingStore();
 const torrentStore = useTorrentStore();
 const { addMagnet, goPlay } = usePlayMagnet();
 const pageRef = ref(null);
 const emptyRef = ref(null);
-const cleanups = [];
 
 onMounted(async () => {
   await settingStore.refreshHistory();
   await nextTick();
   playPageEnter(pageRef.value);
   emptyStateIn(emptyRef.value);
-  const cards = document.querySelectorAll(".history_card");
-  cards.forEach((card) => {
-    cleanups.push(bindRubberJelly(card, { y: -5, rotate: -1.2 }));
-  });
-});
-
-onUnmounted(() => {
-  cleanups.forEach((fn) => fn());
 });
 
 function getProgressPercent(item) {
@@ -308,5 +299,15 @@ async function resume(item) {
 .history_resume_btn {
   min-width: 112px;
   font-weight: 800 !important;
+}
+
+.history_card:hover {
+  border-color: var(--ink-dark);
+  box-shadow: var(--shadow-comic-hover);
+  background: #ffffff;
+}
+
+.history_card:active {
+  box-shadow: var(--shadow-comic);
 }
 </style>

@@ -1,5 +1,9 @@
 <template>
-  <section id="search_page_view" ref="pageRef" class="page_view search_page_view">
+  <section
+    id="search_page_view"
+    ref="pageRef"
+    class="page_view search_page_view"
+  >
     <Header />
 
     <div ref="pageBodyRef" class="page_body">
@@ -402,12 +406,10 @@ onDeactivated(() => {
 .load_more_reel_btn:hover:not(:disabled) {
   background: var(--paper-warm);
   box-shadow: var(--shadow-comic);
-  transform: translateY(-3px);
 }
 
 .load_more_reel_btn:active:not(:disabled) {
-  box-shadow: var(--shadow-comic-press);
-  transform: translateY(1px);
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .load_more_reel_btn:disabled {

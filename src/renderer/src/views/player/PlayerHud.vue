@@ -59,9 +59,24 @@ function isActive() {
   return props.hudVisible && !props.buffering && !props.failed;
 }
 
+/** 仅播放 / 暂停使用橡皮管砸入动效，其余 HUD 提示静态显隐 */
+function usePlayPauseMotion() {
+  return props.hudText === "播放" || props.hudText === "暂停";
+}
+
 function showHud() {
   const el = hudRef.value;
   if (!el) {
+    return;
+  }
+  if (!usePlayPauseMotion()) {
+    gsap.set(el, {
+      autoAlpha: 1,
+      scale: 1,
+      rotate: 0,
+      xPercent: -50,
+      yPercent: -50,
+    });
     return;
   }
   if (prefersReducedMotion()) {
@@ -114,6 +129,15 @@ function showHud() {
 function hideHud() {
   const el = hudRef.value;
   if (!el) {
+    return;
+  }
+  if (!usePlayPauseMotion()) {
+    gsap.to(el, {
+      autoAlpha: 0,
+      duration: DUR.fast,
+      xPercent: -50,
+      yPercent: -50,
+    });
     return;
   }
   gsap.to(el, {

@@ -1,5 +1,5 @@
 <template>
-  <div class="magnet_box">
+  <div class="magnet_box input_panel">
     <div class="magnet_input_header">
       <div class="magnet_title_box">
         <icon-link class="magnet_icon" />

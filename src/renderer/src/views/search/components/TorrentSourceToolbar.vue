@@ -187,7 +187,7 @@ const sortOptions = [
 }
 
 .remote_search_btn:active:not(:disabled) {
-  box-shadow: var(--shadow-comic-press);
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .remote_search_btn:disabled {

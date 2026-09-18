@@ -85,6 +85,11 @@
   --transition-fast: 140ms ease;
   --transition-normal: 220ms var(--ease-mechanical);
   --transition-rubber: var(--anim-pop-duration) var(--ease-pop);
+
+  /* 快捷探索标签同款按压 */
+  --comic-btn-press-transform: translateY(1px) scale(0.97);
+  --comic-btn-press-shadow: 0.5px 0.5px 0 var(--shadow-color);
+  --comic-btn-press-duration: 0.12s;
 }
 
 * {
@@ -180,7 +185,7 @@ textarea,
   font-weight: 500;
 }
 
-/* 统一漫画卡片基类 (柔和石墨边框 & 半透明胶片阴影，原地扎实沉静) */
+/* 统一漫画卡片基类 (柔和石墨边框 & 半透明胶片阴影) */
 .magnet_box,
 .task_card,
 .setting_card,
@@ -196,25 +201,47 @@ textarea,
   position: relative;
 }
 
-.magnet_box:hover,
-.task_card:hover,
-.setting_card:hover,
-.history_card:hover {
+/* 大输入面板：不做位移/挤压，避免遮挡下拉层与误触 */
+.magnet_box.input_panel,
+.magnet_box.input_panel:hover,
+.magnet_box.input_panel:active {
+  transform: none !important;
+}
+
+.magnet_box.input_panel:hover {
+  border-color: var(--ink-dark);
+  box-shadow: var(--shadow-comic);
+}
+
+.magnet_box.input_panel:active {
+  box-shadow: var(--shadow-comic);
+}
+
+/* 空状态等 magnet_box 仍可原地加深阴影 */
+.magnet_box:not(.input_panel):hover {
   border-color: var(--ink-dark);
   box-shadow: var(--shadow-comic-hover);
   transform: translateY(-5px) scale(1.008);
 }
 
-.magnet_box:active,
-.task_card:active,
-.setting_card:active,
-.history_card:active {
+.magnet_box:not(.input_panel):active {
   transform: translateY(2.5px) scaleX(1.025) scaleY(0.96);
+  box-shadow: var(--shadow-comic-press);
+}
+
+/* 列表/设置卡片 hover 由 GSAP 果冻绑定；此处仅阴影边框 */
+.setting_card:hover {
+  border-color: var(--ink-dark);
+  box-shadow: var(--shadow-comic-hover);
+}
+
+.setting_card:active {
   box-shadow: var(--shadow-comic-press);
 }
 
 /* 任务列表卡片 */
 .task_card {
+  transform-origin: 50% 100%;
   padding: 16px 20px;
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) 212px;
@@ -431,13 +458,12 @@ textarea,
   color: var(--ink-black);
   border-color: var(--ink-black);
   box-shadow: 2px 2px 0 var(--shadow-color);
-  transform: translateY(-2px);
 }
 
 .control_btn:active {
-  box-shadow: 0 0 0 transparent;
-  transform: translateY(1px);
-  transition-duration: 0.12s;
+  box-shadow: var(--comic-btn-press-shadow);
+  transform: var(--comic-btn-press-transform);
+  transition-duration: var(--comic-btn-press-duration);
 }
 
 .video_controls_container *:focus,
@@ -616,13 +642,12 @@ textarea,
   background: var(--ink-dark) !important;
   border-color: var(--ink-dark) !important;
   box-shadow: 4px 4px 0 var(--shadow-color), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
-  transform: translateY(-3.5px) scaleY(1.04);
 }
 
 .arco-btn-primary:active {
-  box-shadow: 1px 1px 0 var(--shadow-color), inset 0 1px 0 rgba(0, 0, 0, 0.2) !important;
-  transform: translateY(2px) scaleX(1.05) scaleY(0.92);
-  transition-duration: 0.12s !important;
+  box-shadow: var(--comic-btn-press-shadow), inset 0 1px 0 rgba(0, 0, 0, 0.2) !important;
+  transform: var(--comic-btn-press-transform);
+  transition-duration: var(--comic-btn-press-duration) !important;
 }
 
 /* 次要/默认/轮廓按钮（如暂停、从剪贴板粘贴）：
@@ -648,15 +673,74 @@ textarea,
 .arco-btn-outline:hover {
   background: var(--paper-warm) !important;
   box-shadow: var(--shadow-comic) !important;
-  transform: translateY(-3.5px) scaleY(1.04);
 }
 
 .arco-btn-secondary:active,
 .arco-btn-default:active,
 .arco-btn-outline:active {
-  box-shadow: var(--shadow-comic-press) !important;
-  transform: translateY(2px) scaleX(1.05) scaleY(0.92);
-  transition-duration: 0.12s !important;
+  box-shadow: var(--comic-btn-press-shadow) !important;
+  transform: var(--comic-btn-press-transform);
+  transition-duration: var(--comic-btn-press-duration) !important;
+}
+
+/* 悬停不位移，仅按下时有踩扁反馈（降低滑出鼠标概率） */
+.arco-btn:hover {
+  transform: none !important;
+}
+
+/* ==========================================================================
+   复古按钮统一动效（对齐搜索页「快捷探索」标签）
+   ========================================================================== */
+.arco-btn,
+.control_btn,
+.nav_item,
+.quick_tag_btn,
+.vintage_search_btn,
+.pill_btn,
+.load_more_reel_btn,
+.remote_search_btn,
+.carousel_nav_btn,
+.scroll_top_fab,
+.empty_btn {
+  transition:
+    background var(--transition-fast),
+    box-shadow var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--anim-pop-duration) var(--ease-pop),
+    filter var(--transition-fast);
+}
+
+.arco-btn:active:not(:disabled),
+.control_btn:active,
+.nav_item:active,
+.nav_item.router-link-active:active,
+.quick_tag_btn:active,
+.vintage_search_btn:active:not(:disabled),
+.pill_btn:active:not(:disabled),
+.load_more_reel_btn:active:not(:disabled),
+.remote_search_btn:active:not(:disabled),
+.carousel_nav_btn:active,
+.scroll_top_fab:active,
+.arco-btn-status-danger:active:not(:disabled) {
+  transform: var(--comic-btn-press-transform) !important;
+  transition-duration: var(--comic-btn-press-duration) !important;
+}
+
+.remote_search_btn:active:not(:disabled),
+.load_more_reel_btn:active:not(:disabled),
+.carousel_nav_btn:active,
+.pill_btn:active:not(:disabled) {
+  box-shadow: var(--comic-btn-press-shadow);
+}
+
+.scroll_top_fab:hover {
+  transform: none;
+}
+
+.scroll_top_fab:active {
+  box-shadow: none;
+  filter: brightness(0.95);
 }
 
 /* 危险状态按钮（如删除） */
@@ -868,14 +952,12 @@ textarea,
     animation: none !important;
   }
 
-  .magnet_box:hover,
-  .task_card:hover,
+  .magnet_box:not(.input_panel):hover,
   .setting_card:hover,
-  .history_card:hover,
-  .magnet_box:active,
-  .task_card:active,
+  .magnet_box:not(.input_panel):active,
   .setting_card:active,
-  .history_card:active,
+  .magnet_box.input_panel:hover,
+  .magnet_box.input_panel:active,
   .arco-btn-primary:hover,
   .arco-btn-primary:active,
   .arco-btn-secondary:hover,

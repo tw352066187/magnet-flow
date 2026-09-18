@@ -627,33 +627,45 @@ export function punchTicketGrid(cards, seen, getKey, scroller, ctx) {
 }
 
 /**
- * 【果冻橡皮管 Hover & 踩扁按压】(Rubber Jelly Hover & Squash Press)
- * 悬停时：向上拔起 + 纵向拉伸瘦长 + 俏皮侧倾（Squash & Stretch）
- * 点击时：向下踩压 + 横向压扁拉宽（Squash Down）
- * 松手时：强力弹跳弹回
+ * 【果冻 Q 弹 Hover】无倾斜，仅纵向挤压拉伸 + 过冲回弹
  */
 export function bindRubberJelly(el, options = {}) {
   if (!el || prefersReducedMotion()) {
     return () => {}
   }
 
-  const liftY = options.y ?? -6
-  const liftRotate = options.rotate ?? -1.8
-  const liftScaleX = options.scaleX ?? 0.98
-  const liftScaleY = options.scaleY ?? 1.04
+  const liftY = options.y ?? -5
+  const hoverScaleX = options.scaleX ?? 1.04
+  const hoverScaleY = options.scaleY ?? 1.07
+  const useRotate = options.rotate != null && options.rotate !== 0
 
   let activeTween = null
 
+  const hoverVars = () => ({
+    y: liftY,
+    scaleX: hoverScaleX,
+    scaleY: hoverScaleY,
+    ...(useRotate ? { rotate: options.rotate } : { rotate: 0 }),
+  })
+
   const onEnter = () => {
     activeTween?.kill()
-    activeTween = gsap.to(el, {
-      y: liftY,
-      rotate: liftRotate,
-      scaleX: liftScaleX,
-      scaleY: liftScaleY,
-      duration: 0.28,
+    const tl = gsap.timeline({ overwrite: 'auto' })
+    activeTween = tl
+    tl.to(el, {
+      ...hoverVars(),
+      duration: 0.22,
       ease: 'rubberJelly',
-      overwrite: 'auto',
+    }).to(el, {
+      scaleX: 1.02,
+      scaleY: 1.04,
+      duration: 0.14,
+      ease: 'rubberJelly',
+    }).to(el, {
+      scaleX: hoverScaleX,
+      scaleY: hoverScaleY,
+      duration: 0.16,
+      ease: 'rubberJelly',
     })
   }
 
@@ -664,50 +676,20 @@ export function bindRubberJelly(el, options = {}) {
       rotate: 0,
       scaleX: 1,
       scaleY: 1,
-      duration: 0.35,
+      duration: 0.38,
       ease: 'rubberJelly',
       overwrite: 'auto',
       clearProps: 'transform',
     })
   }
 
-  const onDown = () => {
-    activeTween?.kill()
-    activeTween = gsap.to(el, {
-      y: 3.5,
-      rotate: 0,
-      scaleX: 1.06,
-      scaleY: 0.88,
-      duration: 0.12,
-      ease: 'power2.in',
-      overwrite: 'auto',
-    })
-  }
-
-  const onUp = () => {
-    activeTween?.kill()
-    activeTween = gsap.to(el, {
-      y: liftY,
-      rotate: liftRotate,
-      scaleX: liftScaleX,
-      scaleY: liftScaleY,
-      duration: 0.26,
-      ease: 'rubberJelly',
-      overwrite: 'auto',
-    })
-  }
-
   el.addEventListener('mouseenter', onEnter)
   el.addEventListener('mouseleave', onLeave)
-  el.addEventListener('mousedown', onDown)
-  el.addEventListener('mouseup', onUp)
 
   return () => {
     activeTween?.kill()
     el.removeEventListener('mouseenter', onEnter)
     el.removeEventListener('mouseleave', onLeave)
-    el.removeEventListener('mousedown', onDown)
-    el.removeEventListener('mouseup', onUp)
     gsap.set(el, { clearProps: 'transform' })
   }
 }

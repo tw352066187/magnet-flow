@@ -440,12 +440,11 @@ function onRatingFilter(value) {
   border-color: var(--ink-black);
   color: var(--ink-black);
   background: #ffffff;
-  transform: translateY(-2.5px) scale(1.03);
   box-shadow: 1.5px 1.5px 0 var(--shadow-color);
 }
 
 .pill_btn:active:not(:disabled) {
-  transform: translateY(1.5px) scale(0.96);
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .pill_btn.is_active,
@@ -458,7 +457,6 @@ function onRatingFilter(value) {
 }
 
 .pill_btn.is_active:hover {
-  transform: translateY(-2px) scale(1.02);
   box-shadow: var(--shadow-comic-sm);
 }
 

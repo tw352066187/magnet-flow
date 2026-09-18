@@ -1,5 +1,5 @@
 <template>
-  <div ref="cardRef" class="video_overlay_center is_loading">
+  <div class="video_overlay_center is_loading">
     <div class="glow_spinner_wrap">
       <div class="glow_spinner_ring" />
       <div class="glow_spinner_core">
@@ -13,21 +13,11 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref } from "vue";
-import { stampIn } from "@renderer/utils/motion";
-
 defineProps({
   label: {
     type: String,
     default: "加载中",
   },
-});
-
-const cardRef = ref(null);
-
-onMounted(async () => {
-  await nextTick();
-  stampIn(cardRef.value);
 });
 </script>
 

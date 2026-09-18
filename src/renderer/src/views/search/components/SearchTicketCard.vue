@@ -119,12 +119,7 @@ const cardRef = ref(null);
 let unbindHover = null;
 
 onMounted(() => {
-  unbindHover = bindHoverLift(cardRef.value, {
-    y: -8,
-    rotate: -2.8,
-    scaleX: 0.98,
-    scaleY: 1.04,
-  });
+  unbindHover = bindHoverLift(cardRef.value, { y: -6 });
 });
 
 onUnmounted(() => {
@@ -186,6 +181,7 @@ function onImageError(e) {
   overflow: hidden;
   cursor: pointer;
   outline: none;
+  transform-origin: 50% 100%;
   transition:
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     border-color var(--transition-fast);

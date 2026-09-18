@@ -271,7 +271,10 @@ onUnmounted(() => {
   display: flex;
   height: 100%;
   background-color: var(--paper-base);
-  background-image: radial-gradient(rgba(37, 40, 48, 0.04) 1px, transparent 1px);
+  background-image: radial-gradient(
+    rgba(37, 40, 48, 0.04) 1px,
+    transparent 1px
+  );
   background-size: 16px 16px;
   color: var(--text);
 }
@@ -414,7 +417,6 @@ onUnmounted(() => {
   border: var(--border-ink);
   color: var(--ink-black);
   box-shadow: var(--shadow-comic-sm);
-  transform: translateY(-3px) scale(1.02);
 }
 
 .nav_item.router-link-active {
@@ -426,14 +428,11 @@ onUnmounted(() => {
 
 .nav_item.router-link-active:hover {
   box-shadow: var(--shadow-comic);
-  transform: translateY(-3px) scale(1.02);
 }
 
 .nav_item.router-link-active:active,
 .nav_item:active {
-  box-shadow: var(--shadow-comic-press);
-  transform: translateY(2px) scaleX(1.04) scaleY(0.94);
-  transition-duration: 0.12s;
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .side_footer {

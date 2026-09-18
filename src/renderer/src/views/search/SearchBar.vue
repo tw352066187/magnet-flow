@@ -1,5 +1,5 @@
 <template>
-  <div class="search_bar magnet_box">
+  <div class="search_bar magnet_box input_panel">
     <!-- 复古卡片头部：标题与快捷探索标签 -->
     <div class="search_bar_header">
       <div class="search_title_box">
@@ -446,6 +446,11 @@ defineExpose({
   gap: 14px;
 }
 
+.search_bar.input_panel {
+  overflow: visible;
+  z-index: 20;
+}
+
 /* 顶部标题与快捷推荐 */
 .search_bar_header {
   display: flex;
@@ -508,21 +513,15 @@ defineExpose({
   border-radius: var(--radius-sm);
   cursor: pointer;
   box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
-  transition:
-    background var(--transition-fast),
-    box-shadow var(--transition-fast),
-    transform var(--anim-pop-duration) var(--ease-pop);
 }
 
 .quick_tag_btn:hover {
   background: var(--paper-warm);
-  transform: translateY(-3px) scale(1.04);
   box-shadow: 2.5px 2.5px 0 var(--shadow-color);
 }
 
 .quick_tag_btn:active {
-  transform: translateY(1.5px) scale(0.96);
-  box-shadow: 0.5px 0.5px 0 var(--shadow-color);
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .clear_tag_btn {
@@ -763,13 +762,11 @@ defineExpose({
 }
 
 .vintage_search_btn:hover:not(:disabled) {
-  transform: translateY(-4px) scaleY(1.05);
   box-shadow: var(--shadow-comic-lg);
 }
 
 .vintage_search_btn:active:not(:disabled) {
-  transform: translateY(2px) scaleX(1.06) scaleY(0.92);
-  box-shadow: var(--shadow-comic-press);
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .vintage_search_btn:disabled {
@@ -783,7 +780,7 @@ defineExpose({
   top: calc(100% + 8px);
   left: 0;
   right: 140px;
-  z-index: 50;
+  z-index: 120;
   margin: 0;
   padding: 8px;
   list-style: none;
