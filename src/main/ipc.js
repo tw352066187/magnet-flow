@@ -31,6 +31,7 @@ import {
   saveTasks,
   loadHistory,
   saveHistory,
+  clampPlayerVolume,
 } from "./store.js";
 import { detectPlayers, openExternalPlayer } from "./player/external.js";
 import { closePlayerWindow, openPlayerWindow } from "./player-window.js";
@@ -55,6 +56,10 @@ function normalizeHistoryItem(item) {
     currentTime: Math.max(0, Number(item.currentTime) || 0),
     duration: Math.max(0, Number(item.duration) || 0),
   };
+  const updatedAt = Number(item.updatedAt);
+  if (Number.isFinite(updatedAt) && updatedAt > 0) {
+    next.updatedAt = updatedAt;
+  }
   if (item?.subtitleManual != null) {
     next.subtitleManual = Boolean(item.subtitleManual);
   }
@@ -290,6 +295,9 @@ export function registerIpc(ipcMain) {
         10,
         Math.max(1, Math.round(Number(next.maxConcurrentDownloads) || 3)),
       );
+    }
+    if (patch.playerVolume != null) {
+      next.playerVolume = clampPlayerVolume(patch.playerVolume);
     }
     settings = next;
     saveSettings(settings);

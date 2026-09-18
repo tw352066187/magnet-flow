@@ -48,15 +48,27 @@
             </div>
 
             <div class="task_meta_grid">
-              <div class="task_meta_item">
-                <icon-play-circle />
-                <span
-                  >进度: {{ formatDuration(item.currentTime) }} /
-                  {{ formatDuration(item.duration) }}</span
-                >
+              <div class="task_meta_left">
+                <div class="task_meta_item">
+                  <icon-play-circle />
+                  <span
+                    >进度: {{ formatDuration(item.currentTime) }} /
+                    {{ formatDuration(item.duration) }}</span
+                  >
+                </div>
+                <div class="task_meta_item history_percent">
+                  <span
+                    >{{ (getProgressPercent(item) * 100).toFixed(0) }}%</span
+                  >
+                </div>
               </div>
-              <div class="task_meta_item history_percent">
-                <span>{{ (getProgressPercent(item) * 100).toFixed(0) }}%</span>
+              <div
+                v-if="item.updatedAt"
+                class="task_meta_item history_time"
+                :title="formatHistoryExactTime(item.updatedAt)"
+              >
+                <icon-clock-circle />
+                <span>{{ formatHistoryTime(item.updatedAt) }}</span>
               </div>
             </div>
           </div>
@@ -124,6 +136,58 @@ function getProgressPercent(item) {
   return Math.min(1, Math.max(0, (item.currentTime || 0) / item.duration));
 }
 
+function padTime(value) {
+  return String(value).padStart(2, "0");
+}
+
+function formatClock(date) {
+  return `${padTime(date.getHours())}:${padTime(date.getMinutes())}`;
+}
+
+function formatHistoryExactTime(timestamp) {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return `${date.getFullYear()}-${padTime(date.getMonth() + 1)}-${padTime(date.getDate())} ${formatClock(date)}`;
+}
+
+function formatHistoryTime(timestamp) {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  const now = Date.now();
+  const diff = now - date.getTime();
+  const minute = 60 * 1000;
+  const hour = 60 * minute;
+
+  if (diff < minute) {
+    return "刚刚";
+  }
+  if (diff < hour) {
+    return `${Math.floor(diff / minute)}分钟前`;
+  }
+
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const startOfThatDay = new Date(date);
+  startOfThatDay.setHours(0, 0, 0, 0);
+  const dayDiff = Math.round((startOfToday - startOfThatDay) / (24 * hour));
+
+  if (dayDiff === 0) {
+    return `今天 ${formatClock(date)}`;
+  }
+  if (dayDiff === 1) {
+    return `昨天 ${formatClock(date)}`;
+  }
+  if (date.getFullYear() === startOfToday.getFullYear()) {
+    return `${padTime(date.getMonth() + 1)}-${padTime(date.getDate())} ${formatClock(date)}`;
+  }
+  return formatHistoryExactTime(timestamp);
+}
+
 async function handleClearHistory() {
   await settingStore.clearHistory();
   Message.success("已清空播放历史");
@@ -172,17 +236,32 @@ async function resume(item) {
 .task_meta_grid {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 14px;
   color: var(--ink-medium);
   font-size: 13px;
   font-weight: 600;
-  flex-wrap: wrap;
+  width: 100%;
+}
+
+.task_meta_left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
 }
 
 .task_meta_item {
   display: flex;
   align-items: center;
   gap: 5px;
+}
+
+.history_time {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--ink-medium);
+  font-variant-numeric: tabular-nums;
 }
 
 .history_header {
