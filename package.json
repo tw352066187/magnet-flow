@@ -1,6 +1,6 @@
 {
   "name": "magnet-flow",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "磁力链接视频播放器",
   "main": "./out/main/index.js",
   "type": "module",
