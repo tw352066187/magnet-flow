@@ -48,9 +48,36 @@
 
       <SearchSectionHead />
 
+      <!-- 主浏览网格：热门/榜单/题材/最新/搜索共用，进出合集馆时冻结保留 -->
       <SearchResultGrid
-        :items="searchStore.visibleItems"
-        :loading="searchStore.gridLoading"
+        v-show="
+          searchStore.mode !== 'collections' &&
+          searchStore.mode !== 'collection'
+        "
+        :items="mainGridItems"
+        :loading="mainGridLoading"
+        :empty-text="emptyText"
+        @select="onSelectCard"
+        @reset="searchStore.backToPopular()"
+      />
+
+      <!-- 合集馆网格：首次进入时挂载，之后常驻，进详情仅隐藏，返回零重建 -->
+      <SearchResultGrid
+        v-if="collectionsGridMounted"
+        v-show="searchStore.mode === 'collections'"
+        :items="searchStore.collectionItems"
+        :loading="searchStore.loadingCollections"
+        :empty-text="emptyText"
+        @select="onSelectCard"
+        @reset="searchStore.backToPopular()"
+      />
+
+      <!-- 合集详情网格：常驻，与馆网格只做 v-show 翻转 -->
+      <SearchResultGrid
+        v-if="collectionGridMounted"
+        v-show="searchStore.mode === 'collection'"
+        :items="searchStore.collectionTitles"
+        :loading="searchStore.loadingCollection"
         :empty-text="emptyText"
         @select="onSelectCard"
         @reset="searchStore.backToPopular()"
@@ -98,6 +125,7 @@
 <script setup>
 import {
   computed,
+  nextTick,
   onActivated,
   onDeactivated,
   onMounted,
@@ -273,16 +301,56 @@ function restoreScroll() {
   });
 }
 
+// 三网格常驻：馆/详情网格首次进入时挂载后不再卸载，切换只翻 v-show；
+// 主网格在馆家族模式下冻结输入，避免隐藏时被误触更新。
+const collectionsGridMounted = ref(searchStore.mode === "collections");
+const collectionGridMounted = ref(searchStore.mode === "collection");
+const mainGridItems = ref([]);
+const mainGridLoading = ref(false);
+
+watch(
+  () => [searchStore.mode, searchStore.visibleItems, searchStore.gridLoading],
+  ([mode, items, loading]) => {
+    if (mode === "collections") {
+      collectionsGridMounted.value = true;
+      return;
+    }
+    if (mode === "collection") {
+      collectionGridMounted.value = true;
+      return;
+    }
+    mainGridItems.value = items;
+    mainGridLoading.value = loading;
+  },
+  { immediate: true },
+);
+
+// 合集馆滚动记忆：进详情前记住位置，返回时恢复（馆列表有缓存不重载）
+const collectionsScrollTop = ref(0);
+
 watch(
   () => searchStore.mode,
-  (mode, prev) => {
-    if (
-      pageBodyRef.value &&
-      (mode === "collection" ||
-        (mode === "collections" && prev === "collection"))
-    ) {
+  async (mode, prev) => {
+    if (!pageBodyRef.value) {
+      return;
+    }
+    if (mode === "collection") {
+      if (prev === "collections") {
+        collectionsScrollTop.value = pageBodyRef.value.scrollTop;
+      }
       pageBodyRef.value.scrollTop = 0;
       searchStore.scrollTop = 0;
+      return;
+    }
+    if (mode === "collections" && prev === "collection") {
+      await nextTick();
+      const target = collectionsScrollTop.value || 0;
+      requestAnimationFrame(() => {
+        if (pageBodyRef.value) {
+          pageBodyRef.value.scrollTop = target;
+        }
+        searchStore.scrollTop = target;
+      });
     }
   },
 );
