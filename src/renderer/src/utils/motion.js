@@ -722,7 +722,7 @@ export function bindTicketCardHover(el, options = {}) {
     return () => {};
   }
 
-  const peak = options.peak ?? 1.2;
+  const peak = options.peak ?? 1.15;
   const rest = options.rest ?? 1.05;
   let activeTween = null;
 
