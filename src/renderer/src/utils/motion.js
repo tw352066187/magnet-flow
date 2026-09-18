@@ -304,6 +304,74 @@ export function ticketPunch(targets, vars = {}) {
   return tl;
 }
 
+/**
+ * 【胶卷横向滑入】(Film Strip Slide In)
+ * 给横向滚动行用：卡片从右侧连珠滑入，轻微旋转后橡皮筋定住。
+ * 纵向位移为 0，不会被横向滚动容器的 overflow-y 裁剪。
+ */
+export function slideRowIn(targets, vars = {}) {
+  const els = toArray(targets);
+  if (!els.length) {
+    return null;
+  }
+  if (prefersReducedMotion()) {
+    return fadeOnly(els, vars);
+  }
+
+  const { delay = 0, stagger = 0.06, onComplete } = vars;
+  const tl = gsap.timeline({ delay, onComplete });
+
+  els.forEach((el, i) => {
+    const pos = i * stagger;
+    gsap.set(el, {
+      opacity: 0,
+      x: 64,
+      rotate: 4,
+      scale: 0.9,
+      transformOrigin: "50% 50%",
+      willChange: "transform,opacity",
+    });
+
+    tl.to(
+      el,
+      {
+        opacity: 1,
+        x: -8,
+        rotate: -1.5,
+        scale: 1.02,
+        duration: 0.26,
+        ease: "power2.out",
+      },
+      pos,
+    )
+      .to(
+        el,
+        {
+          x: 3,
+          rotate: 0.6,
+          scale: 0.99,
+          duration: 0.12,
+          ease: "power1.inOut",
+        },
+        pos + 0.26,
+      )
+      .to(
+        el,
+        {
+          x: 0,
+          rotate: 0,
+          scale: 1,
+          duration: 0.18,
+          ease: "rubberJelly",
+          clearProps: "transform,will-change",
+        },
+        pos + 0.38,
+      );
+  });
+
+  return tl;
+}
+
 /** 钟摆左右晃动 (Pendulum Wobble) */
 export function wobble(targets, vars = {}) {
   const els = toArray(targets);
@@ -372,7 +440,7 @@ export function playPageEnter(root) {
 /**
  * 【选源抽屉：票根翻飞】(Ticket Fling v2)
  * 顶部轻量淡入定场（顶栏 / Hero 整块 / 工具栏只做位移+透明度），
- * 资源卡片统一 ticketPunch 错落翻飞：季海报 / 合集包 / 分集卡 / 画质组按 DOM 顺序连珠弹出。
+ * 资源卡片统一 ticketPunch 错落翻飞：合集包 / 分集卡 / 画质组按 DOM 顺序连珠弹出。
  * 与抽屉滑入同步播放，不再延迟等待。
  */
 export function playDrawerEnter(viewport, options = {}) {
@@ -401,9 +469,8 @@ export function playDrawerEnter(viewport, options = {}) {
     ".episodes_section_head, .movie_section_head",
   );
   // 按 DOM 顺序收集票根卡，统一翻飞
-  const flingCards = [
-    ...viewport.querySelectorAll(".season_poster_card"),
-  ].slice(0, 8);
+  // 季海报不在此列：横向滚动行由 SeasonCarousel 用 slideRowIn 自治（数据后到，纵向翻飞还会被裁剪）
+  const flingCards = [];
   const packCard = main?.querySelector(".season_pack_card");
   if (packCard) {
     flingCards.push(packCard);

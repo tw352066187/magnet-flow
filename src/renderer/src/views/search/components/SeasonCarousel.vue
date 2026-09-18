@@ -90,6 +90,7 @@
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { slideRowIn } from "@renderer/utils/motion";
 
 const props = defineProps({
   seasons: {
@@ -114,6 +115,7 @@ const canScrollRight = ref(false);
 let seasonsResizeObserver = null;
 let isWheelThrottled = false;
 let wheelTimer = null;
+const playedSeasonEnter = ref(false);
 
 function updateScrollButtonsState() {
   const el = seasonsTrackRef.value;
@@ -255,6 +257,22 @@ watch(
   () => {
     scrollToActiveSeason();
   },
+);
+
+// 季数据多为异步后到：首次到达时播一次横向滑入，之后切季不再重播
+watch(
+  () => props.seasons.length,
+  async (len) => {
+    if (!len || playedSeasonEnter.value) {
+      return;
+    }
+    playedSeasonEnter.value = true;
+    await nextTick();
+    slideRowIn(seasonsTrackRef.value?.querySelectorAll(".season_poster_card"), {
+      stagger: 0.06,
+    });
+  },
+  { immediate: true },
 );
 </script>
 
