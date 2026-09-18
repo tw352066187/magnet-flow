@@ -1,10 +1,5 @@
 <template>
-  <div
-    v-if="mounted"
-    ref="splashRef"
-    class="startup_splash"
-    aria-hidden="true"
-  >
+  <div v-if="mounted" ref="splashRef" class="startup_splash" aria-hidden="true">
     <div ref="frameRef" class="startup_splash_frame">
       <img
         class="startup_splash_poster"
@@ -19,7 +14,7 @@
 <script setup>
 import { nextTick, onMounted, onUnmounted, ref } from "vue";
 import posterUrl from "@renderer/assets/splash-poster.png";
-import { DUR, gsap, prefersReducedMotion, stampIn } from "@renderer/utils/motion";
+import { DUR, gsap, prefersReducedMotion } from "@renderer/utils/motion";
 
 const props = defineProps({
   durationMs: {
@@ -38,14 +33,6 @@ onMounted(async () => {
   await nextTick();
   const splash = splashRef.value;
   const frame = frameRef.value;
-
-  if (frame && !prefersReducedMotion()) {
-    try {
-      stampIn(frame, { duration: 0.52 });
-    } catch (err) {
-      console.warn("[splash] stampIn fallback", err);
-    }
-  }
 
   // 终极安全超时保底，防止极端情况下启动遮罩永久停留在界面上
   safetyTimer = setTimeout(() => {

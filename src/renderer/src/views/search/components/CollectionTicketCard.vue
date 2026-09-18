@@ -75,7 +75,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { posterLetter } from "../helpers/mediaDisplay";
-import { bindHoverLift } from "@renderer/utils/motion";
+import { bindTicketCardHover } from "@renderer/utils/motion";
 
 const props = defineProps({
   item: {
@@ -90,7 +90,7 @@ const cardRef = ref(null);
 let unbindHover = null;
 
 onMounted(() => {
-  unbindHover = bindHoverLift(cardRef.value, { y: -6 });
+  unbindHover = bindTicketCardHover(cardRef.value);
 });
 
 onUnmounted(() => {
@@ -135,7 +135,7 @@ function onImageError(e) {
   overflow: hidden;
   cursor: pointer;
   outline: none;
-  transform-origin: 50% 100%;
+  transform-origin: 50% 50%;
   transition:
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     border-color var(--transition-fast);

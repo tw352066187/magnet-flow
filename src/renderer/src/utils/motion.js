@@ -1,9 +1,9 @@
-import { gsap } from 'gsap'
-import { CustomEase } from 'gsap/CustomEase'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { ScrollToPlugin } from 'gsap/ScrollToPlugin'
+import { gsap } from "gsap";
+import { CustomEase } from "gsap/CustomEase";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 
-export { gsap, ScrollTrigger }
+export { gsap, ScrollTrigger };
 
 /** 1930s 橡皮管弹性卡通物理节奏 (Rubber Hose Animation Durations) */
 export const DUR = {
@@ -14,72 +14,81 @@ export const DUR = {
   bounce: 0.58,
   page: 0.55,
   scroll: 0.65,
-}
+};
 
-const FIRST_TICKET_COUNT = 8
+const FIRST_TICKET_COUNT = 8;
 
-let registered = false
-let reducedQuery = null
+let registered = false;
+let reducedQuery = null;
 
 export function prefersReducedMotion() {
-  if (typeof window === 'undefined') {
-    return false
+  if (typeof window === "undefined") {
+    return false;
   }
   if (!reducedQuery) {
-    reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    reducedQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   }
-  return reducedQuery.matches
+  return reducedQuery.matches;
 }
 
 export function registerMotion() {
   if (registered) {
-    return
+    return;
   }
-  gsap.registerPlugin(CustomEase, ScrollTrigger, ScrollToPlugin)
+  gsap.registerPlugin(CustomEase, ScrollTrigger, ScrollToPlugin);
 
   // 1930s 橡皮管弹性卡通特调曲线 (Squash, Stretch, & Jelly Overshoot)
   try {
     // rubberJelly: 强力果冻回弹过冲
-    CustomEase.create('rubberJelly', 'M0,0 C0.15,0.7 0.28,1.45 0.5,0.88 0.72,1.08 0.88,0.98 1,1')
+    CustomEase.create(
+      "rubberJelly",
+      "M0,0 C0.15,0.7 0.28,1.45 0.5,0.88 0.72,1.08 0.88,0.98 1,1",
+    );
     // squashBounce: 落地挤压-反弹
-    CustomEase.create('squashBounce', 'M0,0 C0.1,0.85 0.2,1.3 0.42,0.92 0.65,1.05 0.85,0.99 1,1')
+    CustomEase.create(
+      "squashBounce",
+      "M0,0 C0.1,0.85 0.2,1.3 0.42,0.92 0.65,1.05 0.85,0.99 1,1",
+    );
     // stampSlam: 沉重印章砸下震动
-    CustomEase.create('stampSlam', 'M0,0 C0.2,1.38 0.35,1.12 0.48,0.94 0.66,1.06 0.85,0.98 1,1')
+    CustomEase.create(
+      "stampSlam",
+      "M0,0 C0.2,1.38 0.35,1.12 0.48,0.94 0.66,1.06 0.85,0.98 1,1",
+    );
     // mechanical: 机械顺滑
-    CustomEase.create('mechanical', 'M0,0 C0.2,0.8 0.2,1 1,1')
+    CustomEase.create("mechanical", "M0,0 C0.2,0.8 0.2,1 1,1");
   } catch (err) {
-    console.warn('[motion] CustomEase registration fallback', err)
+    console.warn("[motion] CustomEase registration fallback", err);
   }
 
   gsap.defaults({
-    ease: 'rubberJelly',
+    ease: "rubberJelly",
     duration: DUR.normal,
-  })
-  gsap.config({ nullTargetWarn: false })
-  registered = true
+  });
+  gsap.config({ nullTargetWarn: false });
+  registered = true;
 }
 
 // 模块加载时预先注册，确保第一时间就绪
 try {
-  registerMotion()
+  registerMotion();
 } catch {
   // 静默兜底
 }
 
 function toArray(targets) {
   if (!targets) {
-    return []
+    return [];
   }
-  return gsap.utils.toArray(targets).filter(Boolean)
+  return gsap.utils.toArray(targets).filter(Boolean);
 }
 
 function fadeOnly(targets, vars = {}) {
   return gsap.from(targets, {
     opacity: 0,
     duration: DUR.fast,
-    ease: 'none',
+    ease: "none",
     ...vars,
-  })
+  });
 }
 
 /**
@@ -87,19 +96,19 @@ function fadeOnly(targets, vars = {}) {
  * 动作过程：空中拉长下落 -> 落地瞬间拍扁拉宽 -> 弹簧反弹微拉长 -> 稳重落回
  */
 export function squashDrop(targets, vars = {}) {
-  const els = toArray(targets)
+  const els = toArray(targets);
   if (!els.length) {
-    return null
+    return null;
   }
   if (prefersReducedMotion()) {
-    return fadeOnly(els, vars)
+    return fadeOnly(els, vars);
   }
 
-  const { delay = 0, stagger = 0.08, onComplete } = vars
-  const tl = gsap.timeline({ delay, onComplete })
+  const { delay = 0, stagger = 0.08, onComplete } = vars;
+  const tl = gsap.timeline({ delay, onComplete });
 
   els.forEach((el, i) => {
-    const elDelay = i * stagger
+    const elDelay = i * stagger;
     // 初始状态：高空下落、竖向拉长、微侧倾斜
     gsap.set(el, {
       opacity: 0,
@@ -107,8 +116,8 @@ export function squashDrop(targets, vars = {}) {
       scaleX: 0.86,
       scaleY: 1.22,
       rotate: i % 2 === 0 ? -3.5 : 3.5,
-      transformOrigin: '50% 100%',
-    })
+      transformOrigin: "50% 100%",
+    });
 
     tl.to(
       el,
@@ -119,7 +128,7 @@ export function squashDrop(targets, vars = {}) {
         scaleY: 0.82,
         rotate: 0,
         duration: 0.28,
-        ease: 'power2.in',
+        ease: "power2.in",
       },
       elDelay,
     )
@@ -131,7 +140,7 @@ export function squashDrop(targets, vars = {}) {
           scaleX: 0.94,
           scaleY: 1.08,
           duration: 0.16,
-          ease: 'power1.out',
+          ease: "power1.out",
         },
         elDelay + 0.28,
       )
@@ -143,14 +152,14 @@ export function squashDrop(targets, vars = {}) {
           scaleX: 1,
           scaleY: 1,
           duration: 0.22,
-          ease: 'rubberJelly',
-          clearProps: 'transform',
+          ease: "rubberJelly",
+          clearProps: "transform",
         },
         elDelay + 0.44,
-      )
-  })
+      );
+  });
 
-  return tl
+  return tl;
 }
 
 /**
@@ -158,26 +167,26 @@ export function squashDrop(targets, vars = {}) {
  * 类似橡皮大印章从空中猛砸向纸面，伴随弹性震颤定格
  */
 export function stampIn(targets, vars = {}) {
-  const els = toArray(targets)
+  const els = toArray(targets);
   if (!els.length) {
-    return null
+    return null;
   }
   if (prefersReducedMotion()) {
-    return fadeOnly(els, vars)
+    return fadeOnly(els, vars);
   }
 
-  const { delay = 0, stagger = 0.06, onComplete } = vars
-  const tl = gsap.timeline({ delay, onComplete })
+  const { delay = 0, stagger = 0.06, onComplete } = vars;
+  const tl = gsap.timeline({ delay, onComplete });
 
   els.forEach((el, i) => {
-    const elDelay = i * stagger
+    const elDelay = i * stagger;
     gsap.set(el, {
       opacity: 0,
       scale: 1.55,
       rotate: -15,
       y: -35,
-      transformOrigin: '50% 50%',
-    })
+      transformOrigin: "50% 50%",
+    });
 
     tl.to(
       el,
@@ -187,7 +196,7 @@ export function stampIn(targets, vars = {}) {
         rotate: 2.5,
         y: 3,
         duration: 0.24,
-        ease: 'power3.in',
+        ease: "power3.in",
       },
       elDelay,
     )
@@ -198,7 +207,7 @@ export function stampIn(targets, vars = {}) {
           rotate: -1.2,
           y: -2,
           duration: 0.14,
-          ease: 'power1.out',
+          ease: "power1.out",
         },
         elDelay + 0.24,
       )
@@ -209,19 +218,19 @@ export function stampIn(targets, vars = {}) {
           rotate: 0,
           y: 0,
           duration: 0.18,
-          ease: 'rubberJelly',
-          clearProps: 'transform',
+          ease: "rubberJelly",
+          clearProps: "transform",
         },
         elDelay + 0.38,
-      )
-  })
+      );
+  });
 
-  return tl
+  return tl;
 }
 
 /** 画纸落台：复用 squashDrop 的轻量版，带更温润但清晰的弹跳 */
 export function paperDrop(targets, vars = {}) {
-  return squashDrop(targets, { stagger: 0.07, ...vars })
+  return squashDrop(targets, { stagger: 0.07, ...vars });
 }
 
 /**
@@ -229,28 +238,28 @@ export function paperDrop(targets, vars = {}) {
  * 票根仿佛从老式放映机齿轮中啪啪弹出，错落翻飞落地立正
  */
 export function ticketPunch(targets, vars = {}) {
-  const els = toArray(targets)
+  const els = toArray(targets);
   if (!els.length) {
-    return null
+    return null;
   }
   if (prefersReducedMotion()) {
-    return fadeOnly(els, vars)
+    return fadeOnly(els, vars);
   }
 
-  const { delay = 0, stagger = 0.05, onComplete } = vars
-  const tl = gsap.timeline({ delay, onComplete })
+  const { delay = 0, stagger = 0.05, onComplete } = vars;
+  const tl = gsap.timeline({ delay, onComplete });
 
   els.forEach((el, i) => {
-    const elDelay = i * stagger
-    const randomRot = ((i % 5) - 2) * 3.5 // -7deg 到 +7deg 的错落角度
+    const elDelay = i * stagger;
+    const randomRot = ((i % 5) - 2) * 3.5; // -7deg 到 +7deg 的错落角度
 
     gsap.set(el, {
       opacity: 0,
       y: 60,
       scale: 0.76,
       rotate: randomRot,
-      transformOrigin: '50% 90%',
-    })
+      transformOrigin: "50% 90%",
+    });
 
     tl.to(
       el,
@@ -260,7 +269,7 @@ export function ticketPunch(targets, vars = {}) {
         scale: 1.05,
         rotate: -randomRot * 0.4,
         duration: 0.26,
-        ease: 'power2.out',
+        ease: "power2.out",
       },
       elDelay,
     )
@@ -271,7 +280,7 @@ export function ticketPunch(targets, vars = {}) {
           scale: 0.98,
           rotate: randomRot * 0.15,
           duration: 0.14,
-          ease: 'power1.inOut',
+          ease: "power1.inOut",
         },
         elDelay + 0.26,
       )
@@ -282,14 +291,14 @@ export function ticketPunch(targets, vars = {}) {
           scale: 1,
           rotate: 0,
           duration: 0.18,
-          ease: 'rubberJelly',
-          clearProps: 'transform',
+          ease: "rubberJelly",
+          clearProps: "transform",
         },
         elDelay + 0.4,
-      )
-  })
+      );
+  });
 
-  return tl
+  return tl;
 }
 
 /**
@@ -297,12 +306,12 @@ export function ticketPunch(targets, vars = {}) {
  * 像弹簧气泡般瞬间膨胀过冲后收紧
  */
 export function rubberPop(targets, vars = {}) {
-  const els = toArray(targets)
+  const els = toArray(targets);
   if (!els.length) {
-    return null
+    return null;
   }
   if (prefersReducedMotion()) {
-    return fadeOnly(els, vars)
+    return fadeOnly(els, vars);
   }
 
   return gsap.fromTo(
@@ -311,34 +320,39 @@ export function rubberPop(targets, vars = {}) {
       opacity: 0,
       scale: 0.2,
       rotate: -18,
-      transformOrigin: '50% 50%',
+      transformOrigin: "50% 50%",
     },
     {
       opacity: 1,
       scale: 1,
       rotate: 0,
       duration: DUR.bounce,
-      ease: 'rubberJelly',
+      ease: "rubberJelly",
       stagger: vars.stagger ?? 0.05,
-      clearProps: 'transform',
+      clearProps: "transform",
       ...vars,
     },
-  )
+  );
 }
 
 /** 钟摆左右晃动 (Pendulum Wobble) */
 export function wobble(targets, vars = {}) {
-  const els = toArray(targets)
+  const els = toArray(targets);
   if (!els.length || prefersReducedMotion()) {
-    return null
+    return null;
   }
-  const tl = gsap.timeline({ ...vars })
-  tl.to(els, { rotate: -12, duration: 0.12, ease: 'power1.out' })
-    .to(els, { rotate: 9, duration: 0.14, ease: 'power1.inOut' })
-    .to(els, { rotate: -5, duration: 0.14, ease: 'power1.inOut' })
-    .to(els, { rotate: 2, duration: 0.12, ease: 'power1.inOut' })
-    .to(els, { rotate: 0, duration: 0.14, ease: 'rubberJelly', clearProps: 'transform' })
-  return tl
+  const tl = gsap.timeline({ ...vars });
+  tl.to(els, { rotate: -12, duration: 0.12, ease: "power1.out" })
+    .to(els, { rotate: 9, duration: 0.14, ease: "power1.inOut" })
+    .to(els, { rotate: -5, duration: 0.14, ease: "power1.inOut" })
+    .to(els, { rotate: 2, duration: 0.12, ease: "power1.inOut" })
+    .to(els, {
+      rotate: 0,
+      duration: 0.14,
+      ease: "rubberJelly",
+      clearProps: "transform",
+    });
+  return tl;
 }
 
 /**
@@ -347,19 +361,19 @@ export function wobble(targets, vars = {}) {
  */
 export function playPageEnter(root) {
   if (!root) {
-    return
+    return;
   }
   if (prefersReducedMotion()) {
-    fadeOnly(root)
-    return
+    fadeOnly(root);
+    return;
   }
 
-  const header = root.querySelector('.page_header')
-  const enters = [...root.querySelectorAll('.motion_enter')].filter(
-    (el) => !el.classList.contains('empty_state'),
-  )
+  const header = root.querySelector(".page_header");
+  const enters = [...root.querySelectorAll(".motion_enter")].filter(
+    (el) => !el.classList.contains("empty_state"),
+  );
 
-  const tl = gsap.timeline()
+  const tl = gsap.timeline();
 
   if (header) {
     tl.from(
@@ -370,18 +384,18 @@ export function playPageEnter(root) {
         scaleY: 1.15,
         scaleX: 0.95,
         duration: 0.35,
-        ease: 'rubberJelly',
-        clearProps: 'transform',
+        ease: "rubberJelly",
+        clearProps: "transform",
       },
       0,
-    )
+    );
   }
 
   if (enters.length) {
     squashDrop(enters, {
       stagger: 0.08,
       delay: 0.08,
-    })
+    });
   }
 }
 
@@ -391,21 +405,21 @@ export function playPageEnter(root) {
  */
 export function emptyStateIn(root) {
   if (!root) {
-    return null
+    return null;
   }
   if (prefersReducedMotion()) {
-    return fadeOnly(root)
+    return fadeOnly(root);
   }
 
-  const tape = root.querySelector('.empty_tape')
-  const icon = root.querySelector('.empty_icon_box')
-  const title = root.querySelector('.empty_title')
-  const desc = root.querySelector('.empty_desc')
+  const tape = root.querySelector(".empty_tape");
+  const icon = root.querySelector(".empty_icon_box");
+  const title = root.querySelector(".empty_title");
+  const desc = root.querySelector(".empty_desc");
   const actions = root.querySelectorAll(
-    '.empty_actions .empty_btn, .empty_actions .arco-btn',
-  )
+    ".empty_actions .empty_btn, .empty_actions .arco-btn",
+  );
 
-  const tl = gsap.timeline()
+  const tl = gsap.timeline();
 
   // 容器本身先从地面弹起
   tl.from(
@@ -416,11 +430,11 @@ export function emptyStateIn(root) {
       scaleX: 0.92,
       scaleY: 1.08,
       duration: 0.35,
-      ease: 'rubberJelly',
-      clearProps: 'transform',
+      ease: "rubberJelly",
+      clearProps: "transform",
     },
     0,
-  )
+  );
 
   // 胶带猛力斜向拍击贴合
   if (tape) {
@@ -438,11 +452,11 @@ export function emptyStateIn(root) {
         rotate: 1.2,
         scale: 1,
         duration: 0.32,
-        ease: 'stampSlam',
-        clearProps: 'transform',
+        ease: "stampSlam",
+        clearProps: "transform",
       },
       0.08,
-    )
+    );
   }
 
   // 图标盒像弹簧人偶一样夸张三段弹跳 + 剧烈摇晃
@@ -461,7 +475,7 @@ export function emptyStateIn(root) {
         rotate: 12,
         y: 4,
         duration: 0.26,
-        ease: 'power2.out',
+        ease: "power2.out",
       },
       0.12,
     )
@@ -472,7 +486,7 @@ export function emptyStateIn(root) {
           rotate: -6,
           y: -4,
           duration: 0.16,
-          ease: 'power1.inOut',
+          ease: "power1.inOut",
         },
         0.38,
       )
@@ -483,11 +497,11 @@ export function emptyStateIn(root) {
           rotate: -3,
           y: 0,
           duration: 0.24,
-          ease: 'rubberJelly',
-          clearProps: 'transform',
+          ease: "rubberJelly",
+          clearProps: "transform",
         },
         0.54,
-      )
+      );
   }
 
   if (title) {
@@ -498,10 +512,10 @@ export function emptyStateIn(root) {
         y: 14,
         scale: 0.94,
         duration: 0.22,
-        ease: 'rubberJelly',
+        ease: "rubberJelly",
       },
       0.28,
-    )
+    );
   }
 
   if (desc) {
@@ -511,10 +525,10 @@ export function emptyStateIn(root) {
         opacity: 0,
         y: 10,
         duration: 0.24,
-        ease: 'power1.out',
+        ease: "power1.out",
       },
       0.34,
-    )
+    );
   }
 
   if (actions.length) {
@@ -526,91 +540,91 @@ export function emptyStateIn(root) {
         y: 18,
         stagger: 0.08,
         duration: 0.38,
-        ease: 'rubberJelly',
-        clearProps: 'transform',
+        ease: "rubberJelly",
+        clearProps: "transform",
       },
       0.4,
-    )
+    );
   }
 
-  return tl
+  return tl;
 }
 
 /** 切页短促胶片曝光（保留用于平滑主容器） */
 export function playFilmFlash(el) {
   if (!el || prefersReducedMotion()) {
-    return null
+    return null;
   }
   return gsap.fromTo(
     el,
     { opacity: 0.45 },
-    { opacity: 0, duration: DUR.flash * 2, ease: 'none' },
-  )
+    { opacity: 0, duration: DUR.flash * 2, ease: "none" },
+  );
 }
 
 /**
  * 仅动画新出现的节点
  */
 export function animateFresh(elements, seen, getKey, preset, vars) {
-  const els = toArray(elements)
-  const liveKeys = new Set()
-  const fresh = []
+  const els = toArray(elements);
+  const liveKeys = new Set();
+  const fresh = [];
   for (const el of els) {
-    const key = getKey(el)
-    liveKeys.add(key)
+    const key = getKey(el);
+    liveKeys.add(key);
     if (!seen.has(key)) {
-      seen.add(key)
-      fresh.push(el)
+      seen.add(key);
+      fresh.push(el);
     }
   }
   for (const key of [...seen]) {
     if (!liveKeys.has(key)) {
-      seen.delete(key)
+      seen.delete(key);
     }
   }
   if (fresh.length) {
-    preset(fresh, vars)
+    preset(fresh, vars);
   }
-  return fresh
+  return fresh;
 }
 
 /** 票根网格入场 */
 export function punchTicketGrid(cards, seen, getKey, scroller, ctx) {
-  const els = toArray(cards)
-  const liveKeys = new Set()
-  const fresh = []
+  const els = toArray(cards);
+  const liveKeys = new Set();
+  const fresh = [];
   for (const el of els) {
-    const key = getKey(el)
-    liveKeys.add(key)
+    const key = getKey(el);
+    liveKeys.add(key);
     if (!seen.has(key)) {
-      seen.add(key)
-      fresh.push(el)
+      seen.add(key);
+      fresh.push(el);
     }
   }
   for (const key of [...seen]) {
     if (!liveKeys.has(key)) {
-      seen.delete(key)
+      seen.delete(key);
     }
   }
 
-  const isAppend = fresh.length < els.length
+  const isAppend = fresh.length < els.length;
   if (!isAppend) {
-    ctx?.revert()
+    ctx?.revert();
   }
   if (!fresh.length) {
-    return
+    return;
   }
 
   if (isAppend || prefersReducedMotion() || !scroller) {
-    ticketPunch(fresh, { stagger: 0.045 })
-    return
+    ticketPunch(fresh, { stagger: 0.045 });
+    return;
   }
 
-  const immediate = fresh.slice(0, FIRST_TICKET_COUNT)
-  const rest = fresh.slice(FIRST_TICKET_COUNT)
-  ticketPunch(immediate, { stagger: 0.045 })
+  const immediate = fresh.slice(0, FIRST_TICKET_COUNT);
+  const rest = fresh.slice(FIRST_TICKET_COUNT);
+  ticketPunch(immediate, { stagger: 0.045 });
   if (!rest.length || !ctx) {
-    return
+    return;
   }
   ctx.add(() => {
     rest.forEach((el) => {
@@ -618,12 +632,12 @@ export function punchTicketGrid(cards, seen, getKey, scroller, ctx) {
         scrollTrigger: {
           trigger: el,
           scroller,
-          start: 'top 92%',
+          start: "top 92%",
           once: true,
         },
-      })
-    })
-  })
+      });
+    });
+  });
 }
 
 /**
@@ -631,84 +645,145 @@ export function punchTicketGrid(cards, seen, getKey, scroller, ctx) {
  */
 export function bindRubberJelly(el, options = {}) {
   if (!el || prefersReducedMotion()) {
-    return () => {}
+    return () => {};
   }
 
-  const liftY = options.y ?? -5
-  const hoverScaleX = options.scaleX ?? 1.04
-  const hoverScaleY = options.scaleY ?? 1.07
-  const useRotate = options.rotate != null && options.rotate !== 0
+  const liftY = options.y ?? -5;
+  const hoverScaleX = options.scaleX ?? 1.04;
+  const hoverScaleY = options.scaleY ?? 1.07;
+  const useRotate = options.rotate != null && options.rotate !== 0;
 
-  let activeTween = null
+  let activeTween = null;
 
   const hoverVars = () => ({
     y: liftY,
     scaleX: hoverScaleX,
     scaleY: hoverScaleY,
     ...(useRotate ? { rotate: options.rotate } : { rotate: 0 }),
-  })
+  });
 
   const onEnter = () => {
-    activeTween?.kill()
-    const tl = gsap.timeline({ overwrite: 'auto' })
-    activeTween = tl
+    activeTween?.kill();
+    const tl = gsap.timeline({ overwrite: "auto" });
+    activeTween = tl;
     tl.to(el, {
       ...hoverVars(),
       duration: 0.22,
-      ease: 'rubberJelly',
-    }).to(el, {
-      scaleX: 1.02,
-      scaleY: 1.04,
-      duration: 0.14,
-      ease: 'rubberJelly',
-    }).to(el, {
-      scaleX: hoverScaleX,
-      scaleY: hoverScaleY,
-      duration: 0.16,
-      ease: 'rubberJelly',
+      ease: "rubberJelly",
     })
-  }
+      .to(el, {
+        scaleX: 1.02,
+        scaleY: 1.04,
+        duration: 0.14,
+        ease: "rubberJelly",
+      })
+      .to(el, {
+        scaleX: hoverScaleX,
+        scaleY: hoverScaleY,
+        duration: 0.16,
+        ease: "rubberJelly",
+      });
+  };
 
   const onLeave = () => {
-    activeTween?.kill()
+    activeTween?.kill();
     activeTween = gsap.to(el, {
       y: 0,
       rotate: 0,
       scaleX: 1,
       scaleY: 1,
       duration: 0.38,
-      ease: 'rubberJelly',
-      overwrite: 'auto',
-      clearProps: 'transform',
-    })
-  }
+      ease: "rubberJelly",
+      overwrite: "auto",
+      clearProps: "transform",
+    });
+  };
 
-  el.addEventListener('mouseenter', onEnter)
-  el.addEventListener('mouseleave', onLeave)
+  el.addEventListener("mouseenter", onEnter);
+  el.addEventListener("mouseleave", onLeave);
 
   return () => {
-    activeTween?.kill()
-    el.removeEventListener('mouseenter', onEnter)
-    el.removeEventListener('mouseleave', onLeave)
-    gsap.set(el, { clearProps: 'transform' })
-  }
+    activeTween?.kill();
+    el.removeEventListener("mouseenter", onEnter);
+    el.removeEventListener("mouseleave", onLeave);
+    gsap.set(el, { clearProps: "transform" });
+  };
 }
 
 // 兼容别名
-export const bindHoverLift = bindRubberJelly
+export const bindHoverLift = bindRubberJelly;
+
+/**
+ * 资源票根卡片 Hover：整体 Q 弹缩放
+ * 1 → 1.2（冲）→ 1（回弹）→ 1.05（停住）
+ */
+export function bindTicketCardHover(el, options = {}) {
+  if (!el || prefersReducedMotion()) {
+    return () => {};
+  }
+
+  const peak = options.peak ?? 1.2;
+  const rest = options.rest ?? 1.05;
+  let activeTween = null;
+
+  const playHoverPop = () => {
+    activeTween?.kill();
+    gsap.set(el, { transformOrigin: "50% 50%", zIndex: 2 });
+    const tl = gsap.timeline({ overwrite: "auto" });
+    activeTween = tl;
+    tl.fromTo(
+      el,
+      { scale: 1 },
+      { scale: peak, duration: 0.15, ease: "power2.out" },
+    )
+      .to(el, { scale: 1, duration: 0.11, ease: "power2.in" })
+      .to(el, { scale: rest, duration: 0.22, ease: "rubberJelly" });
+  };
+
+  const resetHover = () => {
+    activeTween?.kill();
+    activeTween = gsap.to(el, {
+      scale: 1,
+      zIndex: 0,
+      duration: 0.26,
+      ease: "rubberJelly",
+      overwrite: "auto",
+      clearProps: "transform,zIndex",
+    });
+  };
+
+  const onEnter = () => playHoverPop();
+  const onLeave = () => resetHover();
+  const onFocus = () => playHoverPop();
+  const onBlur = () => resetHover();
+
+  el.addEventListener("mouseenter", onEnter);
+  el.addEventListener("mouseleave", onLeave);
+  el.addEventListener("focus", onFocus);
+  el.addEventListener("blur", onBlur);
+
+  return () => {
+    activeTween?.kill();
+    el.removeEventListener("mouseenter", onEnter);
+    el.removeEventListener("mouseleave", onLeave);
+    el.removeEventListener("focus", onFocus);
+    el.removeEventListener("blur", onBlur);
+    gsap.set(el, { clearProps: "transform,zIndex" });
+  };
+}
 
 /** 滚动视口到顶部 */
 export function scrollElementToTop(scroller, duration = DUR.scroll) {
   if (!scroller) {
-    return null
+    return null;
   }
   if (prefersReducedMotion()) {
-    scroller.scrollTop = 0
-    return null
+    scroller.scrollTop = 0;
+    return null;
   }
   return gsap.to(scroller, {
     scrollTo: { y: 0 },
     duration,
-    ease: 'mechanical',
-  })
+    ease: "mechanical",
+  });
 }
