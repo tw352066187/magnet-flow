@@ -413,6 +413,10 @@ async function onRemoveFile(fileIndex) {
   height: auto;
   align-items: start;
 }
+
+.task_card.is_selected {
+  background: var(--paper-warm);
+}
 .pdt {
   padding-top: 25px;
 }

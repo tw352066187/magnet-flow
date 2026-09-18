@@ -53,6 +53,9 @@
       :playback-rate="playbackRate"
       :is-fullscreen="isFullscreen"
       :speed-options="SPEED_OPTIONS"
+      :has-multiple="hasMultiple"
+      :has-prev="hasPrev"
+      :has-next="hasNext"
       @controls-enter="onControlsEnter"
       @controls-leave="onControlsLeave"
       @progress-hover="onProgressHover"
@@ -66,6 +69,8 @@
       @set-rate="setPlaybackRate"
       @menu-visible-change="onMenuVisibleChange"
       @fullscreen="onFullscreenClick"
+      @prev-episode="$emit('prev-episode')"
+      @next-episode="$emit('next-episode')"
     >
       <slot
         name="extra-controls"
@@ -99,9 +104,27 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  hasMultiple: {
+    type: Boolean,
+    default: false,
+  },
+  hasPrev: {
+    type: Boolean,
+    default: false,
+  },
+  hasNext: {
+    type: Boolean,
+    default: false,
+  },
 });
 
-const emit = defineEmits(["time", "fallback", "duration"]);
+const emit = defineEmits([
+  "time",
+  "fallback",
+  "duration",
+  "prev-episode",
+  "next-episode",
+]);
 
 const {
   SPEED_OPTIONS,

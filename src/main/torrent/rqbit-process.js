@@ -185,12 +185,18 @@ function buildArgs({
   socksProxy: proxy,
 }) {
   const args = [
-    "--ipv4-only",
+    // 曾强制纯 IPv4；rqbit v9 双栈是 headline 更新（BEP-7/BEP-32），恢复双栈以利用 IPv6 peer 池。
+    // 若某环境 IPv6 坏路由导致异常，加回 "--ipv4-only" 即可回滚。
     "--dht-bootstrap-addrs",
     DHT_BOOTSTRAP_ADDRS,
     "-i",
     // Tracker 重报间隔：30s 过于激进易被限流/封禁，180s 兼顾发现速度与长期稳定
     "180s",
+    // 死节点多时 2s 默认超时占连接位太久，1.5s 加快“试错换好节点”；若误伤慢节点，删掉这两行回滚
+    "--peer-connect-timeout",
+    "1.5s",
+    // uTP（BEP-29）NAT 穿透更好，作者称能发现更多节点；实验性 flag，稳定优先，异常则删除回滚
+    "--experimental-enable-utp-listen",
     "--http-api-listen-addr",
     `127.0.0.1:${port}`,
     "--listen-port",

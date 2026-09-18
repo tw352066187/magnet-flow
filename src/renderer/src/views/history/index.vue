@@ -158,6 +158,33 @@ async function resume(item) {
 </script>
 
 <style scoped>
+.history_list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.history_card.task_card {
+  padding: 16px 20px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.task_meta_grid {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--ink-medium);
+  font-size: 13px;
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+
+.task_meta_item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .history_header {
   display: flex;
   align-items: center;

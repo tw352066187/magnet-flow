@@ -205,6 +205,42 @@ export function usePlayerSession(playerRef) {
     truncateLabel(currentEpisodeTitle.value, 10),
   );
 
+  // 合集：可选分集多于 1 个时，控制区快退/快进换成上一集/下一集
+  const hasMultiple = computed(() => playableVideos.value.length > 1);
+
+  const currentPos = computed(() =>
+    playableVideos.value.findIndex((file) => file.index === fileIndex.value),
+  );
+
+  const hasPrev = computed(() => hasMultiple.value && currentPos.value > 0);
+
+  const hasNext = computed(
+    () =>
+      hasMultiple.value &&
+      currentPos.value >= 0 &&
+      currentPos.value < playableVideos.value.length - 1,
+  );
+
+  async function onPrevEpisode() {
+    if (!hasPrev.value) {
+      return;
+    }
+    const prev = playableVideos.value[currentPos.value - 1];
+    if (prev) {
+      await onSelectFile(prev.index);
+    }
+  }
+
+  async function onNextEpisode() {
+    if (!hasNext.value) {
+      return;
+    }
+    const next = playableVideos.value[currentPos.value + 1];
+    if (next) {
+      await onSelectFile(next.index);
+    }
+  }
+
   function trackSignature(tracks = []) {
     return tracks.map((item) => item.id).join("|");
   }
@@ -855,9 +891,14 @@ export function usePlayerSession(playerRef) {
     playableVideos,
     currentEpisodeTitle,
     currentEpisodeLabel,
+    hasMultiple,
+    hasPrev,
+    hasNext,
     onSelectSubtitle,
     onSelectAudio,
     onSelectFile,
+    onPrevEpisode,
+    onNextEpisode,
     onTime,
     onUnsupported,
     duration,

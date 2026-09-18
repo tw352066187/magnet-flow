@@ -115,6 +115,12 @@ async function pickPlayer() {
 </script>
 
 <style scoped>
+.setting_stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .setting_players_area {
   margin-top: 16px;
 }

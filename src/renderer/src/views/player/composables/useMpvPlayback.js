@@ -83,6 +83,14 @@ export function useMpvPlayback(props, emit) {
   let recovering = false;
   let advanceSinceSeek = 0;
 
+  // 长按 ←/→ 加速：按住超 400ms 进 3x，400ms 内松开算点按快退/快进
+  const LONG_PRESS_MS = 400;
+  const BOOST_RATE = 3;
+  let pressTimer = null;
+  let pressCode = null;
+  let pressOriginalRate = 1;
+  let inBoost = false;
+
   const playedRatio = computed(() => {
     if (dragRatio.value !== null) {
       return dragRatio.value;
@@ -659,7 +667,7 @@ export function useMpvPlayback(props, emit) {
     }
   }
 
-  async function setPlaybackRate(rate) {
+  async function setPlaybackRate(rate, options = {}) {
     const next = Number(rate?.value ?? rate);
     if (!SPEED_OPTIONS.includes(next)) {
       return;
@@ -670,7 +678,9 @@ export function useMpvPlayback(props, emit) {
     }
     await el.runCommand(["set", "speed", String(next)]);
     playbackRate.value = next;
-    showHud(IconForward, `倍速 ${next}x`);
+    if (!options.silent) {
+      showHud(IconForward, `倍速 ${next}x`);
+    }
   }
 
   async function getEmbeddedTracks(options = {}) {
@@ -825,6 +835,28 @@ export function useMpvPlayback(props, emit) {
     scheduleHideControls();
   }
 
+  function cancelPressTimer() {
+    clearTimeout(pressTimer);
+    pressTimer = null;
+  }
+
+  async function enterBoost() {
+    pressTimer = null;
+    if (inBoost) {
+      return;
+    }
+    inBoost = true;
+    pressOriginalRate = playbackRate.value;
+    if (pressOriginalRate !== BOOST_RATE) {
+      await setPlaybackRate(BOOST_RATE, { silent: true });
+    }
+  }
+
+  async function exitBoost() {
+    inBoost = false;
+    await setPlaybackRate(pressOriginalRate, { silent: true });
+  }
+
   function onKeydown(event) {
     // 如果焦点在 input 或 textarea 上则不拦截快捷键
     const tag = document.activeElement?.tagName?.toLowerCase();
@@ -835,12 +867,28 @@ export function useMpvPlayback(props, emit) {
     if (event.code === "Space") {
       event.preventDefault();
       togglePlay();
-    } else if (event.code === "ArrowLeft") {
+    } else if (event.code === "ArrowLeft" || event.code === "ArrowRight") {
       event.preventDefault();
-      seekDelta(-10);
-    } else if (event.code === "ArrowRight") {
-      event.preventDefault();
-      seekDelta(10);
+      if (event.repeat) {
+        return;
+      }
+      // 合集上下集：Shift + ←/→，按住不连跳
+      if (event.shiftKey) {
+        if (event.code === "ArrowLeft") {
+          if (props.hasPrev) {
+            emit("prev-episode");
+          }
+        } else if (props.hasNext) {
+          emit("next-episode");
+        }
+        return;
+      }
+      // 点按快退/快进 10s，长按 3x：先计时，松开时再决定
+      cancelPressTimer();
+      pressCode = event.code;
+      pressTimer = setTimeout(() => {
+        void enterBoost();
+      }, LONG_PRESS_MS);
     } else if (event.code === "ArrowUp") {
       event.preventDefault();
       const next = Math.min(1, volume.value + 0.05);
@@ -858,8 +906,35 @@ export function useMpvPlayback(props, emit) {
     }
   }
 
+  function onKeyup(event) {
+    if (!pressCode || event.code !== pressCode) {
+      return;
+    }
+    const code = pressCode;
+    cancelPressTimer();
+    pressCode = null;
+    if (inBoost) {
+      void exitBoost();
+      return;
+    }
+    seekDelta(code === "ArrowRight" ? 10 : -10);
+  }
+
+  function onWindowBlur() {
+    if (!pressCode && !inBoost) {
+      return;
+    }
+    cancelPressTimer();
+    pressCode = null;
+    if (inBoost) {
+      void exitBoost();
+    }
+  }
+
   onMounted(() => {
     window.addEventListener("keydown", onKeydown);
+    window.addEventListener("keyup", onKeyup);
+    window.addEventListener("blur", onWindowBlur);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     if (props.src) {
       openSource(props.src);
@@ -896,7 +971,11 @@ export function useMpvPlayback(props, emit) {
 
   onUnmounted(() => {
     window.removeEventListener("keydown", onKeydown);
+    window.removeEventListener("keyup", onKeyup);
+    window.removeEventListener("blur", onWindowBlur);
     document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    cancelPressTimer();
+    pressCode = null;
     destroy();
   });
 
