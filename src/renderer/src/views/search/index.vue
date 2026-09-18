@@ -139,6 +139,7 @@ import CatalogFiltersBar from "./CatalogFiltersBar.vue";
 import SearchSectionHead from "./SearchSectionHead.vue";
 import SearchResultGrid from "./SearchResultGrid.vue";
 import TorrentPickDrawer from "./TorrentPickDrawer.vue";
+import { buildContentLookupParams } from "./helpers/contentLookup";
 import { useSearchStore } from "@renderer/stores/search";
 import { useSettingStore } from "@renderer/stores/setting";
 import { playPageEnter } from "@renderer/utils/motion";
@@ -227,34 +228,6 @@ function isSameContent(row, item) {
   return false;
 }
 
-function buildDetailParams(item) {
-  const isShow = item.contentType === "show";
-  const hasExactId = Boolean(item.tmdbId || item.imdbId);
-  const params = {
-    locale: "zh",
-    availability: "available",
-    limit: isShow && hasExactId ? 1 : 15,
-  };
-  if (isShow && hasExactId) {
-    params.include = "episodes";
-  }
-  if (item.tmdbId) {
-    params.tmdbid = item.tmdbId;
-  } else if (item.imdbId) {
-    params.imdbid = item.imdbId;
-  } else {
-    params.q = item.title;
-    if (item.contentType) {
-      params.type = item.contentType;
-    }
-    if (item.year) {
-      params.year_min = item.year;
-      params.year_max = item.year;
-    }
-  }
-  return params;
-}
-
 async function onSelectCard(item) {
   if (item.contentType === "collection") {
     await searchStore.openCollection(item.id);
@@ -272,7 +245,12 @@ async function onSelectCard(item) {
   selectedItem.value = { ...item, torrents: item.torrents || [] };
   drawerVisible.value = true;
   try {
-    const data = await window.magnetAPI.search(buildDetailParams(item));
+    const data = await window.magnetAPI.search(
+      buildContentLookupParams(item, {
+        includeEpisodes: true,
+        yearFallback: true,
+      }),
+    );
     const match =
       (data.results || []).find((row) => isSameContent(row, item)) ||
       data.results?.[0];

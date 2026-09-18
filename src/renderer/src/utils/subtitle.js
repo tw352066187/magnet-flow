@@ -213,18 +213,6 @@ function mapAudioTrack(track) {
   };
 }
 
-export function parseEmbeddedSubtitleTracks(trackListJson) {
-  return parseTrackList(trackListJson)
-    .filter((track) => track?.type === "sub")
-    .map(mapSubtitleTrack);
-}
-
-export function parseEmbeddedAudioTracks(trackListJson) {
-  return parseTrackList(trackListJson)
-    .filter((track) => track?.type === "audio")
-    .map(mapAudioTrack);
-}
-
 export function parseEmbeddedTracks(trackListJson) {
   const tracks = parseTrackList(trackListJson);
   return {

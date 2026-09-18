@@ -234,7 +234,7 @@
               :key="opt.value || 'any'"
               type="button"
               class="pill_btn"
-              :class="{ is_active: (minRating || '') === opt.value }"
+              :class="{ is_active: (min_rating || '') === opt.value }"
               @click="onRatingFilter(opt.value)"
             >
               {{ opt.label }}
@@ -250,7 +250,7 @@
               :key="opt.value || 'any'"
               type="button"
               class="pill_btn"
-              :class="{ is_active: (yearMin || '') === opt.value }"
+              :class="{ is_active: (year_min || '') === opt.value }"
               @click="onYearFilter(opt.value)"
             >
               {{ opt.label }}
@@ -271,7 +271,7 @@ import { CHART_SERVICES, GENRE_OPTIONS } from "./helpers/browseOptions";
 const emit = defineEmits(["focus-search", "clear-suggest"]);
 
 const searchStore = useSearchStore();
-const { sort, yearMin, minRating, genre, mode } = storeToRefs(searchStore);
+const { sort, year_min, min_rating, genre, mode } = storeToRefs(searchStore);
 
 /** 默认收起：只展示第一行 */
 const expanded = ref(false);
@@ -301,8 +301,8 @@ const ratingOptions = [
 const hasResetAction = computed(
   () =>
     Boolean(sort.value) ||
-    Boolean(yearMin.value) ||
-    Boolean(minRating.value) ||
+    Boolean(year_min.value) ||
+    Boolean(min_rating.value) ||
     Boolean(genre.value) ||
     mode.value !== "popular",
 );
@@ -318,12 +318,12 @@ function onSortFilter(value) {
 }
 
 function onYearFilter(value) {
-  yearMin.value = value;
+  year_min.value = value;
   searchStore.refetchCatalog();
 }
 
 function onRatingFilter(value) {
-  minRating.value = value;
+  min_rating.value = value;
   searchStore.refetchCatalog();
 }
 </script>

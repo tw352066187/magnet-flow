@@ -6,7 +6,6 @@
       <MagnetInput
         ref="magnetInputRef"
         class="motion_enter"
-        :adding="torrentStore.adding"
         @add="onAdd"
       />
 
@@ -29,8 +28,6 @@
         <TaskTabEmpty
           v-else
           v-model:active-tab="activeTab"
-          :downloading-count="downloadingTasks.length"
-          :done-count="doneTasks.length"
           @fill-test="onFillTestMagnet"
         />
       </div>
@@ -70,16 +67,10 @@ const selectedHashes = ref([]);
 const activeTab = ref("downloading");
 const seenTaskHashes = new Set();
 
-const downloadingTasks = computed(() =>
-  torrentStore.tasks.filter((task) => task.status !== "done"),
-);
-
-const doneTasks = computed(() =>
-  torrentStore.tasks.filter((task) => task.status === "done"),
-);
-
 const visibleTasks = computed(() =>
-  activeTab.value === "done" ? doneTasks.value : downloadingTasks.value,
+  activeTab.value === "done"
+    ? torrentStore.doneTasks
+    : torrentStore.downloadingTasks,
 );
 
 watch(activeTab, () => {

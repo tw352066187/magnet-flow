@@ -61,11 +61,10 @@
 </template>
 
 <script setup>
-import { nextTick, ref, watch } from "vue";
+import { nextTick, onUnmounted, ref, watch } from "vue";
 import CollectionTicketCard from "./components/CollectionTicketCard.vue";
 import SearchTicketCard from "./components/SearchTicketCard.vue";
-import { emptyStateIn, punchTicketGrid } from "@renderer/utils/motion";
-import { useGsapContext } from "@renderer/composables/useGsap";
+import { emptyStateIn, gsap, punchTicketGrid } from "@renderer/utils/motion";
 
 const props = defineProps({
   items: {
@@ -87,7 +86,25 @@ defineEmits(["select", "reset"]);
 const gridRef = ref(null);
 const emptyRef = ref(null);
 const seenKeys = new Set();
-const ctx = useGsapContext();
+let gsapContext = null;
+
+onUnmounted(() => {
+  gsapContext?.revert();
+  gsapContext = null;
+});
+
+const ctx = {
+  add(fn) {
+    if (!gsapContext) {
+      gsapContext = gsap.context(() => {});
+    }
+    return gsapContext.add(fn);
+  },
+  revert() {
+    gsapContext?.revert();
+    gsapContext = null;
+  },
+};
 
 function cardKey(item) {
   return `${item.contentType || "movie"}-${item.id || item.contentId || item.tmdbId || item.title || item.name}`;

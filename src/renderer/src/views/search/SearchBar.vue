@@ -170,10 +170,7 @@ import {
   watch,
 } from "vue";
 import { storeToRefs } from "pinia";
-import {
-  pickSuggestionDisplayTitle,
-  pickSuggestionSearchQuery,
-} from "@renderer/utils/torrentclawQuery";
+import { normalizeSearchQuery } from "@renderer/utils/torrentclawQuery";
 import { loadSearchQueryHistory } from "@renderer/utils/searchQueryHistory";
 import { useSearchStore } from "@renderer/stores/search";
 
@@ -382,6 +379,27 @@ function onEnterKey() {
     return;
   }
   onSubmit();
+}
+
+/** 输入框展示用：优先简体别名 */
+function pickSuggestionDisplayTitle(item = {}) {
+  return String(
+    item.matchedAlt || item.title || item.titleOriginal || "",
+  ).trim();
+}
+
+/**
+ * 选中建议后的实际检索词：
+ * 含拉丁字母的原名索引更稳；否则用译名并规范化标点。
+ */
+function pickSuggestionSearchQuery(item = {}) {
+  const original = String(item.titleOriginal || "").trim();
+  if (/[A-Za-z]/.test(original)) {
+    return normalizeSearchQuery(original);
+  }
+  return normalizeSearchQuery(
+    item.matchedAlt || item.title || item.titleOriginal || "",
+  );
 }
 
 function onSubmit() {

@@ -157,7 +157,7 @@
                 v-else-if="movieEmptyKind && movieEmptyKind !== 'none'"
                 class="section_count_badge filter_empty_badge"
               >
-                {{ movieEmptyBadge }}
+                {{ movieEmptyCopy.badge }}
               </span>
             </div>
             <span class="section_head_tip"
@@ -174,10 +174,10 @@
             v-else-if="!displayedMovieTorrents.length"
             class="sources_empty_box"
           >
-            <div class="empty_tape_sm">{{ movieEmptyTape }}</div>
+            <div class="empty_tape_sm">{{ movieEmptyCopy.tape }}</div>
             <icon-cloud-download class="empty_sources_icon" />
-            <div class="empty_sources_title">{{ movieEmptyTitle }}</div>
-            <div class="empty_sources_desc">{{ movieEmptyDesc }}</div>
+            <div class="empty_sources_title">{{ movieEmptyCopy.title }}</div>
+            <div class="empty_sources_desc">{{ movieEmptyCopy.desc }}</div>
           </div>
 
           <TorrentQualityGroups v-else :groups="movieQualityGroups" />
@@ -271,10 +271,7 @@ import SeasonPackPanel from "./components/SeasonPackPanel.vue";
 import EpisodeCard from "./components/EpisodeCard.vue";
 import TorrentSourceToolbar from "./components/TorrentSourceToolbar.vue";
 import TorrentQualityGroups from "./components/TorrentQualityGroups.vue";
-import {
-  buildDrawerRemoteParams,
-  drawerRemoteCacheFingerprint,
-} from "@renderer/utils/torrentclawQuery";
+import { buildContentLookupParams } from "./helpers/contentLookup";
 import {
   applyTorrentView,
   describeTorrentEmpty,
@@ -501,6 +498,41 @@ const movieEmptyKind = computed(() =>
     audioLang: audioLang.value,
   }),
 );
+const MOVIE_EMPTY_COPY = {
+  "zh-sub": {
+    badge: "中字筛选中",
+    tape: "NO ZH SUB / 无中字",
+    title: "当前筛选下没有中文字幕资源",
+    desc: "把字幕切回「全部」，即可查看没有中文字幕的片源。",
+  },
+  verified: {
+    badge: "TrueSpec 筛选中",
+    tape: "NO TRUESPEC / 未核验",
+    title: "当前没有 TrueSpec 核验过的磁力",
+    desc: "关掉工具栏里的「仅 TrueSpec」，即可查看尚未核验的片源。",
+  },
+  "zh-audio": {
+    badge: "中文音轨筛选中",
+    tape: "NO ZH AUDIO / 无中文音轨",
+    title: "当前没有中文音轨资源",
+    desc: "把音轨切回「全部」，即可查看更多语言版本。",
+  },
+  filtered: {
+    badge: "筛选中",
+    tape: "NO MATCH / 筛选为空",
+    title: "当前筛选下没有匹配的磁力",
+    desc: "试试关掉 TrueSpec、中文音轨或中字筛选。",
+  },
+  none: {
+    badge: "",
+    tape: "NO SEEDS / 暂无资源",
+    title: "暂未检索到该影片的可用磁力",
+    desc: "建议稍后重试，或尝试搜索影片的原名 / 英文别名以获取更多发布组源。",
+  },
+};
+const movieEmptyCopy = computed(
+  () => MOVIE_EMPTY_COPY[movieEmptyKind.value] || MOVIE_EMPTY_COPY.none,
+);
 const packEmptyKind = computed(() => {
   const season = selectedSeason.value;
   const rawCount =
@@ -529,66 +561,6 @@ const episodeEmptyKind = computed(() => {
     verifiedOnly: verifiedOnly.value,
     audioLang: audioLang.value,
   });
-});
-const movieEmptyBadge = computed(() => {
-  if (movieEmptyKind.value === "zh-sub") {
-    return "中字筛选中";
-  }
-  if (movieEmptyKind.value === "verified") {
-    return "TrueSpec 筛选中";
-  }
-  if (movieEmptyKind.value === "zh-audio") {
-    return "中文音轨筛选中";
-  }
-  if (movieEmptyKind.value === "filtered") {
-    return "筛选中";
-  }
-  return "";
-});
-const movieEmptyTape = computed(() => {
-  if (movieEmptyKind.value === "zh-sub") {
-    return "NO ZH SUB / 无中字";
-  }
-  if (movieEmptyKind.value === "verified") {
-    return "NO TRUESPEC / 未核验";
-  }
-  if (movieEmptyKind.value === "zh-audio") {
-    return "NO ZH AUDIO / 无中文音轨";
-  }
-  if (movieEmptyKind.value === "filtered") {
-    return "NO MATCH / 筛选为空";
-  }
-  return "NO SEEDS / 暂无资源";
-});
-const movieEmptyTitle = computed(() => {
-  if (movieEmptyKind.value === "zh-sub") {
-    return "当前筛选下没有中文字幕资源";
-  }
-  if (movieEmptyKind.value === "verified") {
-    return "当前没有 TrueSpec 核验过的磁力";
-  }
-  if (movieEmptyKind.value === "zh-audio") {
-    return "当前没有中文音轨资源";
-  }
-  if (movieEmptyKind.value === "filtered") {
-    return "当前筛选下没有匹配的磁力";
-  }
-  return "暂未检索到该影片的可用磁力";
-});
-const movieEmptyDesc = computed(() => {
-  if (movieEmptyKind.value === "zh-sub") {
-    return "把字幕切回「全部」，即可查看没有中文字幕的片源。";
-  }
-  if (movieEmptyKind.value === "verified") {
-    return "关掉工具栏里的「仅 TrueSpec」，即可查看尚未核验的片源。";
-  }
-  if (movieEmptyKind.value === "zh-audio") {
-    return "把音轨切回「全部」，即可查看更多语言版本。";
-  }
-  if (movieEmptyKind.value === "filtered") {
-    return "试试关掉 TrueSpec、中文音轨或中字筛选。";
-  }
-  return "建议稍后重试，或尝试搜索影片的原名 / 英文别名以获取更多发布组源。";
 });
 
 const visibleTorrents = computed(() => {
@@ -876,6 +848,50 @@ function isSeasonPack(torrent) {
   );
 }
 
+const CHINESE_SUBTITLE_API_CODE = "zh";
+
+function withChineseSubtitleApiParam(params = {}, enabled = false) {
+  const next = { ...params };
+  if (enabled) {
+    next.subs = CHINESE_SUBTITLE_API_CODE;
+  } else {
+    delete next.subs;
+  }
+  return next;
+}
+
+function drawerRemoteCacheFingerprint({
+  chineseFilterOn = false,
+  audioLang = "",
+} = {}) {
+  const parts = [];
+  if (chineseFilterOn) {
+    parts.push("subzh");
+  }
+  if (audioLang === "zh") {
+    parts.push("langzh");
+  }
+  return parts.length ? parts.join("_") : "all";
+}
+
+function buildDrawerRemoteParams(
+  base = {},
+  { sortBy = "score", chineseFilterOn = false, audioLang = "" } = {},
+) {
+  const params = withChineseSubtitleApiParam(base, chineseFilterOn);
+  if (audioLang === "zh") {
+    params.lang = CHINESE_SUBTITLE_API_CODE;
+  } else {
+    delete params.lang;
+  }
+  if (sortBy === "seeders" || sortBy === "size") {
+    params.sort = sortBy;
+  } else {
+    delete params.sort;
+  }
+  return params;
+}
+
 function remoteFingerprintFromView() {
   return drawerRemoteCacheFingerprint({
     chineseFilterOn: onlyChineseSubtitle.value,
@@ -922,24 +938,10 @@ function hasAllScopeCache(season, episodeKey) {
 }
 
 function buildLookupParams() {
-  const params = {
-    locale: "zh",
-    availability: "available",
+  return buildContentLookupParams(props.item, {
     limit: 50,
-  };
-  if (props.item?.tmdbId) {
-    params.tmdbid = props.item.tmdbId;
-  } else if (props.item?.imdbId) {
-    params.imdbid = props.item.imdbId;
-  } else {
-    params.q = props.item?.title;
-    if (props.item?.contentType) {
-      params.type = props.item.contentType;
-    } else if (isShowBrowse.value) {
-      params.type = "show";
-    }
-  }
-  return params;
+    typeFallback: isShowBrowse.value ? "show" : "",
+  });
 }
 
 async function loadSeasonPacks() {

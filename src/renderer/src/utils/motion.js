@@ -304,41 +304,6 @@ export function ticketPunch(targets, vars = {}) {
   return tl;
 }
 
-/**
- * 【橡皮泡泡弹簧冒出】(Rubber Pop)
- * 像弹簧气泡般瞬间膨胀过冲后收紧
- */
-export function rubberPop(targets, vars = {}) {
-  const els = toArray(targets);
-  if (!els.length) {
-    return null;
-  }
-  if (prefersReducedMotion()) {
-    return fadeOnly(els, vars);
-  }
-
-  gsap.set(els, { willChange: "transform,opacity" });
-  return gsap.fromTo(
-    els,
-    {
-      opacity: 0,
-      scale: 0.2,
-      rotate: -18,
-      transformOrigin: "50% 50%",
-    },
-    {
-      opacity: 1,
-      scale: 1,
-      rotate: 0,
-      duration: DUR.bounce,
-      ease: "rubberJelly",
-      stagger: vars.stagger ?? 0.05,
-      clearProps: "transform,will-change",
-      ...vars,
-    },
-  );
-}
-
 /** 钟摆左右晃动 (Pendulum Wobble) */
 export function wobble(targets, vars = {}) {
   const els = toArray(targets);
@@ -807,80 +772,6 @@ export function punchTicketGrid(cards, seen, getKey, scroller, ctx) {
     });
   });
 }
-
-/**
- * 【果冻 Q 弹 Hover】无倾斜，仅纵向挤压拉伸 + 过冲回弹
- */
-export function bindRubberJelly(el, options = {}) {
-  if (!el || prefersReducedMotion()) {
-    return () => {};
-  }
-
-  const liftY = options.y ?? -5;
-  const hoverScaleX = options.scaleX ?? 1.04;
-  const hoverScaleY = options.scaleY ?? 1.07;
-  const useRotate = options.rotate != null && options.rotate !== 0;
-
-  let activeTween = null;
-
-  const hoverVars = () => ({
-    y: liftY,
-    scaleX: hoverScaleX,
-    scaleY: hoverScaleY,
-    ...(useRotate ? { rotate: options.rotate } : { rotate: 0 }),
-  });
-
-  const onEnter = () => {
-    activeTween?.kill();
-    gsap.set(el, { willChange: "transform" });
-    const tl = gsap.timeline({ overwrite: "auto" });
-    activeTween = tl;
-    tl.to(el, {
-      ...hoverVars(),
-      duration: 0.22,
-      ease: "rubberJelly",
-    })
-      .to(el, {
-        scaleX: 1.02,
-        scaleY: 1.04,
-        duration: 0.14,
-        ease: "rubberJelly",
-      })
-      .to(el, {
-        scaleX: hoverScaleX,
-        scaleY: hoverScaleY,
-        duration: 0.16,
-        ease: "rubberJelly",
-      });
-  };
-
-  const onLeave = () => {
-    activeTween?.kill();
-    activeTween = gsap.to(el, {
-      y: 0,
-      rotate: 0,
-      scaleX: 1,
-      scaleY: 1,
-      duration: 0.38,
-      ease: "rubberJelly",
-      overwrite: "auto",
-      clearProps: "transform,will-change",
-    });
-  };
-
-  el.addEventListener("mouseenter", onEnter);
-  el.addEventListener("mouseleave", onLeave);
-
-  return () => {
-    activeTween?.kill();
-    el.removeEventListener("mouseenter", onEnter);
-    el.removeEventListener("mouseleave", onLeave);
-    gsap.set(el, { clearProps: "transform,will-change" });
-  };
-}
-
-// 兼容别名
-export const bindHoverLift = bindRubberJelly;
 
 /** 滚动视口到顶部 */
 export function scrollElementToTop(scroller, duration = DUR.scroll) {

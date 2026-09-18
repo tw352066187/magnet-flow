@@ -14,6 +14,14 @@ export const useTorrentStore = defineStore("torrent", () => {
     return map;
   });
 
+  const downloadingTasks = computed(() =>
+    tasks.value.filter((task) => task.status !== "done"),
+  );
+
+  const doneTasks = computed(() =>
+    tasks.value.filter((task) => task.status === "done"),
+  );
+
   function setTasks(next) {
     tasks.value = next || [];
   }
@@ -152,6 +160,8 @@ export const useTorrentStore = defineStore("torrent", () => {
   return {
     tasks,
     adding,
+    downloadingTasks,
+    doneTasks,
     getTask,
     setTasks,
     addMagnet,

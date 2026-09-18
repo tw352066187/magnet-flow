@@ -58,8 +58,8 @@ function sortCatalogItems(list = [], sortBy = "") {
 export const useSearchStore = defineStore("search", () => {
   const query = ref("");
   const sort = ref("");
-  const yearMin = ref("");
-  const minRating = ref("");
+  const year_min = ref("");
+  const min_rating = ref("");
   const mode = ref("popular");
   const lastBrowseMode = ref("popular");
   const chartService = ref("netflix");
@@ -185,11 +185,11 @@ export const useSearchStore = defineStore("search", () => {
     } else {
       delete params.q;
     }
-    if (yearMin.value) {
-      params.year_min = yearMin.value;
+    if (year_min.value) {
+      params.year_min = year_min.value;
     }
-    if (minRating.value) {
-      params.min_rating = minRating.value;
+    if (min_rating.value) {
+      params.min_rating = min_rating.value;
     }
     return params;
   }
@@ -197,8 +197,8 @@ export const useSearchStore = defineStore("search", () => {
   function filterKey() {
     return [
       activeSearchQ.value.trim(),
-      yearMin.value || "",
-      minRating.value || "",
+      year_min.value || "",
+      min_rating.value || "",
       genre.value || "",
     ].join("|");
   }
@@ -272,7 +272,7 @@ export const useSearchStore = defineStore("search", () => {
   }
 
   function hasNarrowingSearchFilter() {
-    return Boolean(yearMin.value || minRating.value);
+    return Boolean(year_min.value || min_rating.value);
   }
 
   function applyLocalSort() {
@@ -635,8 +635,8 @@ export const useSearchStore = defineStore("search", () => {
   } = {}) {
     if (resetRefinement && !append) {
       sort.value = "";
-      yearMin.value = "";
-      minRating.value = "";
+      year_min.value = "";
+      min_rating.value = "";
       lastFilterKey.value = "";
     }
     if (!append) {
@@ -655,16 +655,16 @@ export const useSearchStore = defineStore("search", () => {
   function resetSearchFilters() {
     query.value = "";
     sort.value = "";
-    yearMin.value = "";
-    minRating.value = "";
+    year_min.value = "";
+    min_rating.value = "";
     activeSearchQ.value = "";
   }
 
   /** 清空筛选与浏览 Tab，保留搜索框 query / 已提交关键词 activeSearchQ */
   async function resetCatalogFiltersKeepQuery() {
     sort.value = "";
-    yearMin.value = "";
-    minRating.value = "";
+    year_min.value = "";
+    min_rating.value = "";
     genre.value = "";
     lastFilterKey.value = "";
     const keyword = activeSearchQ.value.trim();
@@ -720,8 +720,8 @@ export const useSearchStore = defineStore("search", () => {
   return {
     query,
     sort,
-    yearMin,
-    minRating,
+    year_min,
+    min_rating,
     mode,
     lastBrowseMode,
     chartService,

@@ -85,21 +85,17 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { emptyStateIn } from "@renderer/utils/motion";
-
-defineProps({
-  downloadingCount: {
-    type: Number,
-    default: 0,
-  },
-  doneCount: {
-    type: Number,
-    default: 0,
-  },
-});
+import { useTorrentStore } from "@renderer/stores/torrent";
 
 defineEmits(["fill-test"]);
+
+const torrentStore = useTorrentStore();
+const downloadingCount = computed(
+  () => torrentStore.downloadingTasks.length,
+);
+const doneCount = computed(() => torrentStore.doneTasks.length);
 
 const activeTab = defineModel("activeTab", { type: String, required: true });
 const rootRef = ref(null);

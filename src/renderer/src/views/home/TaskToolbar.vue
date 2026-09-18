@@ -85,13 +85,9 @@ const selectedHashes = defineModel("selectedHashes", {
 
 const torrentStore = useTorrentStore();
 
-const downloadingTasks = computed(() =>
-  torrentStore.tasks.filter((task) => task.status !== "done"),
-);
+const downloadingTasks = computed(() => torrentStore.downloadingTasks);
 
-const doneTasks = computed(() =>
-  torrentStore.tasks.filter((task) => task.status === "done"),
-);
+const doneTasks = computed(() => torrentStore.doneTasks);
 
 const visibleTasks = computed(() =>
   activeTab.value === "done" ? doneTasks.value : downloadingTasks.value,
