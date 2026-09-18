@@ -64,25 +64,61 @@
           </button>
         </a-tooltip>
 
-        <a-tooltip
-          content="快退 10s (←)"
-          position="top"
-          :popup-container="shellRef"
-        >
-          <button class="control_btn" @click="$emit('seek-delta', -10)">
-            <icon-backward :style="{ fontSize: '18px' }" />
-          </button>
-        </a-tooltip>
+        <template v-if="!hasMultiple">
+          <a-tooltip
+            content="快退 10s (←，长按 3x)"
+            position="top"
+            :popup-container="shellRef"
+          >
+            <button class="control_btn" @click="$emit('seek-delta', -10)">
+              <icon-backward :style="{ fontSize: '18px' }" />
+            </button>
+          </a-tooltip>
 
-        <a-tooltip
-          content="快进 10s (→)"
-          position="top"
-          :popup-container="shellRef"
-        >
-          <button class="control_btn" @click="$emit('seek-delta', 10)">
-            <icon-forward :style="{ fontSize: '18px' }" />
-          </button>
-        </a-tooltip>
+          <a-tooltip
+            content="快进 10s (→，长按 3x)"
+            position="top"
+            :popup-container="shellRef"
+          >
+            <button class="control_btn" @click="$emit('seek-delta', 10)">
+              <icon-forward :style="{ fontSize: '18px' }" />
+            </button>
+          </a-tooltip>
+        </template>
+
+        <template v-else>
+          <a-tooltip
+            content="上一集 (Shift+←)"
+            position="top"
+            :popup-container="shellRef"
+          >
+            <span class="control_btn_wrap">
+              <button
+                class="control_btn"
+                :disabled="!hasPrev"
+                @click="$emit('prev-episode')"
+              >
+                <icon-skip-previous :style="{ fontSize: '18px' }" />
+              </button>
+            </span>
+          </a-tooltip>
+
+          <a-tooltip
+            content="下一集 (Shift+→)"
+            position="top"
+            :popup-container="shellRef"
+          >
+            <span class="control_btn_wrap">
+              <button
+                class="control_btn"
+                :disabled="!hasNext"
+                @click="$emit('next-episode')"
+              >
+                <icon-skip-next :style="{ fontSize: '18px' }" />
+              </button>
+            </span>
+          </a-tooltip>
+        </template>
 
         <div class="control_time" :class="{ has_hours: hasHours }">
           <span class="control_time_current">{{
@@ -200,12 +236,14 @@ const props = defineProps({
   playbackRate: { type: Number, default: 1 },
   isFullscreen: { type: Boolean, default: false },
   speedOptions: { type: Array, default: () => [] },
+  hasMultiple: { type: Boolean, default: false },
+  hasPrev: { type: Boolean, default: false },
+  hasNext: { type: Boolean, default: false },
 });
 
 const hoverUnplayable = computed(
   () =>
-    props.showDownloadHatch &&
-    props.hoverRatio >= props.downloadRatio - 0.0001,
+    props.showDownloadHatch && props.hoverRatio >= props.downloadRatio - 0.0001,
 );
 
 defineEmits([
@@ -222,6 +260,8 @@ defineEmits([
   "set-rate",
   "menu-visible-change",
   "fullscreen",
+  "prev-episode",
+  "next-episode",
 ]);
 </script>
 
@@ -242,7 +282,9 @@ defineEmits([
   display: flex;
   flex-direction: column;
   gap: 10px;
-  transition: opacity 240ms ease, transform 240ms ease;
+  transition:
+    opacity 240ms ease,
+    transform 240ms ease;
   pointer-events: auto;
 }
 
@@ -530,5 +572,21 @@ defineEmits([
 :deep(.is_active_rate) {
   color: var(--accent);
   font-weight: 600;
+}
+
+.control_btn_wrap {
+  display: inline-flex;
+}
+
+.control_btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.control_btn:disabled:hover {
+  background: transparent;
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: none;
 }
 </style>

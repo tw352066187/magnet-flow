@@ -7,9 +7,14 @@
       :start-time="startTime"
       :playable-ratio="playableRatio"
       :playable-known="playableKnown"
+      :has-multiple="hasMultiple"
+      :has-prev="hasPrev"
+      :has-next="hasNext"
       @time="onTime"
       @fallback="onUnsupported"
       @duration="duration = $event"
+      @prev-episode="onPrevEpisode"
+      @next-episode="onNextEpisode"
     >
       <template #extra-controls="{ onMenuVisibleChange, popupContainer }">
         <PlayerExtraControls
@@ -65,9 +70,14 @@ const {
   playableVideos,
   currentEpisodeTitle,
   currentEpisodeLabel,
+  hasMultiple,
+  hasPrev,
+  hasNext,
   onSelectSubtitle,
   onSelectAudio,
   onSelectFile,
+  onPrevEpisode,
+  onNextEpisode,
   onTime,
   onUnsupported,
   duration,
