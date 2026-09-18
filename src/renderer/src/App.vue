@@ -218,6 +218,8 @@ watch(
       await nextTick();
       const mainView = document.querySelector(".page_main .page_view");
       if (mainView) {
+        // 整页缩放送独立合成层播，播完即清，避免逐帧重绘整页
+        gsap.set(mainView, { willChange: "transform,opacity" });
         gsap.fromTo(
           mainView,
           {
@@ -233,7 +235,7 @@ watch(
             scaleY: 1,
             duration: 0.45,
             ease: "rubberJelly",
-            clearProps: "transform",
+            clearProps: "transform,will-change",
           },
         );
       }
@@ -463,7 +465,10 @@ onUnmounted(() => {
   border-radius: var(--radius-sm);
   box-sizing: border-box;
   min-width: 0;
-  transition: all var(--transition-fast);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
 }
 
 .side_speed_card.is_active {

@@ -507,7 +507,10 @@ async function onCopyMagnet(torrent) {
   font-weight: 700;
   color: var(--ink-medium);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .copy_magnet_btn:hover {

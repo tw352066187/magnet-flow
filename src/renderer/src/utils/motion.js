@@ -117,6 +117,7 @@ export function squashDrop(targets, vars = {}) {
       scaleY: 1.22,
       rotate: i % 2 === 0 ? -3.5 : 3.5,
       transformOrigin: "50% 100%",
+      willChange: "transform,opacity",
     });
 
     tl.to(
@@ -153,7 +154,7 @@ export function squashDrop(targets, vars = {}) {
           scaleY: 1,
           duration: 0.22,
           ease: "rubberJelly",
-          clearProps: "transform",
+          clearProps: "transform,will-change",
         },
         elDelay + 0.44,
       );
@@ -186,6 +187,7 @@ export function stampIn(targets, vars = {}) {
       rotate: -15,
       y: -35,
       transformOrigin: "50% 50%",
+      willChange: "transform,opacity",
     });
 
     tl.to(
@@ -219,7 +221,7 @@ export function stampIn(targets, vars = {}) {
           y: 0,
           duration: 0.18,
           ease: "rubberJelly",
-          clearProps: "transform",
+          clearProps: "transform,will-change",
         },
         elDelay + 0.38,
       );
@@ -259,6 +261,7 @@ export function ticketPunch(targets, vars = {}) {
       scale: 0.76,
       rotate: randomRot,
       transformOrigin: "50% 90%",
+      willChange: "transform,opacity",
     });
 
     tl.to(
@@ -292,7 +295,7 @@ export function ticketPunch(targets, vars = {}) {
           rotate: 0,
           duration: 0.18,
           ease: "rubberJelly",
-          clearProps: "transform",
+          clearProps: "transform,will-change",
         },
         elDelay + 0.4,
       );
@@ -314,6 +317,7 @@ export function rubberPop(targets, vars = {}) {
     return fadeOnly(els, vars);
   }
 
+  gsap.set(els, { willChange: "transform,opacity" });
   return gsap.fromTo(
     els,
     {
@@ -329,7 +333,7 @@ export function rubberPop(targets, vars = {}) {
       duration: DUR.bounce,
       ease: "rubberJelly",
       stagger: vars.stagger ?? 0.05,
-      clearProps: "transform",
+      clearProps: "transform,will-change",
       ...vars,
     },
   );
@@ -376,6 +380,7 @@ export function playPageEnter(root) {
   const tl = gsap.timeline();
 
   if (header) {
+    gsap.set(header, { willChange: "transform,opacity" });
     tl.from(
       header,
       {
@@ -385,7 +390,7 @@ export function playPageEnter(root) {
         scaleX: 0.95,
         duration: 0.35,
         ease: "rubberJelly",
-        clearProps: "transform",
+        clearProps: "transform,will-change",
       },
       0,
     );
@@ -457,6 +462,11 @@ export function playDrawerEnter(viewport, options = {}) {
       Boolean,
     ),
   );
+  // 顶部淡入块提前分层（clearProps:"all" 会顺带清除 will-change）
+  gsap.set(
+    [topbar, hero, toolbar, sectionHead, ...toolbarPills].filter(Boolean),
+    { willChange: "transform,opacity" },
+  );
 
   const tl = gsap.timeline({
     defaults: { ease: "power2.out" },
@@ -512,6 +522,7 @@ export function playDrawerEnter(viewport, options = {}) {
       scale: 0.76,
       rotate: randomRot,
       transformOrigin: "50% 90%",
+      willChange: "transform,opacity",
     });
     tl.to(
       el,
@@ -544,7 +555,7 @@ export function playDrawerEnter(viewport, options = {}) {
           rotate: 0,
           duration: 0.18,
           ease: "rubberJelly",
-          clearProps: "transform",
+          clearProps: "transform,will-change",
         },
         pos + 0.4,
       );
@@ -573,6 +584,10 @@ export function emptyStateIn(root) {
     ".empty_actions .empty_btn, .empty_actions .arco-btn",
   );
 
+  gsap.set([root, tape, icon, title, desc, ...actions].filter(Boolean), {
+    willChange: "transform,opacity",
+  });
+
   const tl = gsap.timeline();
 
   // 容器本身先从地面弹起
@@ -585,7 +600,7 @@ export function emptyStateIn(root) {
       scaleY: 1.08,
       duration: 0.35,
       ease: "rubberJelly",
-      clearProps: "transform",
+      clearProps: "transform,will-change",
     },
     0,
   );
@@ -607,7 +622,7 @@ export function emptyStateIn(root) {
         scale: 1,
         duration: 0.32,
         ease: "stampSlam",
-        clearProps: "transform",
+        clearProps: "transform,will-change",
       },
       0.08,
     );
@@ -652,7 +667,7 @@ export function emptyStateIn(root) {
           y: 0,
           duration: 0.24,
           ease: "rubberJelly",
-          clearProps: "transform",
+          clearProps: "transform,will-change",
         },
         0.54,
       );
@@ -667,6 +682,7 @@ export function emptyStateIn(root) {
         scale: 0.94,
         duration: 0.22,
         ease: "rubberJelly",
+        clearProps: "will-change",
       },
       0.28,
     );
@@ -680,6 +696,7 @@ export function emptyStateIn(root) {
         y: 10,
         duration: 0.24,
         ease: "power1.out",
+        clearProps: "will-change",
       },
       0.34,
     );
@@ -695,7 +712,7 @@ export function emptyStateIn(root) {
         stagger: 0.08,
         duration: 0.38,
         ease: "rubberJelly",
-        clearProps: "transform",
+        clearProps: "transform,will-change",
       },
       0.4,
     );
@@ -781,15 +798,12 @@ export function punchTicketGrid(cards, seen, getKey, scroller, ctx) {
     return;
   }
   ctx.add(() => {
-    rest.forEach((el) => {
-      ticketPunch(el, {
-        scrollTrigger: {
-          trigger: el,
-          scroller,
-          start: "top 92%",
-          once: true,
-        },
-      });
+    // 整组共用一个 batch 触发器，同屏进入的卡连珠翻飞，滚动回调只剩 1 个
+    ScrollTrigger.batch(rest, {
+      scroller,
+      start: "top 92%",
+      once: true,
+      onEnter: (batch) => ticketPunch(batch, { stagger: 0.045 }),
     });
   });
 }
@@ -818,6 +832,7 @@ export function bindRubberJelly(el, options = {}) {
 
   const onEnter = () => {
     activeTween?.kill();
+    gsap.set(el, { willChange: "transform" });
     const tl = gsap.timeline({ overwrite: "auto" });
     activeTween = tl;
     tl.to(el, {
@@ -849,7 +864,7 @@ export function bindRubberJelly(el, options = {}) {
       duration: 0.38,
       ease: "rubberJelly",
       overwrite: "auto",
-      clearProps: "transform",
+      clearProps: "transform,will-change",
     });
   };
 
@@ -860,7 +875,7 @@ export function bindRubberJelly(el, options = {}) {
     activeTween?.kill();
     el.removeEventListener("mouseenter", onEnter);
     el.removeEventListener("mouseleave", onLeave);
-    gsap.set(el, { clearProps: "transform" });
+    gsap.set(el, { clearProps: "transform,will-change" });
   };
 }
 
@@ -882,7 +897,11 @@ export function bindTicketCardHover(el, options = {}) {
 
   const playHoverPop = () => {
     activeTween?.kill();
-    gsap.set(el, { transformOrigin: "50% 50%", zIndex: 2 });
+    gsap.set(el, {
+      transformOrigin: "50% 50%",
+      zIndex: 2,
+      willChange: "transform",
+    });
     const tl = gsap.timeline({ overwrite: "auto" });
     activeTween = tl;
     tl.fromTo(
@@ -902,7 +921,7 @@ export function bindTicketCardHover(el, options = {}) {
       duration: 0.26,
       ease: "rubberJelly",
       overwrite: "auto",
-      clearProps: "transform,zIndex",
+      clearProps: "transform,zIndex,will-change",
     });
   };
 
@@ -922,7 +941,7 @@ export function bindTicketCardHover(el, options = {}) {
     el.removeEventListener("mouseleave", onLeave);
     el.removeEventListener("focus", onFocus);
     el.removeEventListener("blur", onBlur);
-    gsap.set(el, { clearProps: "transform,zIndex" });
+    gsap.set(el, { clearProps: "transform,zIndex,will-change" });
   };
 }
 

@@ -542,7 +542,11 @@ async function onRemoveFile(fileIndex) {
   color: var(--ink-medium);
   font-size: 12px;
   font-weight: 700;
-  transition: all var(--transition-fast);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .speed_pill.dl.is_active,

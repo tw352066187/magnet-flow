@@ -763,7 +763,7 @@ textarea,
   border: 1.5px solid var(--ink-black) !important;
   border-radius: var(--radius-md) !important;
   box-shadow: var(--shadow-comic-xs) !important;
-  transition: all var(--transition-fast) !important;
+  transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast) !important;
 }
 
 .arco-textarea-wrapper:hover,

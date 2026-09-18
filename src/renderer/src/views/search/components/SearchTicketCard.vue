@@ -343,13 +343,20 @@ function onImageError(e) {
   align-items: center;
   justify-content: center;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 180ms ease;
+  transition:
+    opacity 180ms ease,
+    visibility 0s linear 180ms;
   z-index: 3;
 }
 
 .ticket_card:hover .ticket_overlay {
   opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 180ms ease,
+    visibility 0s;
 }
 
 .admit_stamp {
