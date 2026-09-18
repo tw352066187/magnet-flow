@@ -1,6 +1,5 @@
 <template>
   <div
-    ref="cardRef"
     class="ticket_card"
     tabindex="0"
     role="button"
@@ -73,9 +72,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed } from "vue";
 import { posterLetter } from "../helpers/mediaDisplay";
-import { bindTicketCardHover } from "@renderer/utils/motion";
 
 const props = defineProps({
   item: {
@@ -85,17 +83,6 @@ const props = defineProps({
 });
 
 defineEmits(["select"]);
-
-const cardRef = ref(null);
-let unbindHover = null;
-
-onMounted(() => {
-  unbindHover = bindTicketCardHover(cardRef.value);
-});
-
-onUnmounted(() => {
-  unbindHover?.();
-});
 
 const ticketSerial = computed(() => {
   const idStr = String(props.item.id || props.item.tmdbId || "0000");
@@ -261,7 +248,7 @@ function onImageError(e) {
   justify-content: center;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 180ms ease;
+  transition: opacity 150ms ease;
   z-index: 3;
 }
 
@@ -281,8 +268,13 @@ function onImageError(e) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  transform: rotate(-3deg) scale(1.06);
   padding: 3px;
   user-select: none;
+}
+
+.ticket_card:hover .admit_stamp {
+  animation: stamp-slam 0.42s both;
 }
 
 .admit_en {

@@ -882,69 +882,6 @@ export function bindRubberJelly(el, options = {}) {
 // 兼容别名
 export const bindHoverLift = bindRubberJelly;
 
-/**
- * 资源票根卡片 Hover：整体 Q 弹缩放
- * 1 → 1.2（冲）→ 1（回弹）→ 1.05（停住）
- */
-export function bindTicketCardHover(el, options = {}) {
-  if (!el || prefersReducedMotion()) {
-    return () => {};
-  }
-
-  const peak = options.peak ?? 1.15;
-  const rest = options.rest ?? 1.05;
-  let activeTween = null;
-
-  const playHoverPop = () => {
-    activeTween?.kill();
-    gsap.set(el, {
-      transformOrigin: "50% 50%",
-      zIndex: 2,
-      willChange: "transform",
-    });
-    const tl = gsap.timeline({ overwrite: "auto" });
-    activeTween = tl;
-    tl.fromTo(
-      el,
-      { scale: 1 },
-      { scale: peak, duration: 0.15, ease: "power2.out" },
-    )
-      .to(el, { scale: 1, duration: 0.11, ease: "power2.in" })
-      .to(el, { scale: rest, duration: 0.22, ease: "rubberJelly" });
-  };
-
-  const resetHover = () => {
-    activeTween?.kill();
-    activeTween = gsap.to(el, {
-      scale: 1,
-      zIndex: 0,
-      duration: 0.26,
-      ease: "rubberJelly",
-      overwrite: "auto",
-      clearProps: "transform,zIndex,will-change",
-    });
-  };
-
-  const onEnter = () => playHoverPop();
-  const onLeave = () => resetHover();
-  const onFocus = () => playHoverPop();
-  const onBlur = () => resetHover();
-
-  el.addEventListener("mouseenter", onEnter);
-  el.addEventListener("mouseleave", onLeave);
-  el.addEventListener("focus", onFocus);
-  el.addEventListener("blur", onBlur);
-
-  return () => {
-    activeTween?.kill();
-    el.removeEventListener("mouseenter", onEnter);
-    el.removeEventListener("mouseleave", onLeave);
-    el.removeEventListener("focus", onFocus);
-    el.removeEventListener("blur", onBlur);
-    gsap.set(el, { clearProps: "transform,zIndex,will-change" });
-  };
-}
-
 /** 滚动视口到顶部 */
 export function scrollElementToTop(scroller, duration = DUR.scroll) {
   if (!scroller) {
