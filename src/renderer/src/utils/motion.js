@@ -1,0 +1,732 @@
+import { gsap } from 'gsap'
+import { CustomEase } from 'gsap/CustomEase'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import { ScrollToPlugin } from 'gsap/ScrollToPlugin'
+
+export { gsap, ScrollTrigger }
+
+/** 1930s 橡皮管弹性卡通物理节奏 (Rubber Hose Animation Durations) */
+export const DUR = {
+  flash: 0.08,
+  fast: 0.15,
+  normal: 0.28,
+  pop: 0.42,
+  bounce: 0.58,
+  page: 0.55,
+  scroll: 0.65,
+}
+
+const FIRST_TICKET_COUNT = 8
+
+let registered = false
+let reducedQuery = null
+
+export function prefersReducedMotion() {
+  if (typeof window === 'undefined') {
+    return false
+  }
+  if (!reducedQuery) {
+    reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+  }
+  return reducedQuery.matches
+}
+
+export function registerMotion() {
+  if (registered) {
+    return
+  }
+  gsap.registerPlugin(CustomEase, ScrollTrigger, ScrollToPlugin)
+
+  // 1930s 橡皮管弹性卡通特调曲线 (Squash, Stretch, & Jelly Overshoot)
+  try {
+    // rubberJelly: 强力果冻回弹过冲
+    CustomEase.create('rubberJelly', 'M0,0 C0.15,0.7 0.28,1.45 0.5,0.88 0.72,1.08 0.88,0.98 1,1')
+    // squashBounce: 落地挤压-反弹
+    CustomEase.create('squashBounce', 'M0,0 C0.1,0.85 0.2,1.3 0.42,0.92 0.65,1.05 0.85,0.99 1,1')
+    // stampSlam: 沉重印章砸下震动
+    CustomEase.create('stampSlam', 'M0,0 C0.2,1.38 0.35,1.12 0.48,0.94 0.66,1.06 0.85,0.98 1,1')
+    // mechanical: 机械顺滑
+    CustomEase.create('mechanical', 'M0,0 C0.2,0.8 0.2,1 1,1')
+  } catch (err) {
+    console.warn('[motion] CustomEase registration fallback', err)
+  }
+
+  gsap.defaults({
+    ease: 'rubberJelly',
+    duration: DUR.normal,
+  })
+  gsap.config({ nullTargetWarn: false })
+  registered = true
+}
+
+// 模块加载时预先注册，确保第一时间就绪
+try {
+  registerMotion()
+} catch {
+  // 静默兜底
+}
+
+function toArray(targets) {
+  if (!targets) {
+    return []
+  }
+  return gsap.utils.toArray(targets).filter(Boolean)
+}
+
+function fadeOnly(targets, vars = {}) {
+  return gsap.from(targets, {
+    opacity: 0,
+    duration: DUR.fast,
+    ease: 'none',
+    ...vars,
+  })
+}
+
+/**
+ * 经典橡皮管【落地挤压拉伸】(Squash & Stretch Drop)
+ * 动作过程：空中拉长下落 -> 落地瞬间拍扁拉宽 -> 弹簧反弹微拉长 -> 稳重落回
+ */
+export function squashDrop(targets, vars = {}) {
+  const els = toArray(targets)
+  if (!els.length) {
+    return null
+  }
+  if (prefersReducedMotion()) {
+    return fadeOnly(els, vars)
+  }
+
+  const { delay = 0, stagger = 0.08, onComplete } = vars
+  const tl = gsap.timeline({ delay, onComplete })
+
+  els.forEach((el, i) => {
+    const elDelay = i * stagger
+    // 初始状态：高空下落、竖向拉长、微侧倾斜
+    gsap.set(el, {
+      opacity: 0,
+      y: -48,
+      scaleX: 0.86,
+      scaleY: 1.22,
+      rotate: i % 2 === 0 ? -3.5 : 3.5,
+      transformOrigin: '50% 100%',
+    })
+
+    tl.to(
+      el,
+      {
+        opacity: 1,
+        y: 6,
+        scaleX: 1.18,
+        scaleY: 0.82,
+        rotate: 0,
+        duration: 0.28,
+        ease: 'power2.in',
+      },
+      elDelay,
+    )
+      // 落地猛烈反弹拉伸
+      .to(
+        el,
+        {
+          y: -5,
+          scaleX: 0.94,
+          scaleY: 1.08,
+          duration: 0.16,
+          ease: 'power1.out',
+        },
+        elDelay + 0.28,
+      )
+      // 弹性最终定型
+      .to(
+        el,
+        {
+          y: 0,
+          scaleX: 1,
+          scaleY: 1,
+          duration: 0.22,
+          ease: 'rubberJelly',
+          clearProps: 'transform',
+        },
+        elDelay + 0.44,
+      )
+  })
+
+  return tl
+}
+
+/**
+ * 【重力印章砸落】(Stamp Slam)
+ * 类似橡皮大印章从空中猛砸向纸面，伴随弹性震颤定格
+ */
+export function stampIn(targets, vars = {}) {
+  const els = toArray(targets)
+  if (!els.length) {
+    return null
+  }
+  if (prefersReducedMotion()) {
+    return fadeOnly(els, vars)
+  }
+
+  const { delay = 0, stagger = 0.06, onComplete } = vars
+  const tl = gsap.timeline({ delay, onComplete })
+
+  els.forEach((el, i) => {
+    const elDelay = i * stagger
+    gsap.set(el, {
+      opacity: 0,
+      scale: 1.55,
+      rotate: -15,
+      y: -35,
+      transformOrigin: '50% 50%',
+    })
+
+    tl.to(
+      el,
+      {
+        opacity: 1,
+        scale: 0.88,
+        rotate: 2.5,
+        y: 3,
+        duration: 0.24,
+        ease: 'power3.in',
+      },
+      elDelay,
+    )
+      .to(
+        el,
+        {
+          scale: 1.08,
+          rotate: -1.2,
+          y: -2,
+          duration: 0.14,
+          ease: 'power1.out',
+        },
+        elDelay + 0.24,
+      )
+      .to(
+        el,
+        {
+          scale: 1,
+          rotate: 0,
+          y: 0,
+          duration: 0.18,
+          ease: 'rubberJelly',
+          clearProps: 'transform',
+        },
+        elDelay + 0.38,
+      )
+  })
+
+  return tl
+}
+
+/** 画纸落台：复用 squashDrop 的轻量版，带更温润但清晰的弹跳 */
+export function paperDrop(targets, vars = {}) {
+  return squashDrop(targets, { stagger: 0.07, ...vars })
+}
+
+/**
+ * 【放映机票根弹射翻飞】(Ticket Fling)
+ * 票根仿佛从老式放映机齿轮中啪啪弹出，错落翻飞落地立正
+ */
+export function ticketPunch(targets, vars = {}) {
+  const els = toArray(targets)
+  if (!els.length) {
+    return null
+  }
+  if (prefersReducedMotion()) {
+    return fadeOnly(els, vars)
+  }
+
+  const { delay = 0, stagger = 0.05, onComplete } = vars
+  const tl = gsap.timeline({ delay, onComplete })
+
+  els.forEach((el, i) => {
+    const elDelay = i * stagger
+    const randomRot = ((i % 5) - 2) * 3.5 // -7deg 到 +7deg 的错落角度
+
+    gsap.set(el, {
+      opacity: 0,
+      y: 60,
+      scale: 0.76,
+      rotate: randomRot,
+      transformOrigin: '50% 90%',
+    })
+
+    tl.to(
+      el,
+      {
+        opacity: 1,
+        y: -8,
+        scale: 1.05,
+        rotate: -randomRot * 0.4,
+        duration: 0.26,
+        ease: 'power2.out',
+      },
+      elDelay,
+    )
+      .to(
+        el,
+        {
+          y: 2,
+          scale: 0.98,
+          rotate: randomRot * 0.15,
+          duration: 0.14,
+          ease: 'power1.inOut',
+        },
+        elDelay + 0.26,
+      )
+      .to(
+        el,
+        {
+          y: 0,
+          scale: 1,
+          rotate: 0,
+          duration: 0.18,
+          ease: 'rubberJelly',
+          clearProps: 'transform',
+        },
+        elDelay + 0.4,
+      )
+  })
+
+  return tl
+}
+
+/**
+ * 【橡皮泡泡弹簧冒出】(Rubber Pop)
+ * 像弹簧气泡般瞬间膨胀过冲后收紧
+ */
+export function rubberPop(targets, vars = {}) {
+  const els = toArray(targets)
+  if (!els.length) {
+    return null
+  }
+  if (prefersReducedMotion()) {
+    return fadeOnly(els, vars)
+  }
+
+  return gsap.fromTo(
+    els,
+    {
+      opacity: 0,
+      scale: 0.2,
+      rotate: -18,
+      transformOrigin: '50% 50%',
+    },
+    {
+      opacity: 1,
+      scale: 1,
+      rotate: 0,
+      duration: DUR.bounce,
+      ease: 'rubberJelly',
+      stagger: vars.stagger ?? 0.05,
+      clearProps: 'transform',
+      ...vars,
+    },
+  )
+}
+
+/** 钟摆左右晃动 (Pendulum Wobble) */
+export function wobble(targets, vars = {}) {
+  const els = toArray(targets)
+  if (!els.length || prefersReducedMotion()) {
+    return null
+  }
+  const tl = gsap.timeline({ ...vars })
+  tl.to(els, { rotate: -12, duration: 0.12, ease: 'power1.out' })
+    .to(els, { rotate: 9, duration: 0.14, ease: 'power1.inOut' })
+    .to(els, { rotate: -5, duration: 0.14, ease: 'power1.inOut' })
+    .to(els, { rotate: 2, duration: 0.12, ease: 'power1.inOut' })
+    .to(els, { rotate: 0, duration: 0.14, ease: 'rubberJelly', clearProps: 'transform' })
+  return tl
+}
+
+/**
+ * 【整页手风琴弹跳入场】(Page Pop In)
+ * 页头先探头下落，正文主要卡片带明显的落地挤压反弹，层次极分明！
+ */
+export function playPageEnter(root) {
+  if (!root) {
+    return
+  }
+  if (prefersReducedMotion()) {
+    fadeOnly(root)
+    return
+  }
+
+  const header = root.querySelector('.page_header')
+  const enters = [...root.querySelectorAll('.motion_enter')].filter(
+    (el) => !el.classList.contains('empty_state'),
+  )
+
+  const tl = gsap.timeline()
+
+  if (header) {
+    tl.from(
+      header,
+      {
+        opacity: 0,
+        y: -30,
+        scaleY: 1.15,
+        scaleX: 0.95,
+        duration: 0.35,
+        ease: 'rubberJelly',
+        clearProps: 'transform',
+      },
+      0,
+    )
+  }
+
+  if (enters.length) {
+    squashDrop(enters, {
+      stagger: 0.08,
+      delay: 0.08,
+    })
+  }
+}
+
+/**
+ * 【空状态：疯狂卡通弹簧表演】(Cartoon Spring Puppet)
+ * 胶带啪地贴上 -> 图标像弹簧玩偶一样夸张弹射摇摆 -> 文案展开 -> 按钮像连珠炮一样冒出
+ */
+export function emptyStateIn(root) {
+  if (!root) {
+    return null
+  }
+  if (prefersReducedMotion()) {
+    return fadeOnly(root)
+  }
+
+  const tape = root.querySelector('.empty_tape')
+  const icon = root.querySelector('.empty_icon_box')
+  const title = root.querySelector('.empty_title')
+  const desc = root.querySelector('.empty_desc')
+  const actions = root.querySelectorAll(
+    '.empty_actions .empty_btn, .empty_actions .arco-btn',
+  )
+
+  const tl = gsap.timeline()
+
+  // 容器本身先从地面弹起
+  tl.from(
+    root,
+    {
+      opacity: 0,
+      y: 28,
+      scaleX: 0.92,
+      scaleY: 1.08,
+      duration: 0.35,
+      ease: 'rubberJelly',
+      clearProps: 'transform',
+    },
+    0,
+  )
+
+  // 胶带猛力斜向拍击贴合
+  if (tape) {
+    tl.fromTo(
+      tape,
+      {
+        opacity: 0,
+        y: -28,
+        rotate: 24,
+        scale: 1.45,
+      },
+      {
+        opacity: 1,
+        y: 0,
+        rotate: 1.2,
+        scale: 1,
+        duration: 0.32,
+        ease: 'stampSlam',
+        clearProps: 'transform',
+      },
+      0.08,
+    )
+  }
+
+  // 图标盒像弹簧人偶一样夸张三段弹跳 + 剧烈摇晃
+  if (icon) {
+    tl.fromTo(
+      icon,
+      {
+        opacity: 0,
+        scale: 0.2,
+        rotate: -28,
+        y: -20,
+      },
+      {
+        opacity: 1,
+        scale: 1.35,
+        rotate: 12,
+        y: 4,
+        duration: 0.26,
+        ease: 'power2.out',
+      },
+      0.12,
+    )
+      .to(
+        icon,
+        {
+          scale: 0.88,
+          rotate: -6,
+          y: -4,
+          duration: 0.16,
+          ease: 'power1.inOut',
+        },
+        0.38,
+      )
+      .to(
+        icon,
+        {
+          scale: 1,
+          rotate: -3,
+          y: 0,
+          duration: 0.24,
+          ease: 'rubberJelly',
+          clearProps: 'transform',
+        },
+        0.54,
+      )
+  }
+
+  if (title) {
+    tl.from(
+      title,
+      {
+        opacity: 0,
+        y: 14,
+        scale: 0.94,
+        duration: 0.22,
+        ease: 'rubberJelly',
+      },
+      0.28,
+    )
+  }
+
+  if (desc) {
+    tl.from(
+      desc,
+      {
+        opacity: 0,
+        y: 10,
+        duration: 0.24,
+        ease: 'power1.out',
+      },
+      0.34,
+    )
+  }
+
+  if (actions.length) {
+    tl.from(
+      actions,
+      {
+        opacity: 0,
+        scale: 0.6,
+        y: 18,
+        stagger: 0.08,
+        duration: 0.38,
+        ease: 'rubberJelly',
+        clearProps: 'transform',
+      },
+      0.4,
+    )
+  }
+
+  return tl
+}
+
+/** 切页短促胶片曝光（保留用于平滑主容器） */
+export function playFilmFlash(el) {
+  if (!el || prefersReducedMotion()) {
+    return null
+  }
+  return gsap.fromTo(
+    el,
+    { opacity: 0.45 },
+    { opacity: 0, duration: DUR.flash * 2, ease: 'none' },
+  )
+}
+
+/**
+ * 仅动画新出现的节点
+ */
+export function animateFresh(elements, seen, getKey, preset, vars) {
+  const els = toArray(elements)
+  const liveKeys = new Set()
+  const fresh = []
+  for (const el of els) {
+    const key = getKey(el)
+    liveKeys.add(key)
+    if (!seen.has(key)) {
+      seen.add(key)
+      fresh.push(el)
+    }
+  }
+  for (const key of [...seen]) {
+    if (!liveKeys.has(key)) {
+      seen.delete(key)
+    }
+  }
+  if (fresh.length) {
+    preset(fresh, vars)
+  }
+  return fresh
+}
+
+/** 票根网格入场 */
+export function punchTicketGrid(cards, seen, getKey, scroller, ctx) {
+  const els = toArray(cards)
+  const liveKeys = new Set()
+  const fresh = []
+  for (const el of els) {
+    const key = getKey(el)
+    liveKeys.add(key)
+    if (!seen.has(key)) {
+      seen.add(key)
+      fresh.push(el)
+    }
+  }
+  for (const key of [...seen]) {
+    if (!liveKeys.has(key)) {
+      seen.delete(key)
+    }
+  }
+
+  const isAppend = fresh.length < els.length
+  if (!isAppend) {
+    ctx?.revert()
+  }
+  if (!fresh.length) {
+    return
+  }
+
+  if (isAppend || prefersReducedMotion() || !scroller) {
+    ticketPunch(fresh, { stagger: 0.045 })
+    return
+  }
+
+  const immediate = fresh.slice(0, FIRST_TICKET_COUNT)
+  const rest = fresh.slice(FIRST_TICKET_COUNT)
+  ticketPunch(immediate, { stagger: 0.045 })
+  if (!rest.length || !ctx) {
+    return
+  }
+  ctx.add(() => {
+    rest.forEach((el) => {
+      ticketPunch(el, {
+        scrollTrigger: {
+          trigger: el,
+          scroller,
+          start: 'top 92%',
+          once: true,
+        },
+      })
+    })
+  })
+}
+
+/**
+ * 【果冻橡皮管 Hover & 踩扁按压】(Rubber Jelly Hover & Squash Press)
+ * 悬停时：向上拔起 + 纵向拉伸瘦长 + 俏皮侧倾（Squash & Stretch）
+ * 点击时：向下踩压 + 横向压扁拉宽（Squash Down）
+ * 松手时：强力弹跳弹回
+ */
+export function bindRubberJelly(el, options = {}) {
+  if (!el || prefersReducedMotion()) {
+    return () => {}
+  }
+
+  const liftY = options.y ?? -6
+  const liftRotate = options.rotate ?? -1.8
+  const liftScaleX = options.scaleX ?? 0.98
+  const liftScaleY = options.scaleY ?? 1.04
+
+  let activeTween = null
+
+  const onEnter = () => {
+    activeTween?.kill()
+    activeTween = gsap.to(el, {
+      y: liftY,
+      rotate: liftRotate,
+      scaleX: liftScaleX,
+      scaleY: liftScaleY,
+      duration: 0.28,
+      ease: 'rubberJelly',
+      overwrite: 'auto',
+    })
+  }
+
+  const onLeave = () => {
+    activeTween?.kill()
+    activeTween = gsap.to(el, {
+      y: 0,
+      rotate: 0,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 0.35,
+      ease: 'rubberJelly',
+      overwrite: 'auto',
+      clearProps: 'transform',
+    })
+  }
+
+  const onDown = () => {
+    activeTween?.kill()
+    activeTween = gsap.to(el, {
+      y: 3.5,
+      rotate: 0,
+      scaleX: 1.06,
+      scaleY: 0.88,
+      duration: 0.12,
+      ease: 'power2.in',
+      overwrite: 'auto',
+    })
+  }
+
+  const onUp = () => {
+    activeTween?.kill()
+    activeTween = gsap.to(el, {
+      y: liftY,
+      rotate: liftRotate,
+      scaleX: liftScaleX,
+      scaleY: liftScaleY,
+      duration: 0.26,
+      ease: 'rubberJelly',
+      overwrite: 'auto',
+    })
+  }
+
+  el.addEventListener('mouseenter', onEnter)
+  el.addEventListener('mouseleave', onLeave)
+  el.addEventListener('mousedown', onDown)
+  el.addEventListener('mouseup', onUp)
+
+  return () => {
+    activeTween?.kill()
+    el.removeEventListener('mouseenter', onEnter)
+    el.removeEventListener('mouseleave', onLeave)
+    el.removeEventListener('mousedown', onDown)
+    el.removeEventListener('mouseup', onUp)
+    gsap.set(el, { clearProps: 'transform' })
+  }
+}
+
+// 兼容别名
+export const bindHoverLift = bindRubberJelly
+
+/** 滚动视口到顶部 */
+export function scrollElementToTop(scroller, duration = DUR.scroll) {
+  if (!scroller) {
+    return null
+  }
+  if (prefersReducedMotion()) {
+    scroller.scrollTop = 0
+    return null
+  }
+  return gsap.to(scroller, {
+    scrollTo: { y: 0 },
+    duration,
+    ease: 'mechanical',
+  })
+}

@@ -1,10 +1,11 @@
 <template>
-  <section class="page_view">
+  <section ref="pageRef" class="page_view">
     <Header />
 
     <div class="page_body">
       <MagnetInput
         ref="magnetInputRef"
+        class="motion_enter"
         :adding="torrentStore.adding"
         @add="onAdd"
       />
@@ -15,7 +16,7 @@
           v-model:selected-hashes="selectedHashes"
         />
 
-        <div v-if="visibleTasks.length" class="task_list">
+        <div v-if="visibleTasks.length" ref="taskListRef" class="task_list">
           <TaskCard
             v-for="task in visibleTasks"
             :key="task.infoHash"
@@ -44,7 +45,7 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { Message } from "@arco-design/web-vue";
 import Header from "./Header.vue";
 import MagnetInput from "./MagnetInput.vue";
@@ -54,12 +55,20 @@ import TaskTabEmpty from "./TaskTabEmpty.vue";
 import HomeEmpty from "./HomeEmpty.vue";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
+import {
+  animateFresh,
+  playPageEnter,
+  squashDrop,
+} from "@renderer/utils/motion";
 
 const torrentStore = useTorrentStore();
 const { addMagnet } = usePlayMagnet();
 const magnetInputRef = ref(null);
+const pageRef = ref(null);
+const taskListRef = ref(null);
 const selectedHashes = ref([]);
 const activeTab = ref("downloading");
+const seenTaskHashes = new Set();
 
 const downloadingTasks = computed(() =>
   torrentStore.tasks.filter((task) => task.status !== "done"),
@@ -72,6 +81,31 @@ const doneTasks = computed(() =>
 const visibleTasks = computed(() =>
   activeTab.value === "done" ? doneTasks.value : downloadingTasks.value,
 );
+
+watch(activeTab, () => {
+  seenTaskHashes.clear();
+});
+
+watch(
+  visibleTasks,
+  async () => {
+    await nextTick();
+    const cards = taskListRef.value?.querySelectorAll(".task_card");
+    animateFresh(
+      cards,
+      seenTaskHashes,
+      (el) => el.dataset.hash,
+      squashDrop,
+      { stagger: 0.07 },
+    );
+  },
+  { flush: "post", immediate: true },
+);
+
+onMounted(async () => {
+  await nextTick();
+  playPageEnter(pageRef.value);
+});
 
 watch(
   () => torrentStore.tasks.map((task) => task.infoHash),

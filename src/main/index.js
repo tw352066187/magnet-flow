@@ -98,6 +98,12 @@ function createWindow() {
     return { action: "deny" };
   });
 
+  if (is.dev) {
+    mainWindow.webContents.on("console-message", (_, level, message, line, sourceId) => {
+      console.log(`[renderer console ${level}] ${message} (${sourceId}:${line})`);
+    });
+  }
+
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
     mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
   } else {

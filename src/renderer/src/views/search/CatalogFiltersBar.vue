@@ -432,13 +432,20 @@ function onRatingFilter(value) {
     border-color var(--transition-fast),
     box-shadow 180ms ease,
     background var(--transition-fast),
-    color var(--transition-fast);
+    color var(--transition-fast),
+    transform var(--anim-pop-duration) var(--ease-pop);
 }
 
 .pill_btn:not(.is_active):hover:not(:disabled) {
   border-color: var(--ink-black);
   color: var(--ink-black);
   background: #ffffff;
+  transform: translateY(-2.5px) scale(1.03);
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
+}
+
+.pill_btn:active:not(:disabled) {
+  transform: translateY(1.5px) scale(0.96);
 }
 
 .pill_btn.is_active,
@@ -447,7 +454,12 @@ function onRatingFilter(value) {
   color: #ffffff;
   border-color: var(--ink-black);
   font-weight: 800;
-  box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
+  box-shadow: 2px 2px 0 var(--shadow-color-subtle);
+}
+
+.pill_btn.is_active:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: var(--shadow-comic-sm);
 }
 
 .pill_btn_icon {

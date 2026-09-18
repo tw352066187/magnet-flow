@@ -35,7 +35,7 @@
           <div class="season_poster_img_box">
             <div class="season_poster_fallback">
               <div class="fallback_stamp">
-                <icon-film class="fallback_icon" />
+                <icon-video-camera class="fallback_icon" />
                 <span class="fallback_char">{{ seasonShortCode(season) }}</span>
               </div>
               <span class="fallback_label">SEASON</span>
@@ -63,10 +63,7 @@
               <div class="season_caption_title">
                 {{ seasonTitle(season) }}
               </div>
-              <div
-                v-if="seasonCountText(season)"
-                class="season_caption_count"
-              >
+              <div v-if="seasonCountText(season)" class="season_caption_count">
                 {{ seasonCountText(season) }}
               </div>
             </div>

@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="cardRef"
     class="ticket_card"
     tabindex="0"
     role="button"
@@ -31,7 +32,7 @@
       />
       <div v-else class="poster_fallback">
         <div class="fallback_stamp">
-          <icon-film class="fallback_icon" />
+          <icon-video-camera class="fallback_icon" />
           <span class="fallback_char">{{ posterLetter(item.title) }}</span>
         </div>
         <span class="fallback_label">FILM REEL</span>
@@ -101,8 +102,9 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { displayRating, posterLetter } from "../helpers/mediaDisplay";
+import { bindHoverLift } from "@renderer/utils/motion";
 
 const props = defineProps({
   item: {
@@ -112,6 +114,22 @@ const props = defineProps({
 });
 
 defineEmits(["select"]);
+
+const cardRef = ref(null);
+let unbindHover = null;
+
+onMounted(() => {
+  unbindHover = bindHoverLift(cardRef.value, {
+    y: -8,
+    rotate: -2.8,
+    scaleX: 0.98,
+    scaleY: 1.04,
+  });
+});
+
+onUnmounted(() => {
+  unbindHover?.();
+});
 
 const rating = computed(() => displayRating(props.item));
 
@@ -350,19 +368,19 @@ function onImageError(e) {
   border-radius: var(--radius-lg);
   background: #ffffff;
   color: var(--ink-black);
-  box-shadow: 2px 2px 0 var(--ink-black);
+  box-shadow: 2.5px 2.5px 0 var(--ink-black);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transform: rotate(-9deg) scale(0.85);
+  transform: rotate(-14deg) scale(0.75);
   transition: transform var(--anim-pop-duration) var(--ease-pop);
   padding: 3px;
   user-select: none;
 }
 
 .ticket_card:hover .admit_stamp {
-  transform: rotate(-4deg) scale(1);
+  transform: rotate(-3deg) scale(1.06);
 }
 
 .admit_en {

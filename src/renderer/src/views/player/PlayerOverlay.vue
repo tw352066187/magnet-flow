@@ -4,7 +4,7 @@
   </div>
 
   <div v-else-if="failed" class="video_overlay" style="pointer-events: auto">
-    <div class="video_overlay_center">
+    <div ref="failRef" class="video_overlay_center">
       <icon-exclamation-circle-fill
         :style="{ fontSize: '36px', color: 'var(--danger)' }"
       />
@@ -29,9 +29,11 @@
 </template>
 
 <script setup>
+import { nextTick, ref, watch } from "vue";
 import PlayerLoadingCard from "./PlayerLoadingCard.vue";
+import { stampIn } from "@renderer/utils/motion";
 
-defineProps({
+const props = defineProps({
   buffering: {
     type: Boolean,
     default: false,
@@ -51,4 +53,18 @@ defineProps({
 });
 
 defineEmits(["fallback"]);
+
+const failRef = ref(null);
+
+watch(
+  () => props.failed,
+  async (failed) => {
+    if (!failed) {
+      return;
+    }
+    await nextTick();
+    stampIn(failRef.value);
+  },
+  { immediate: true },
+);
 </script>

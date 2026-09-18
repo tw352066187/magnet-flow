@@ -316,6 +316,15 @@
   color: var(--ink-black);
   cursor: pointer;
   box-shadow: none;
+  transition: transform var(--anim-pop-duration) var(--ease-pop);
+}
+
+.scroll_top_fab:hover {
+  transform: translateY(-5px) scale(1.08);
+}
+
+.scroll_top_fab:active {
+  transform: translateY(2px) scaleX(1.15) scaleY(0.85);
 }
 
 .scroll_top_paint_bg {
@@ -345,4 +354,11 @@
   z-index: 1;
   font-size: 16px;
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll_top_fab:hover,
+  .scroll_top_fab:active {
+    transform: none;
+  }
 }

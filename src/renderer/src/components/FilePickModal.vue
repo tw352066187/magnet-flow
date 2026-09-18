@@ -74,8 +74,9 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { formatBytes } from "@renderer/utils/format";
+import { squashDrop, stampIn } from "@renderer/utils/motion";
 
 const props = defineProps({
   task: {
@@ -177,6 +178,20 @@ watch(
     selectedIndexes.value = current.length
       ? current
       : videos.value.map((file) => file.index);
+    nextTick(() => {
+      window.setTimeout(() => {
+        const modal = document.querySelector(".pick_modal");
+        if (!modal) {
+          return;
+        }
+        stampIn(modal.querySelector(".pick_modal_title"));
+        squashDrop(modal.querySelector(".pick_toolbar"), { delay: 0.05 });
+        squashDrop(modal.querySelectorAll(".pick_row"), {
+          stagger: 0.035,
+          delay: 0.1,
+        });
+      }, 80);
+    });
   },
   { immediate: true },
 );

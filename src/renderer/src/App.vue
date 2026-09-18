@@ -3,8 +3,8 @@
     <StartupSplash v-if="!isPlayerPopup" />
     <aside v-if="!isPlayerPopup" class="side_nav">
       <div class="side_top">
-        <div class="brand">
-          <div class="brand_mark">
+        <div class="brand" @mouseenter="onBrandHover">
+          <div ref="brandMarkRef" class="brand_mark">
             <span class="brand_mark_char">M</span>
           </div>
           <div>
@@ -80,6 +80,7 @@
     </aside>
 
     <main :class="['page_main', { page_main_popup: isPlayerPopup }]">
+      <div ref="filmFlashRef" class="film_flash" aria-hidden="true" />
       <router-view v-slot="{ Component }">
         <keep-alive include="SearchView">
           <component :is="Component" />
@@ -98,7 +99,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { Message } from "@arco-design/web-vue";
 import { useTorrentStore } from "@renderer/stores/torrent";
@@ -107,13 +108,27 @@ import { formatSpeed } from "@renderer/utils/format";
 import FilePickModal from "@renderer/components/FilePickModal.vue";
 import StartupSplash from "@renderer/components/StartupSplash.vue";
 import { openPlayer } from "@renderer/utils/player";
+import {
+  gsap,
+  paperDrop,
+  playFilmFlash,
+  prefersReducedMotion,
+  stampIn,
+  wobble,
+} from "@renderer/utils/motion";
 
 const route = useRoute();
 const torrentStore = useTorrentStore();
 const settingStore = useSettingStore();
 const confirmingPick = ref(false);
+const filmFlashRef = ref(null);
+const brandMarkRef = ref(null);
 let stopListen = null;
 let stopHistoryListen = null;
+
+function onBrandHover() {
+  wobble(brandMarkRef.value);
+}
 
 const pickTask = computed(
   () => torrentStore.tasks.find((task) => task.needsFilePick) || null,
@@ -192,7 +207,49 @@ async function onCancelPick() {
   }
 }
 
+watch(
+  () => route.name,
+  async (name, prev) => {
+    if (!prev || name === prev || isPlayerPopup.value) {
+      return;
+    }
+    playFilmFlash(filmFlashRef.value);
+    if (!prefersReducedMotion()) {
+      await nextTick();
+      const mainView = document.querySelector(".page_main .page_view");
+      if (mainView) {
+        gsap.fromTo(
+          mainView,
+          {
+            opacity: 0,
+            y: 28,
+            scaleX: 0.96,
+            scaleY: 1.04,
+          },
+          {
+            opacity: 1,
+            y: 0,
+            scaleX: 1,
+            scaleY: 1,
+            duration: 0.45,
+            ease: "rubberJelly",
+            clearProps: "transform",
+          },
+        );
+      }
+    }
+  },
+);
+
 onMounted(async () => {
+  await nextTick();
+  gsap.delayedCall(1.2, () => {
+    stampIn(document.querySelector(".brand_mark"));
+    paperDrop(document.querySelectorAll(".nav_item"), {
+      stagger: 0.05,
+      delay: 0.04,
+    });
+  });
   await settingStore.load();
   await torrentStore.refresh();
   stopListen = window.magnetAPI.onTaskUpdate((tasks) => {
@@ -231,6 +288,16 @@ onUnmounted(() => {
   padding: 0;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+.film_flash {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .page_main_popup {
@@ -280,6 +347,7 @@ onUnmounted(() => {
   flex-shrink: 0;
   letter-spacing: -0.05em;
   transform: rotate(-3deg);
+  transform-origin: 50% 100%;
   transition: transform var(--transition-normal);
 }
 
@@ -336,7 +404,8 @@ onUnmounted(() => {
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     background var(--transition-fast),
     border-color var(--transition-fast),
-    color var(--transition-fast);
+    color var(--transition-fast),
+    transform var(--anim-pop-duration) var(--ease-pop);
   position: relative;
 }
 
@@ -345,6 +414,7 @@ onUnmounted(() => {
   border: var(--border-ink);
   color: var(--ink-black);
   box-shadow: var(--shadow-comic-sm);
+  transform: translateY(-3px) scale(1.02);
 }
 
 .nav_item.router-link-active {
@@ -356,11 +426,13 @@ onUnmounted(() => {
 
 .nav_item.router-link-active:hover {
   box-shadow: var(--shadow-comic);
+  transform: translateY(-3px) scale(1.02);
 }
 
 .nav_item.router-link-active:active,
 .nav_item:active {
   box-shadow: var(--shadow-comic-press);
+  transform: translateY(2px) scaleX(1.04) scaleY(0.94);
   transition-duration: 0.12s;
 }
 
@@ -464,5 +536,14 @@ onUnmounted(() => {
 
 .side_tasks_val .total_num {
   color: var(--ink-medium);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav_item:hover,
+  .nav_item.router-link-active:hover,
+  .nav_item:active,
+  .nav_item.router-link-active:active {
+    transform: none;
+  }
 }
 </style>

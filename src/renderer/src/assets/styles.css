@@ -77,13 +77,13 @@
   --shadow-comic-hover: 4px 4px 0 var(--shadow-color);
   --shadow-comic-press: 1px 1px 0 var(--shadow-color);
 
-  /* 弹性弹出动效（对齐 Arco Tooltip：0.3s + cubic-bezier(0.3, 1.3, 0.3, 1)） */
-  --ease-pop: cubic-bezier(0.3, 1.3, 0.3, 1);
-  --anim-pop-duration: 0.3s;
+  /* 弹性弹出动效（对齐 1930s 橡皮管弹性回弹） */
+  --ease-pop: cubic-bezier(0.18, 1.48, 0.32, 1);
+  --anim-pop-duration: 0.32s;
   --ease-rubber: var(--ease-pop);
   --ease-mechanical: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --transition-fast: 120ms ease;
-  --transition-normal: 180ms var(--ease-mechanical);
+  --transition-fast: 140ms ease;
+  --transition-normal: 220ms var(--ease-mechanical);
   --transition-rubber: var(--anim-pop-duration) var(--ease-pop);
 }
 
@@ -189,7 +189,10 @@ textarea,
   border: var(--border-ink-thick);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-comic);
-  transition: border-color var(--transition-fast), box-shadow 180ms ease;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow 180ms ease,
+    transform var(--anim-pop-duration) var(--ease-pop);
   position: relative;
 }
 
@@ -199,6 +202,15 @@ textarea,
 .history_card:hover {
   border-color: var(--ink-dark);
   box-shadow: var(--shadow-comic-hover);
+  transform: translateY(-5px) scale(1.008);
+}
+
+.magnet_box:active,
+.task_card:active,
+.setting_card:active,
+.history_card:active {
+  transform: translateY(2.5px) scaleX(1.025) scaleY(0.96);
+  box-shadow: var(--shadow-comic-press);
 }
 
 /* 任务列表卡片 */
@@ -404,7 +416,8 @@ textarea,
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     background var(--transition-fast),
     color var(--transition-fast),
-    border-color var(--transition-fast);
+    border-color var(--transition-fast),
+    transform var(--anim-pop-duration) var(--ease-pop);
 }
 
 .control_btn:focus,
@@ -418,10 +431,12 @@ textarea,
   color: var(--ink-black);
   border-color: var(--ink-black);
   box-shadow: 2px 2px 0 var(--shadow-color);
+  transform: translateY(-2px);
 }
 
 .control_btn:active {
   box-shadow: 0 0 0 transparent;
+  transform: translateY(1px);
   transition-duration: 0.12s;
 }
 
@@ -484,7 +499,7 @@ textarea,
 }
 
 .empty_state:hover .empty_icon_box {
-  transform: rotate(0deg) scale(1.08);
+  transform: rotate(0deg) scale(1.08) translateY(-3px);
   box-shadow: var(--shadow-comic);
 }
 
@@ -593,17 +608,20 @@ textarea,
   transition:
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     background 120ms ease,
-    border-color 120ms ease !important;
+    border-color 120ms ease,
+    transform var(--anim-pop-duration) var(--ease-pop) !important;
 }
 
 .arco-btn-primary:hover {
   background: var(--ink-dark) !important;
   border-color: var(--ink-dark) !important;
-  box-shadow: 3.5px 3.5px 0 var(--shadow-color), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 4px 4px 0 var(--shadow-color), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  transform: translateY(-3.5px) scaleY(1.04);
 }
 
 .arco-btn-primary:active {
   box-shadow: 1px 1px 0 var(--shadow-color), inset 0 1px 0 rgba(0, 0, 0, 0.2) !important;
+  transform: translateY(2px) scaleX(1.05) scaleY(0.92);
   transition-duration: 0.12s !important;
 }
 
@@ -621,7 +639,8 @@ textarea,
   transition:
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     background 120ms ease,
-    border-color 120ms ease !important;
+    border-color 120ms ease,
+    transform var(--anim-pop-duration) var(--ease-pop) !important;
 }
 
 .arco-btn-secondary:hover,
@@ -629,12 +648,14 @@ textarea,
 .arco-btn-outline:hover {
   background: var(--paper-warm) !important;
   box-shadow: var(--shadow-comic) !important;
+  transform: translateY(-3.5px) scaleY(1.04);
 }
 
 .arco-btn-secondary:active,
 .arco-btn-default:active,
 .arco-btn-outline:active {
   box-shadow: var(--shadow-comic-press) !important;
+  transform: translateY(2px) scaleX(1.05) scaleY(0.92);
   transition-duration: 0.12s !important;
 }
 
@@ -798,3 +819,75 @@ textarea,
   border: 1px solid var(--ink-black) !important;
   box-shadow: var(--shadow-comic-xs) !important;
 }
+
+/* 全局 Message：白卡硬阴影印章 */
+.arco-message {
+  background: #ffffff !important;
+  border: var(--border-ink-thick) !important;
+  border-radius: var(--radius-md) !important;
+  box-shadow: var(--shadow-comic) !important;
+  color: var(--ink-black) !important;
+  font-weight: 700 !important;
+  padding: 10px 14px !important;
+}
+
+.arco-message-icon {
+  color: var(--ink-black) !important;
+}
+
+.arco-message-success .arco-message-icon,
+.arco-message-error .arco-message-icon,
+.arco-message-warning .arco-message-icon,
+.arco-message-info .arco-message-icon {
+  color: var(--ink-black) !important;
+}
+
+.arco-message-wrapper {
+  animation: message-stamp 0.3s cubic-bezier(0.3, 1.3, 0.3, 1);
+}
+
+@keyframes message-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.1) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status_dot.is_downloading,
+  .glow_spinner_ring,
+  .glow_spinner_core,
+  .skeleton_ticket_head,
+  .skeleton_poster,
+  .skeleton_line,
+  .arco-message-wrapper {
+    animation: none !important;
+  }
+
+  .magnet_box:hover,
+  .task_card:hover,
+  .setting_card:hover,
+  .history_card:hover,
+  .magnet_box:active,
+  .task_card:active,
+  .setting_card:active,
+  .history_card:active,
+  .arco-btn-primary:hover,
+  .arco-btn-primary:active,
+  .arco-btn-secondary:hover,
+  .arco-btn-secondary:active,
+  .arco-btn-default:hover,
+  .arco-btn-default:active,
+  .arco-btn-outline:hover,
+  .arco-btn-outline:active,
+  .control_btn:hover,
+  .control_btn:active,
+  .empty_state:hover .empty_icon_box {
+    transform: none !important;
+  }
+}
+

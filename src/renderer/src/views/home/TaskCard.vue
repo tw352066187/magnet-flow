@@ -1,5 +1,10 @@
 <template>
-  <article class="task_card" :class="{ is_selected: selected }">
+  <article
+    ref="cardRef"
+    class="task_card"
+    :class="{ is_selected: selected }"
+    :data-hash="task.infoHash"
+  >
     <label class="task_check_wrap pdt" @click.stop>
       <a-checkbox v-model="selected" />
     </label>
@@ -246,7 +251,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { Message, Modal } from "@arco-design/web-vue";
 import {
   formatBytes,
@@ -257,6 +262,7 @@ import {
 import { openExternal } from "@renderer/utils/player";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
 import { useTorrentStore } from "@renderer/stores/torrent";
+import { bindRubberJelly } from "@renderer/utils/motion";
 
 const props = defineProps({
   task: {
@@ -268,6 +274,17 @@ const props = defineProps({
 const selected = defineModel("selected", {
   type: Boolean,
   default: false,
+});
+
+const cardRef = ref(null);
+let unbindHover = null;
+
+onMounted(() => {
+  unbindHover = bindRubberJelly(cardRef.value, { y: -5, rotate: -1.2 });
+});
+
+onUnmounted(() => {
+  unbindHover?.();
 });
 
 const torrentStore = useTorrentStore();

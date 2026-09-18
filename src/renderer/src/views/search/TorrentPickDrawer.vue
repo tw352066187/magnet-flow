@@ -11,7 +11,7 @@
     <template #title>
       <div class="tc_drawer_topbar">
         <div class="topbar_left">
-          <icon-film class="topbar_icon" />
+          <icon-video-camera class="topbar_icon" />
           <span class="topbar_brand">影视磁力档案卷宗</span>
           <span class="topbar_tag">TORRENTCLAW SYNC</span>
         </div>
@@ -184,74 +184,80 @@
         </template>
       </main>
 
-      <button
-        v-show="showScrollTopFab"
-        type="button"
-        class="scroll_top_fab"
-        title="回到顶部"
-        aria-label="回到顶部"
-        @click="scrollDrawerToTop"
-      >
-        <svg
-          class="scroll_top_paint_bg"
-          viewBox="0 0 44 44"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
+      <Transition :css="false" @enter="onFabEnter" @leave="onFabLeave">
+        <button
+          v-if="showScrollTopFab"
+          ref="scrollTopFabRef"
+          type="button"
+          class="scroll_top_fab"
+          title="回到顶部"
+          aria-label="回到顶部"
+          @click="scrollDrawerToTop"
         >
-          <defs>
-            <clipPath id="scroll_top_paint_clip">
-              <circle cx="22" cy="22" r="18" />
-            </clipPath>
-          </defs>
-          <circle
-            class="scroll_top_disc"
-            cx="22"
-            cy="22"
-            r="18"
-            stroke="currentColor"
-            stroke-width="2"
-          />
-          <g clip-path="url(#scroll_top_paint_clip)" class="scroll_top_strokes">
-            <path
-              d="M8 15h28"
-              stroke="#ffd4cc"
-              stroke-width="4"
-              stroke-linecap="round"
-              opacity="0.55"
+          <svg
+            class="scroll_top_paint_bg"
+            viewBox="0 0 44 44"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <defs>
+              <clipPath id="scroll_top_paint_clip">
+                <circle cx="22" cy="22" r="18" />
+              </clipPath>
+            </defs>
+            <circle
+              class="scroll_top_disc"
+              cx="22"
+              cy="22"
+              r="18"
+              stroke="currentColor"
+              stroke-width="2"
             />
-            <path
-              d="M7 19.5h30"
-              stroke="#f0a89e"
-              stroke-width="4.5"
-              stroke-linecap="round"
-              opacity="0.45"
-            />
-            <path
-              d="M8 24h28"
-              stroke="#e89288"
-              stroke-width="4"
-              stroke-linecap="round"
-              opacity="0.32"
-            />
-            <path
-              d="M9 28.5h26"
-              stroke="#ffc8c0"
-              stroke-width="3.5"
-              stroke-linecap="round"
-              opacity="0.4"
-            />
-            <path
-              d="M10 32.5h24"
-              stroke="#dea098"
-              stroke-width="3"
-              stroke-linecap="round"
-              opacity="0.28"
-            />
-          </g>
-        </svg>
-        <icon-up class="scroll_top_icon" />
-      </button>
+            <g
+              clip-path="url(#scroll_top_paint_clip)"
+              class="scroll_top_strokes"
+            >
+              <path
+                d="M8 15h28"
+                stroke="#ffd4cc"
+                stroke-width="4"
+                stroke-linecap="round"
+                opacity="0.55"
+              />
+              <path
+                d="M7 19.5h30"
+                stroke="#f0a89e"
+                stroke-width="4.5"
+                stroke-linecap="round"
+                opacity="0.45"
+              />
+              <path
+                d="M8 24h28"
+                stroke="#e89288"
+                stroke-width="4"
+                stroke-linecap="round"
+                opacity="0.32"
+              />
+              <path
+                d="M9 28.5h26"
+                stroke="#ffc8c0"
+                stroke-width="3.5"
+                stroke-linecap="round"
+                opacity="0.4"
+              />
+              <path
+                d="M10 32.5h24"
+                stroke="#dea098"
+                stroke-width="3"
+                stroke-linecap="round"
+                opacity="0.28"
+              />
+            </g>
+          </svg>
+          <icon-up class="scroll_top_icon" />
+        </button>
+      </Transition>
     </div>
   </a-drawer>
 </template>
@@ -275,6 +281,13 @@ import {
   groupTorrentsByQuality,
   sortTorrents,
 } from "./helpers/torrentFilters";
+import {
+  DUR,
+  gsap,
+  prefersReducedMotion,
+  scrollElementToTop,
+  squashDrop,
+} from "@renderer/utils/motion";
 
 const visible = defineModel("visible", {
   type: Boolean,
@@ -315,6 +328,7 @@ const viewportRef = ref(null);
 const episodeFlowRef = ref(null);
 const episodeScrollMargin = ref(0);
 const showScrollTopFab = ref(false);
+const scrollTopFabRef = ref(null);
 const SCROLL_TOP_THRESHOLD = 240;
 const episodeListCacheTick = ref(0);
 const toolbarStickyStuck = ref(false);
@@ -644,6 +658,9 @@ watch(visible, (val) => {
   nextTick(() => {
     attachViewportScroll();
     attachToolbarStickyObserver();
+    window.setTimeout(() => {
+      playDrawerCascade();
+    }, 160);
   });
 });
 
@@ -700,8 +717,107 @@ function detachToolbarStickyObserver() {
   toolbarStickyStuck.value = false;
 }
 
+function playDrawerCascade() {
+  const viewport = viewportRef.value;
+  if (!viewport) {
+    return;
+  }
+  squashDrop(viewport.querySelector(".tc_hero_section"));
+  squashDrop(viewport.querySelector(".source_toolbar_wrap"), { delay: 0.08 });
+  squashDrop(viewport.querySelector(".tc_main_section"), { delay: 0.16 });
+}
+
+function onFabEnter(el, done) {
+  if (prefersReducedMotion()) {
+    gsap.fromTo(
+      el,
+      { opacity: 0 },
+      { opacity: 1, duration: DUR.fast, onComplete: done },
+    );
+    return;
+  }
+  const tl = gsap.timeline({ onComplete: done });
+  tl.fromTo(
+    el,
+    { opacity: 0, y: 36, scaleX: 0.7, scaleY: 1.35, rotate: -15 },
+    {
+      opacity: 1,
+      y: 4,
+      scaleX: 1.22,
+      scaleY: 0.8,
+      rotate: 3,
+      duration: 0.26,
+      ease: "power2.in",
+    },
+  )
+    .to(el, {
+      y: -6,
+      scaleX: 0.94,
+      scaleY: 1.08,
+      rotate: -1,
+      duration: 0.14,
+      ease: "power1.out",
+    })
+    .to(el, {
+      y: 0,
+      scaleX: 1,
+      scaleY: 1,
+      rotate: 0,
+      duration: 0.18,
+      ease: "rubberJelly",
+      clearProps: "transform",
+    });
+}
+
+function onFabLeave(el, done) {
+  if (prefersReducedMotion()) {
+    gsap.to(el, { opacity: 0, duration: DUR.fast, onComplete: done });
+    return;
+  }
+  gsap.to(el, {
+    opacity: 0,
+    y: 20,
+    scale: 0.6,
+    rotate: 15,
+    duration: 0.22,
+    ease: "power2.in",
+    onComplete: done,
+  });
+}
+
 function scrollDrawerToTop() {
-  viewportRef.value?.scrollTo({ top: 0, behavior: "smooth" });
+  const viewport = viewportRef.value;
+  if (!viewport) {
+    return;
+  }
+  const fab = scrollTopFabRef.value;
+  if (fab && !prefersReducedMotion()) {
+    // 橡皮管皮球弹射蓄力与反冲动效 (Squash & Rocket Spring)
+    const tl = gsap.timeline();
+    tl.to(fab, {
+      scaleX: 1.25,
+      scaleY: 0.75,
+      y: 4,
+      duration: 0.1,
+      ease: "power1.in",
+    })
+      .to(fab, {
+        scaleX: 0.85,
+        scaleY: 1.28,
+        y: -14,
+        duration: 0.18,
+        ease: "power2.out",
+      })
+      .to(fab, {
+        scaleX: 1,
+        scaleY: 1,
+        y: 0,
+        duration: 0.25,
+        ease: "rubberJelly",
+        clearProps: "transform",
+      });
+  }
+  scrollElementToTop(viewport);
 }
 
 onUnmounted(() => {

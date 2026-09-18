@@ -1,5 +1,5 @@
 <template>
-  <section class="page_view">
+  <section ref="pageRef" class="page_view">
     <header class="page_header history_header">
       <div>
         <h1 class="page_title">
@@ -29,7 +29,7 @@
         <article
           v-for="item in settingStore.history"
           :key="`${item.infoHash}-${item.fileIndex}`"
-          class="history_card task_card"
+          class="history_card task_card motion_enter"
         >
           <div class="task_main_col">
             <div class="task_title_row">
@@ -88,7 +88,7 @@
       </div>
 
       <!-- 暂无历史空状态 -->
-      <div v-else class="empty_state magnet_box">
+      <div v-else ref="emptyRef" class="empty_state magnet_box">
         <div class="empty_tape">NO RECORDS / 留白</div>
         <div class="empty_icon_box">
           <icon-history />
@@ -114,19 +114,34 @@
 </template>
 
 <script setup>
-import { onMounted } from "vue";
+import { nextTick, onMounted, onUnmounted, ref } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { useSettingStore } from "@renderer/stores/setting";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { formatDuration } from "@renderer/utils/format";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
+import { emptyStateIn, playPageEnter, bindRubberJelly } from "@renderer/utils/motion";
 
 const settingStore = useSettingStore();
 const torrentStore = useTorrentStore();
 const { addMagnet, goPlay } = usePlayMagnet();
+const pageRef = ref(null);
+const emptyRef = ref(null);
+const cleanups = [];
 
 onMounted(async () => {
   await settingStore.refreshHistory();
+  await nextTick();
+  playPageEnter(pageRef.value);
+  emptyStateIn(emptyRef.value);
+  const cards = document.querySelectorAll(".history_card");
+  cards.forEach((card) => {
+    cleanups.push(bindRubberJelly(card, { y: -5, rotate: -1.2 }));
+  });
+});
+
+onUnmounted(() => {
+  cleanups.forEach((fn) => fn());
 });
 
 function getProgressPercent(item) {

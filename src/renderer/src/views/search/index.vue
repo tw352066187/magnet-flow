@@ -1,11 +1,12 @@
 <template>
-  <section id="search_page_view" class="page_view search_page_view">
+  <section id="search_page_view" ref="pageRef" class="page_view search_page_view">
     <Header />
 
     <div ref="pageBodyRef" class="page_body">
-      <SearchBar ref="searchBarRef" />
+      <SearchBar ref="searchBarRef" class="motion_enter" />
 
       <CatalogFiltersBar
+        class="motion_enter"
         @focus-search="searchBarRef?.focusInput?.()"
         @clear-suggest="searchBarRef?.clearSuggest?.()"
       />
@@ -108,6 +109,7 @@ import SearchResultGrid from "./SearchResultGrid.vue";
 import TorrentPickDrawer from "./TorrentPickDrawer.vue";
 import { useSearchStore } from "@renderer/stores/search";
 import { useSettingStore } from "@renderer/stores/setting";
+import { playPageEnter } from "@renderer/utils/motion";
 
 defineOptions({
   name: "SearchView",
@@ -125,6 +127,7 @@ const drawerVisible = ref(false);
 const selectedItem = ref(null);
 const pageBodyRef = ref(null);
 const searchBarRef = ref(null);
+const pageRef = ref(null);
 
 const loadedCount = computed(() => {
   if (searchStore.mode === "recent") {
@@ -281,6 +284,7 @@ watch(
 );
 
 onMounted(() => {
+  playPageEnter(pageRef.value);
   if (searchStore.hasCachedList()) {
     restoreScroll();
     return;
@@ -391,16 +395,19 @@ onDeactivated(() => {
   transition:
     border-color var(--transition-fast),
     box-shadow 180ms ease,
-    background var(--transition-fast);
+    background var(--transition-fast),
+    transform var(--anim-pop-duration) var(--ease-pop);
 }
 
 .load_more_reel_btn:hover:not(:disabled) {
   background: var(--paper-warm);
   box-shadow: var(--shadow-comic);
+  transform: translateY(-3px);
 }
 
 .load_more_reel_btn:active:not(:disabled) {
   box-shadow: var(--shadow-comic-press);
+  transform: translateY(1px);
 }
 
 .load_more_reel_btn:disabled {

@@ -128,6 +128,12 @@ const sectionCount = computed(() => {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .section_indicator.is_searching {
+    animation: none;
+  }
+}
+
 .search_section_title {
   margin: 0;
   font-size: 15px;

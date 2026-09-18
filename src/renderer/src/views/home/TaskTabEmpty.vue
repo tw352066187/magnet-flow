@@ -1,5 +1,5 @@
 <template>
-  <div class="empty_state magnet_box">
+  <div ref="rootRef" class="empty_state magnet_box">
     <div class="empty_tape">
       {{
         activeTab === "done"
@@ -85,6 +85,9 @@
 </template>
 
 <script setup>
+import { nextTick, onMounted, ref } from "vue";
+import { emptyStateIn } from "@renderer/utils/motion";
+
 defineProps({
   downloadingCount: {
     type: Number,
@@ -99,6 +102,12 @@ defineProps({
 defineEmits(["fill-test"]);
 
 const activeTab = defineModel("activeTab", { type: String, required: true });
+const rootRef = ref(null);
+
+onMounted(async () => {
+  await nextTick();
+  emptyStateIn(rootRef.value);
+});
 </script>
 
 <style scoped>

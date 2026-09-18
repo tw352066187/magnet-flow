@@ -508,17 +508,20 @@ defineExpose({
   border-radius: var(--radius-sm);
   cursor: pointer;
   box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
-  transition: all var(--transition-fast);
+  transition:
+    background var(--transition-fast),
+    box-shadow var(--transition-fast),
+    transform var(--anim-pop-duration) var(--ease-pop);
 }
 
 .quick_tag_btn:hover {
   background: var(--paper-warm);
-  /* transform: translateY(-1px); */
-  box-shadow: 2px 2px 0 var(--shadow-color);
+  transform: translateY(-3px) scale(1.04);
+  box-shadow: 2.5px 2.5px 0 var(--shadow-color);
 }
 
 .quick_tag_btn:active {
-  /* transform: translateY(0); */
+  transform: translateY(1.5px) scale(0.96);
   box-shadow: 0.5px 0.5px 0 var(--shadow-color);
 }
 
@@ -760,11 +763,12 @@ defineExpose({
 }
 
 .vintage_search_btn:hover:not(:disabled) {
-  /* transform: translateY(-1.5px); */
-  box-shadow: var(--shadow-comic);
+  transform: translateY(-4px) scaleY(1.05);
+  box-shadow: var(--shadow-comic-lg);
 }
 
 .vintage_search_btn:active:not(:disabled) {
+  transform: translateY(2px) scaleX(1.06) scaleY(0.92);
   box-shadow: var(--shadow-comic-press);
 }
 

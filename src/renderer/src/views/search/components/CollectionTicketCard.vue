@@ -1,5 +1,6 @@
 <template>
   <div
+    ref="cardRef"
     class="ticket_card"
     tabindex="0"
     role="button"
@@ -29,7 +30,7 @@
       />
       <div v-else class="poster_fallback">
         <div class="fallback_stamp">
-          <icon-film class="fallback_icon" />
+          <icon-video-camera class="fallback_icon" />
           <span class="fallback_char">{{ posterLetter(item.name) }}</span>
         </div>
         <span class="fallback_label">SAGA REEL</span>
@@ -72,8 +73,9 @@
 </template>
 
 <script setup>
-import { computed } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { posterLetter } from "../helpers/mediaDisplay";
+import { bindHoverLift } from "@renderer/utils/motion";
 
 const props = defineProps({
   item: {
@@ -83,6 +85,22 @@ const props = defineProps({
 });
 
 defineEmits(["select"]);
+
+const cardRef = ref(null);
+let unbindHover = null;
+
+onMounted(() => {
+  unbindHover = bindHoverLift(cardRef.value, {
+    y: -8,
+    rotate: -2.8,
+    scaleX: 0.98,
+    scaleY: 1.04,
+  });
+});
+
+onUnmounted(() => {
+  unbindHover?.();
+});
 
 const ticketSerial = computed(() => {
   const idStr = String(props.item.id || props.item.tmdbId || "0000");

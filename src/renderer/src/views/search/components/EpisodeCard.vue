@@ -4,7 +4,7 @@
       <div class="ep_still_box">
         <div class="ep_still_fallback">
           <div class="ep_fallback_stamp">
-            <icon-film class="ep_fallback_icon" />
+            <icon-video-camera class="ep_fallback_icon" />
             <span class="ep_fallback_label">EPISODE</span>
           </div>
         </div>
