@@ -18,7 +18,6 @@
       ref="seasonsTrackRef"
       class="seasons_poster_section"
       @scroll.passive="onSeasonsScroll"
-      @wheel="onSeasonsWheel"
     >
       <div class="seasons_poster_track">
         <button
@@ -113,8 +112,6 @@ const seasonsTrackRef = ref(null);
 const canScrollLeft = ref(false);
 const canScrollRight = ref(false);
 let seasonsResizeObserver = null;
-let isWheelThrottled = false;
-let wheelTimer = null;
 const playedSeasonEnter = ref(false);
 
 function updateScrollButtonsState() {
@@ -133,29 +130,6 @@ function onSeasonsScroll() {
   updateScrollButtonsState();
 }
 
-function onSeasonsWheel(event) {
-  const el = seasonsTrackRef.value;
-  if (!el) return;
-  if (el.scrollWidth <= el.clientWidth) return;
-
-  const delta =
-    Math.abs(event.deltaX) > Math.abs(event.deltaY)
-      ? event.deltaX
-      : event.deltaY;
-
-  if (Math.abs(delta) < 15) return;
-
-  event.preventDefault();
-  if (isWheelThrottled) return;
-
-  scrollSeasons(delta > 0 ? 1 : -1);
-  isWheelThrottled = true;
-  clearTimeout(wheelTimer);
-  wheelTimer = setTimeout(() => {
-    isWheelThrottled = false;
-  }, 350);
-}
-
 function scrollSeasons(direction) {
   const el = seasonsTrackRef.value;
   if (!el) return;
@@ -166,20 +140,22 @@ function scrollSeasons(direction) {
   });
 }
 
+function scrollActiveSeasonIntoView(behavior = "smooth") {
+  const el = seasonsTrackRef.value;
+  if (!el) return;
+  const activeCard = el.querySelector(".season_poster_card.is_active");
+  if (activeCard) {
+    activeCard.scrollIntoView({
+      behavior,
+      block: "nearest",
+      inline: "center",
+    });
+  }
+  updateScrollButtonsState();
+}
+
 function scrollToActiveSeason() {
-  nextTick(() => {
-    const el = seasonsTrackRef.value;
-    if (!el) return;
-    const activeCard = el.querySelector(".season_poster_card.is_active");
-    if (activeCard) {
-      activeCard.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-        inline: "center",
-      });
-    }
-    updateScrollButtonsState();
-  });
+  nextTick(() => scrollActiveSeasonIntoView("smooth"));
 }
 
 function seasonPoster(season) {
@@ -234,10 +210,6 @@ onBeforeUnmount(() => {
     seasonsResizeObserver.disconnect();
     seasonsResizeObserver = null;
   }
-  if (wheelTimer) {
-    clearTimeout(wheelTimer);
-    wheelTimer = null;
-  }
 });
 
 watch(seasonsTrackRef, (el, oldEl) => {
@@ -254,7 +226,11 @@ watch(seasonsTrackRef, (el, oldEl) => {
 
 watch(
   () => props.selectedSeason,
-  () => {
+  (val, oldVal) => {
+    // 初次选中由 seasons 到达分支 instant 定位，这里只处理用户切季
+    if (val == null || oldVal == null) {
+      return;
+    }
     scrollToActiveSeason();
   },
 );
@@ -268,6 +244,8 @@ watch(
     }
     playedSeasonEnter.value = true;
     await nextTick();
+    // 先把高亮季 instant 定位进可视区，再播滑入（顺序不能反，否则滚动会按变换后的位置算偏）
+    scrollActiveSeasonIntoView("auto");
     slideRowIn(seasonsTrackRef.value?.querySelectorAll(".season_poster_card"), {
       stagger: 0.06,
     });
@@ -372,7 +350,13 @@ watch(
   display: flex;
   align-items: stretch;
   gap: 12px;
-  padding: 2px 2px 8px;
+  /* 顶部防高亮 outline 被 overflow-y 裁剪；左侧防首卡描边被裁；右侧不靠 padding（内层 padding 撑不出滚动区），靠末卡 margin */
+  padding: 4px 0 8px 8px;
+}
+
+/* 末卡右外边距：outline（2px+1px 偏移）与硬阴影（3.5px）不计入滚动宽度，用实体 margin 撑出可视边距，滑到头也不裁 */
+.season_poster_card:last-child {
+  margin-right: 8px;
 }
 
 .season_poster_card {
@@ -404,8 +388,21 @@ watch(
   opacity: 1;
   border-color: var(--ink-black);
   box-shadow: var(--shadow-comic);
-  outline: 2px solid var(--ink-black);
-  outline-offset: 1px;
+  outline: none;
+}
+
+/* 高亮环内嵌：外圈 outline 不占滚动空间，滑到头必被裁；
+   改用伪元素双环（纸白隔离线 + 墨线）盖在海报上层，质感一致且永不被裁 */
+.season_poster_card.is_active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px #fdfcf9,
+    inset 0 0 0 3px var(--ink-black);
+  pointer-events: none;
 }
 
 .season_poster_img_box {
