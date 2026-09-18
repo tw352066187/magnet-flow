@@ -268,7 +268,7 @@ function onImageError(e) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transform: rotate(-3deg) scale(1.06);
+  transform: rotate(-3deg) scale(1);
   padding: 3px;
   user-select: none;
 }

@@ -967,7 +967,7 @@ textarea,
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1.06) rotate(-3deg);
+    transform: translateY(0) scale(1) rotate(-3deg);
   }
 }
 
