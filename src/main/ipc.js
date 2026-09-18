@@ -55,6 +55,10 @@ function normalizeHistoryItem(item) {
     currentTime: Math.max(0, Number(item.currentTime) || 0),
     duration: Math.max(0, Number(item.duration) || 0),
   };
+  const updatedAt = Number(item.updatedAt);
+  if (Number.isFinite(updatedAt) && updatedAt > 0) {
+    next.updatedAt = updatedAt;
+  }
   if (item?.subtitleManual != null) {
     next.subtitleManual = Boolean(item.subtitleManual);
   }
