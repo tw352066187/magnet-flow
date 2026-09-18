@@ -20,6 +20,7 @@ const DEFAULT_SETTINGS = {
   playerPath: "",
   maxConcurrentDownloads: 3,
   torrentClawApiKey: "",
+  playerVolume: 0.8,
 };
 
 // 历史默认上传限速（v3.6.x 及之前为 1 MB/s），用于一次性迁移存量配置
@@ -58,6 +59,14 @@ function clampConcurrentDownloads(value) {
   return Math.min(10, Math.max(1, Math.round(n)));
 }
 
+export function clampPlayerVolume(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) {
+    return DEFAULT_SETTINGS.playerVolume;
+  }
+  return Number(Math.min(1, Math.max(0, n)).toFixed(2));
+}
+
 export function loadSettings() {
   const saved = readJson(FILE_NAMES.settings, {});
   const downloadPath = saved.downloadPath || join(dataDir(), "downloads");
@@ -68,6 +77,9 @@ export function loadSettings() {
     closeToTray: saved.closeToTray !== false,
     maxConcurrentDownloads: clampConcurrentDownloads(
       saved.maxConcurrentDownloads ?? DEFAULT_SETTINGS.maxConcurrentDownloads,
+    ),
+    playerVolume: clampPlayerVolume(
+      saved.playerVolume ?? DEFAULT_SETTINGS.playerVolume,
     ),
   };
   // 一次性迁移：存量配置若仍是旧默认 1 MB/s（且用户未手动调整过标记），改为不限速

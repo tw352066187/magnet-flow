@@ -8,6 +8,7 @@ import {
   watch,
 } from "vue";
 import { parseEmbeddedTracks } from "@renderer/utils/subtitle";
+import { useSettingStore } from "@renderer/stores/setting";
 import {
   IconBackward,
   IconExclamationCircleFill,
@@ -25,6 +26,18 @@ export function useMpvPlayback(props, emit) {
   const SEEK_ADVANCE_NEEDED = 2;
   const RECOVER_MAX = 2;
   const NEAR_END_SECONDS = 5;
+  const DEFAULT_VOLUME = 0.8;
+  const VOLUME_SAVE_DELAY = 300;
+
+  const settingStore = useSettingStore();
+
+  function clampVolume(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) {
+      return DEFAULT_VOLUME;
+    }
+    return Number(Math.min(1, Math.max(0, n)).toFixed(2));
+  }
 
   const mpvRef = ref(null);
   const shellRef = ref(null);
@@ -37,7 +50,7 @@ export function useMpvPlayback(props, emit) {
   const currentTime = ref(0);
   const duration = ref(0);
   const hasHours = computed(() => duration.value >= 3600);
-  const volume = ref(0.8);
+  const volume = ref(clampVolume(settingStore.settings.playerVolume));
   const playbackRate = ref(1);
   const isMuted = ref(false);
   const isFullscreen = ref(false);
@@ -74,7 +87,8 @@ export function useMpvPlayback(props, emit) {
   let expectingPlay = false;
   let awaitingStartSeek = false;
   let cachePollReady = false;
-  let lastNonMuteVolume = 0.8;
+  let lastNonMuteVolume = volume.value || DEFAULT_VOLUME;
+  let volumeSaveTimer = null;
   let isDraggingSeek = false;
   let sourceToken = 0;
   let lastPlaybackTime = 0;
@@ -392,7 +406,7 @@ export function useMpvPlayback(props, emit) {
         return;
       }
       startedPlayback.value = true;
-      await el.setVolume(Math.round(volume.value * 100));
+      await el.setVolume(Math.round((isMuted.value ? 0 : volume.value) * 100));
       startCachePolling();
       await el.play();
       if (token !== sourceToken) {
@@ -605,8 +619,36 @@ export function useMpvPlayback(props, emit) {
     window.addEventListener("mouseup", onMouseUp);
   }
 
+  function persistVolume(immediate = false) {
+    const next = clampVolume(volume.value);
+    const saved = clampVolume(settingStore.settings.playerVolume);
+    if (next === saved) {
+      clearTimeout(volumeSaveTimer);
+      volumeSaveTimer = null;
+      return;
+    }
+    const write = () => {
+      volumeSaveTimer = null;
+      settingStore.update({ playerVolume: next });
+    };
+    clearTimeout(volumeSaveTimer);
+    if (immediate) {
+      write();
+      return;
+    }
+    volumeSaveTimer = setTimeout(write, VOLUME_SAVE_DELAY);
+  }
+
+  function restoreVolume(saved) {
+    const next = clampVolume(saved);
+    volume.value = next;
+    if (next > 0) {
+      lastNonMuteVolume = next;
+    }
+  }
+
   function onVolumeChange(val) {
-    const normalized = Math.min(1, Math.max(0, val));
+    const normalized = clampVolume(val);
     volume.value = normalized;
     if (normalized > 0) {
       isMuted.value = false;
@@ -614,6 +656,7 @@ export function useMpvPlayback(props, emit) {
     }
     playerEl()?.setVolume(Math.round(normalized * 100));
     showHud(IconSoundFill, `音量 ${Math.round(normalized * 100)}%`);
+    persistVolume();
   }
 
   function startVolumeSeek(event) {
@@ -636,6 +679,7 @@ export function useMpvPlayback(props, emit) {
     };
 
     const onMouseUp = () => {
+      persistVolume(true);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
     };
@@ -656,7 +700,7 @@ export function useMpvPlayback(props, emit) {
   function toggleMute() {
     if (isMuted.value) {
       isMuted.value = false;
-      volume.value = lastNonMuteVolume || 0.8;
+      volume.value = lastNonMuteVolume || DEFAULT_VOLUME;
       playerEl()?.setVolume(Math.round(volume.value * 100));
       showHud(IconSoundFill, `音量 ${Math.round(volume.value * 100)}%`);
     } else {
@@ -931,21 +975,25 @@ export function useMpvPlayback(props, emit) {
     }
   }
 
-  onMounted(() => {
+  onMounted(async () => {
     window.addEventListener("keydown", onKeydown);
     window.addEventListener("keyup", onKeyup);
     window.addEventListener("blur", onWindowBlur);
     document.addEventListener("fullscreenchange", handleFullscreenChange);
+    await settingStore.load();
+    restoreVolume(settingStore.settings.playerVolume);
     if (props.src) {
       openSource(props.src);
     }
   });
 
   function destroy() {
+    persistVolume(true);
     stopCachePolling();
     clearSeekWatchdog();
     clearTimeout(hideTimer);
     clearTimeout(hudTimer);
+    clearTimeout(volumeSaveTimer);
     const el = playerEl();
     if (!el) {
       return;
