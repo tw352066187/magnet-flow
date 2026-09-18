@@ -284,9 +284,9 @@ import {
 import {
   DUR,
   gsap,
+  playDrawerEnter,
   prefersReducedMotion,
   scrollElementToTop,
-  squashDrop,
 } from "@renderer/utils/motion";
 
 const visible = defineModel("visible", {
@@ -335,6 +335,8 @@ const toolbarStickyStuck = ref(false);
 const toolbarStickySentinelRef = ref(null);
 let viewportScrollTarget = null;
 let toolbarStickyObserver = null;
+let drawerEnterTimer = 0;
+let drawerEnterTl = null;
 
 function bumpEpisodeListCache() {
   episodeListCacheTick.value += 1;
@@ -651,6 +653,7 @@ watch(visible, (val) => {
     resetBrowseState({ resetFilter: true });
     detachViewportScroll();
     detachToolbarStickyObserver();
+    cancelDrawerEnter();
     showScrollTopFab.value = false;
     return;
   }
@@ -658,9 +661,7 @@ watch(visible, (val) => {
   nextTick(() => {
     attachViewportScroll();
     attachToolbarStickyObserver();
-    window.setTimeout(() => {
-      playDrawerCascade();
-    }, 160);
+    playDrawerCascade();
   });
 });
 
@@ -717,14 +718,21 @@ function detachToolbarStickyObserver() {
   toolbarStickyStuck.value = false;
 }
 
+function cancelDrawerEnter() {
+  window.clearTimeout(drawerEnterTimer);
+  drawerEnterTimer = 0;
+  drawerEnterTl?.kill();
+  drawerEnterTl = null;
+}
+
 function playDrawerCascade() {
   const viewport = viewportRef.value;
   if (!viewport) {
     return;
   }
-  squashDrop(viewport.querySelector(".tc_hero_section"));
-  squashDrop(viewport.querySelector(".source_toolbar_wrap"), { delay: 0.08 });
-  squashDrop(viewport.querySelector(".tc_main_section"), { delay: 0.16 });
+  cancelDrawerEnter();
+  // 与抽屉滑入同步播放内部翻飞，不再延迟等待
+  drawerEnterTl = playDrawerEnter(viewport);
 }
 
 function onFabEnter(el, done) {
@@ -796,6 +804,7 @@ function scrollDrawerToTop() {
 onUnmounted(() => {
   detachViewportScroll();
   detachToolbarStickyObserver();
+  cancelDrawerEnter();
 });
 
 watch(

@@ -400,6 +400,160 @@ export function playPageEnter(root) {
 }
 
 /**
+ * 【选源抽屉：票根翻飞】(Ticket Fling v2)
+ * 顶部轻量淡入定场（顶栏 / Hero 整块 / 工具栏只做位移+透明度），
+ * 资源卡片统一 ticketPunch 错落翻飞：季海报 / 合集包 / 分集卡 / 画质组按 DOM 顺序连珠弹出。
+ * 与抽屉滑入同步播放，不再延迟等待。
+ */
+export function playDrawerEnter(viewport, options = {}) {
+  if (!viewport) {
+    return null;
+  }
+  if (prefersReducedMotion()) {
+    return fadeOnly(viewport, { duration: DUR.fast });
+  }
+
+  const drawerRoot = viewport.closest?.(".arco-drawer");
+  const topbar =
+    drawerRoot?.querySelector(".tc_drawer_topbar") ||
+    document.querySelector(".vintage_torrent_drawer .tc_drawer_topbar");
+  const hero = viewport.querySelector(".tc_hero_section");
+  const toolbar = viewport.querySelector(
+    ".source_toolbar_wrap .source_toolbar",
+  );
+  const toolbarPills = [
+    ...viewport.querySelectorAll(
+      ".source_toolbar_wrap .pill_btn, .source_toolbar_wrap .remote_search_btn",
+    ),
+  ];
+  const main = viewport.querySelector(".tc_main_section");
+  const sectionHead = main?.querySelector(
+    ".episodes_section_head, .movie_section_head",
+  );
+  // 按 DOM 顺序收集票根卡，统一翻飞
+  const flingCards = [
+    ...viewport.querySelectorAll(".season_poster_card"),
+  ].slice(0, 8);
+  const packCard = main?.querySelector(".season_pack_card");
+  if (packCard) {
+    flingCards.push(packCard);
+  }
+  // 虚拟列表行本身带 translateY 定位，只动内层卡片避免覆盖定位
+  flingCards.push(
+    ...[...viewport.querySelectorAll(".episode_flow_card")].slice(0, 6),
+  );
+  flingCards.push(
+    ...[...viewport.querySelectorAll(".quality_fieldset")].slice(0, 3),
+  );
+  const stateBox = viewport.querySelector(
+    ".sources_loading_state, .sources_empty_box",
+  );
+  if (stateBox) {
+    flingCards.push(stateBox);
+  }
+
+  gsap.killTweensOf(
+    [topbar, hero, toolbar, sectionHead, ...toolbarPills, ...flingCards].filter(
+      Boolean,
+    ),
+  );
+
+  const tl = gsap.timeline({
+    defaults: { ease: "power2.out" },
+    delay: options.delay ?? 0,
+    onComplete: options.onComplete,
+  });
+
+  // 顶部三段：轻淡入定场，不抢票根风头
+  if (topbar) {
+    tl.from(topbar, { opacity: 0, y: -8, duration: 0.2, clearProps: "all" }, 0);
+  }
+  if (hero) {
+    tl.from(hero, { opacity: 0, y: 12, duration: 0.24, clearProps: "all" }, 0);
+  }
+  // 工具栏动内层卡片，不动 sticky 包装层
+  if (toolbar) {
+    tl.from(
+      toolbar,
+      { opacity: 0, y: 12, duration: 0.22, clearProps: "all" },
+      0.06,
+    );
+  }
+  if (toolbarPills.length) {
+    tl.from(
+      toolbarPills,
+      {
+        opacity: 0,
+        y: 8,
+        scale: 0.9,
+        duration: 0.2,
+        stagger: 0.03,
+        ease: "rubberJelly",
+        clearProps: "all",
+      },
+      0.1,
+    );
+  }
+  if (sectionHead) {
+    tl.from(
+      sectionHead,
+      { opacity: 0, y: 10, duration: 0.2, clearProps: "all" },
+      0.12,
+    );
+  }
+
+  // 票根连珠翻飞：与 ticketPunch 同关键帧，并进主时间轴
+  flingCards.forEach((el, i) => {
+    const pos = 0.14 + i * 0.05;
+    const randomRot = ((i % 5) - 2) * 3.5;
+    gsap.set(el, {
+      opacity: 0,
+      y: 60,
+      scale: 0.76,
+      rotate: randomRot,
+      transformOrigin: "50% 90%",
+    });
+    tl.to(
+      el,
+      {
+        opacity: 1,
+        y: -8,
+        scale: 1.05,
+        rotate: -randomRot * 0.4,
+        duration: 0.26,
+        ease: "power2.out",
+      },
+      pos,
+    )
+      .to(
+        el,
+        {
+          y: 2,
+          scale: 0.98,
+          rotate: randomRot * 0.15,
+          duration: 0.14,
+          ease: "power1.inOut",
+        },
+        pos + 0.26,
+      )
+      .to(
+        el,
+        {
+          y: 0,
+          scale: 1,
+          rotate: 0,
+          duration: 0.18,
+          ease: "rubberJelly",
+          clearProps: "transform",
+        },
+        pos + 0.4,
+      );
+  });
+
+  return tl;
+}
+
+/**
  * 【空状态：疯狂卡通弹簧表演】(Cartoon Spring Puppet)
  * 胶带啪地贴上 -> 图标像弹簧玩偶一样夸张弹射摇摆 -> 文案展开 -> 按钮像连珠炮一样冒出
  */
