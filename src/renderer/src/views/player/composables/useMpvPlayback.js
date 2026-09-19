@@ -405,6 +405,10 @@ export function useMpvPlayback(props, emit) {
       }
       startedPlayback.value = true;
       await el.setVolume(Math.round((isMuted.value ? 0 : volume.value) * 100));
+      // 默认字幕字号：mpv 默认 55，这里改为 50
+      if (typeof el.runCommand === "function") {
+        await el.runCommand(["set", "sub-font-size", "50"]);
+      }
       startCachePolling();
       await el.play();
       if (token !== sourceToken) {
