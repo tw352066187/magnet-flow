@@ -372,6 +372,198 @@ export function slideRowIn(targets, vars = {}) {
   return tl;
 }
 
+/**
+ * 【档案抽屉拉出】(File Drawer Pull)
+ * 给纵向宽行列表用：卡片从左侧像抽屉一样被拉出来，拉过头再顶回去定住。
+ */
+export function drawerPull(targets, vars = {}) {
+  const els = toArray(targets);
+  if (!els.length) {
+    return null;
+  }
+  if (prefersReducedMotion()) {
+    return fadeOnly(els, vars);
+  }
+
+  const { delay = 0, stagger = 0.06, onComplete } = vars;
+  const tl = gsap.timeline({ delay, onComplete });
+
+  els.forEach((el, i) => {
+    const pos = i * stagger;
+    gsap.set(el, {
+      opacity: 0,
+      x: -120,
+      scale: 0.97,
+      transformOrigin: "0% 50%",
+      willChange: "transform,opacity",
+    });
+
+    tl.to(
+      el,
+      {
+        opacity: 1,
+        x: 8,
+        scale: 1,
+        duration: 0.28,
+        ease: "power3.out",
+      },
+      pos,
+    )
+      .to(
+        el,
+        {
+          x: -3,
+          duration: 0.12,
+          ease: "power1.inOut",
+        },
+        pos + 0.28,
+      )
+      .to(
+        el,
+        {
+          x: 0,
+          duration: 0.2,
+          ease: "rubberJelly",
+          clearProps: "transform,will-change",
+        },
+        pos + 0.4,
+      );
+  });
+
+  return tl;
+}
+
+/**
+ * 【多米诺翻牌】(Domino Flip)
+ * 给纵向宽行列表用：卡片绕上沿从 -75° 翻下来立住，像台历翻页依次翻倒。
+ * 父容器 perspective 由函数自动加挂，播完清除，不污染布局。
+ */
+export function dominoFlip(targets, vars = {}) {
+  const els = toArray(targets);
+  if (!els.length) {
+    return null;
+  }
+  if (prefersReducedMotion()) {
+    return fadeOnly(els, vars);
+  }
+
+  const { delay = 0, stagger = 0.08, onComplete } = vars;
+  const tl = gsap.timeline({ delay, onComplete });
+
+  els.forEach((el, i) => {
+    const pos = i * stagger;
+    gsap.set(el, {
+      opacity: 0,
+      rotateX: -75,
+      y: -18,
+      transformOrigin: "50% 0%",
+      willChange: "transform,opacity",
+    });
+    const parent = el.parentElement;
+    if (parent && !parent.dataset.dominoPerspective) {
+      parent.dataset.dominoPerspective = "1";
+      gsap.set(parent, { perspective: 900 });
+    }
+
+    tl.to(
+      el,
+      {
+        opacity: 1,
+        rotateX: 8,
+        y: 4,
+        duration: 0.3,
+        ease: "power2.out",
+      },
+      pos,
+    )
+      .to(
+        el,
+        {
+          rotateX: -4,
+          y: -2,
+          duration: 0.12,
+          ease: "power1.inOut",
+        },
+        pos + 0.3,
+      )
+      .to(
+        el,
+        {
+          rotateX: 0,
+          y: 0,
+          duration: 0.2,
+          ease: "rubberJelly",
+          clearProps: "transform,will-change",
+        },
+        pos + 0.42,
+      );
+  });
+
+  tl.add(() => {
+    els.forEach((el) => {
+      const parent = el.parentElement;
+      if (parent?.dataset.dominoPerspective) {
+        delete parent.dataset.dominoPerspective;
+        gsap.set(parent, { clearProps: "perspective" });
+      }
+    });
+  });
+
+  return tl;
+}
+
+/**
+ * 【墨水晕开】(Ink Bloom)
+ * 给纵向宽行列表用：卡片从虚影 + 模糊中晕开变清晰，像墨水滴进纸里。
+ * 注意：blur 逐帧渲染比纯位移贵，20+ 张卡时低端机可能掉帧。
+ */
+export function inkBloom(targets, vars = {}) {
+  const els = toArray(targets);
+  if (!els.length) {
+    return null;
+  }
+  if (prefersReducedMotion()) {
+    return fadeOnly(els, vars);
+  }
+
+  const { delay = 0, stagger = 0.07, onComplete } = vars;
+  const tl = gsap.timeline({ delay, onComplete });
+
+  els.forEach((el, i) => {
+    const pos = i * stagger;
+    gsap.set(el, {
+      opacity: 0,
+      scale: 0.85,
+      filter: "blur(6px)",
+      transformOrigin: "50% 50%",
+      willChange: "transform,opacity,filter",
+    });
+
+    tl.to(
+      el,
+      {
+        opacity: 1,
+        scale: 1.02,
+        filter: "blur(0px)",
+        duration: 0.3,
+        ease: "power2.out",
+      },
+      pos,
+    ).to(
+      el,
+      {
+        scale: 1,
+        duration: 0.15,
+        ease: "rubberJelly",
+        clearProps: "transform,will-change,filter",
+      },
+      pos + 0.3,
+    );
+  });
+
+  return tl;
+}
+
 /** 钟摆左右晃动 (Pendulum Wobble) */
 export function wobble(targets, vars = {}) {
   const els = toArray(targets);

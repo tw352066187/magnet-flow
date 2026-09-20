@@ -162,6 +162,8 @@ textarea,
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* 锁死横向：列表印章动效 scale 溢出时不闪横向滚动条（纵向滚动不受影响） */
+  overflow-x: clip;
   padding: 0 36px 40px;
 }
 

@@ -3,11 +3,7 @@
     <Header />
 
     <div class="page_body">
-      <MagnetInput
-        ref="magnetInputRef"
-        class="motion_enter"
-        @add="onAdd"
-      />
+      <MagnetInput ref="magnetInputRef" class="motion_enter" @add="onAdd" />
 
       <div v-if="torrentStore.tasks.length" class="task_section">
         <TaskToolbar
@@ -52,11 +48,7 @@ import TaskTabEmpty from "./TaskTabEmpty.vue";
 import HomeEmpty from "./HomeEmpty.vue";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
-import {
-  animateFresh,
-  playPageEnter,
-  squashDrop,
-} from "@renderer/utils/motion";
+import { animateFresh, inkBloom, playPageEnter } from "@renderer/utils/motion";
 
 const torrentStore = useTorrentStore();
 const { addMagnet } = usePlayMagnet();
@@ -82,13 +74,9 @@ watch(
   async () => {
     await nextTick();
     const cards = taskListRef.value?.querySelectorAll(".task_card");
-    animateFresh(
-      cards,
-      seenTaskHashes,
-      (el) => el.dataset.hash,
-      squashDrop,
-      { stagger: 0.07 },
-    );
+    animateFresh(cards, seenTaskHashes, (el) => el.dataset.hash, inkBloom, {
+      stagger: 0.07,
+    });
   },
   { flush: "post", immediate: true },
 );

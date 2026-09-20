@@ -25,11 +25,16 @@
     </header>
 
     <div class="page_body">
-      <div v-if="settingStore.history.length" class="history_list">
+      <div
+        v-if="settingStore.history.length"
+        ref="historyListRef"
+        class="history_list"
+      >
         <article
           v-for="item in settingStore.history"
           :key="`${item.infoHash}-${item.fileIndex}`"
-          class="history_card task_card motion_enter"
+          :data-key="`${item.infoHash}-${item.fileIndex}`"
+          class="history_card task_card"
         >
           <div class="task_main_col">
             <div class="task_title_row">
@@ -114,19 +119,39 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, ref } from "vue";
+import { nextTick, onMounted, ref, watch } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { useSettingStore } from "@renderer/stores/setting";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { formatDuration } from "@renderer/utils/format";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
-import { emptyStateIn, playPageEnter } from "@renderer/utils/motion";
+import {
+  animateFresh,
+  emptyStateIn,
+  inkBloom,
+  playPageEnter,
+} from "@renderer/utils/motion";
 
 const settingStore = useSettingStore();
 const torrentStore = useTorrentStore();
 const { addMagnet, goPlay } = usePlayMagnet();
 const pageRef = ref(null);
 const emptyRef = ref(null);
+const historyListRef = ref(null);
+const seenHistoryKeys = new Set();
+
+// 与下载任务同款增量播法：只给新出现的记录播抽屉拉出
+watch(
+  () => settingStore.history,
+  async () => {
+    await nextTick();
+    const cards = historyListRef.value?.querySelectorAll(".history_card");
+    animateFresh(cards, seenHistoryKeys, (el) => el.dataset.key, inkBloom, {
+      stagger: 0.07,
+    });
+  },
+  { flush: "post", immediate: true },
+);
 
 onMounted(async () => {
   await settingStore.refreshHistory();
