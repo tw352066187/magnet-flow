@@ -57,6 +57,11 @@ export function registerMotion() {
     );
     // mechanical: 机械顺滑
     CustomEase.create("mechanical", "M0,0 C0.2,0.8 0.2,1 1,1");
+    // softJelly: 浅回弹，给列表补位用，过冲明显小于 rubberJelly
+    CustomEase.create(
+      "softJelly",
+      "M0,0 C0.18,0.7 0.32,1.16 0.55,0.96 0.74,1.04 0.88,0.99 1,1",
+    );
   } catch (err) {
     console.warn("[motion] CustomEase registration fallback", err);
   }
@@ -611,9 +616,9 @@ export function playSourceListFlip(state, targets, vars = {}) {
     absolute: true,
     absoluteOnLeave: true,
     nested: true,
-    duration: 0.4,
-    ease: "rubberJelly",
-    stagger: 0.02,
+    duration: 0.5,
+    ease: "softJelly",
+    stagger: 0.01,
     onEnter: (elements) => {
       const { cards, boxes } = splitListEls(elements);
       if (boxes.length) {
