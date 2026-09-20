@@ -111,6 +111,7 @@ const qualityGroups = computed(() => groupTorrentsByQuality(props.torrents));
 }
 
 .season_pack_card.is_expanded {
+  overflow: visible;
   border-style: solid;
   box-shadow: var(--shadow-comic-sm);
 }

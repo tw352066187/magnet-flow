@@ -1,5 +1,9 @@
 <template>
-  <div class="episode_flow_card" :class="{ is_open: open }">
+  <div
+    class="episode_flow_card"
+    :class="{ is_open: open }"
+    :data-episode="episode.episode"
+  >
     <div class="ep_card_header" @click="$emit('toggle')">
       <div class="ep_still_box">
         <div class="ep_still_fallback">
@@ -175,6 +179,7 @@ function onImageError(e) {
 }
 
 .episode_flow_card.is_open {
+  overflow: visible;
   box-shadow: var(--shadow-comic-sm);
   border-color: var(--ink-black);
 }

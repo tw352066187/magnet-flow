@@ -1,5 +1,5 @@
 <template>
-  <div class="quality_groups">
+  <div ref="groupsRef" class="quality_groups">
     <section
       v-for="group in groups"
       :key="group.key"
@@ -16,6 +16,7 @@
         <TorrentSourceCard
           v-for="(torrent, idx) in group.items"
           :key="torrent.infoHash || `${group.key}-${idx}`"
+          :data-hash="torrent.infoHash || `${group.key}-${idx}`"
           :torrent="torrent"
           :hide-episode="hideEpisode"
         />
@@ -25,9 +26,11 @@
 </template>
 
 <script setup>
+import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import TorrentSourceCard from "./TorrentSourceCard.vue";
+import { animateFresh, dominoFlip, gsap } from "@renderer/utils/motion";
 
-defineProps({
+const props = defineProps({
   groups: {
     type: Array,
     default: () => [],
@@ -36,6 +39,32 @@ defineProps({
     type: Boolean,
     default: false,
   },
+});
+
+const groupsRef = ref(null);
+const seenTorrentKeys = new Set();
+
+function torrentCards() {
+  return groupsRef.value?.querySelectorAll(".torrent_card");
+}
+
+watch(
+  () => props.groups,
+  async () => {
+    await nextTick();
+    animateFresh(
+      torrentCards(),
+      seenTorrentKeys,
+      (el) => el.dataset.hash,
+      dominoFlip,
+      { stagger: 0.05 },
+    );
+  },
+  { flush: "post", immediate: true },
+);
+
+onBeforeUnmount(() => {
+  gsap.killTweensOf(torrentCards());
 });
 
 /** 各画质档虚线色：淡红 / 淡蓝 / 淡绿 / 淡褐，贴近档案风低饱和 */

@@ -632,7 +632,7 @@ export function playPageEnter(root) {
 /**
  * 【选源抽屉：票根翻飞】(Ticket Fling v2)
  * 顶部轻量淡入定场（顶栏 / Hero 整块 / 工具栏只做位移+透明度），
- * 资源卡片统一 ticketPunch 错落翻飞：合集包 / 分集卡 / 画质组按 DOM 顺序连珠弹出。
+ * 合集包 / 空态仍走票根翻飞。分集卡、源列表数据后到，由各自列表自治，不在此列。
  * 与抽屉滑入同步播放，不再延迟等待。
  */
 export function playDrawerEnter(viewport, options = {}) {
@@ -660,20 +660,12 @@ export function playDrawerEnter(viewport, options = {}) {
   const sectionHead = main?.querySelector(
     ".episodes_section_head, .movie_section_head",
   );
-  // 按 DOM 顺序收集票根卡，统一翻飞
-  // 季海报不在此列：横向滚动行由 SeasonCarousel 用 slideRowIn 自治（数据后到，纵向翻飞还会被裁剪）
+  // 合集包 / 空态仍跟抽屉入场走；季海报、分集卡、源列表各自自治
   const flingCards = [];
   const packCard = main?.querySelector(".season_pack_card");
   if (packCard) {
     flingCards.push(packCard);
   }
-  // 虚拟列表行本身带 translateY 定位，只动内层卡片避免覆盖定位
-  flingCards.push(
-    ...[...viewport.querySelectorAll(".episode_flow_card")].slice(0, 6),
-  );
-  flingCards.push(
-    ...[...viewport.querySelectorAll(".quality_fieldset")].slice(0, 3),
-  );
   const stateBox = viewport.querySelector(
     ".sources_loading_state, .sources_empty_box",
   );

@@ -280,6 +280,8 @@ import {
 } from "./helpers/torrentFilters";
 import {
   DUR,
+  animateFresh,
+  drawerPull,
   gsap,
   playDrawerEnter,
   prefersReducedMotion,
@@ -425,6 +427,23 @@ const episodeVirtualRows = computed(() =>
   episodeVirtualizer.value.getVirtualItems(),
 );
 const episodeListSize = computed(() => episodeVirtualizer.value.getTotalSize());
+const seenEpisodeKeys = new Set();
+let episodeMotionScope = "";
+
+function episodeCardEls() {
+  return episodeFlowRef.value?.querySelectorAll(".episode_flow_card");
+}
+
+function episodeMotionKey(el) {
+  const id = props.item?.tmdbId || props.item?.id || "x";
+  return `${id}:${selectedSeason.value}:${el.dataset.episode}`;
+}
+
+function resetEpisodeMotion() {
+  gsap.killTweensOf(episodeCardEls());
+  seenEpisodeKeys.clear();
+  episodeMotionScope = "";
+}
 
 function syncEpisodeScrollMargin() {
   const viewport = viewportRef.value;
@@ -626,6 +645,7 @@ watch(visible, (val) => {
     detachViewportScroll();
     detachToolbarStickyObserver();
     cancelDrawerEnter();
+    resetEpisodeMotion();
     showScrollTopFab.value = false;
     return;
   }
@@ -777,6 +797,7 @@ onUnmounted(() => {
   detachViewportScroll();
   detachToolbarStickyObserver();
   cancelDrawerEnter();
+  resetEpisodeMotion();
 });
 
 watch(
@@ -791,6 +812,37 @@ watch(
   () => {
     relayoutEpisodeList();
   },
+);
+
+// 分集卡数据后到 / 虚拟行滚动出现：只给没播过的集拉抽屉
+watch(
+  () => ({
+    open: visible.value,
+    loading: props.loading,
+    season: selectedSeason.value,
+    itemId: props.item?.tmdbId || props.item?.id || "",
+    keys: episodeVirtualRows.value.map((row) => row.key).join(","),
+  }),
+  async (curr) => {
+    if (!curr.open || curr.loading || curr.season == null || !curr.keys) {
+      return;
+    }
+    const scope = `${curr.itemId}:${curr.season}`;
+    if (scope !== episodeMotionScope) {
+      gsap.killTweensOf(episodeCardEls());
+      seenEpisodeKeys.clear();
+      episodeMotionScope = scope;
+    }
+    await nextTick();
+    animateFresh(
+      episodeCardEls(),
+      seenEpisodeKeys,
+      episodeMotionKey,
+      drawerPull,
+      { stagger: 0.06 },
+    );
+  },
+  { flush: "post" },
 );
 
 watch(
