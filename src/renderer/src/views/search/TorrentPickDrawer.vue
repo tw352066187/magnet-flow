@@ -172,37 +172,51 @@
             <div class="loading_text">正在检索最佳磁力资源…</div>
           </div>
 
-          <div
-            v-else-if="movieLoadError && !displayedMovieTorrents.length"
-            class="sources_empty_box"
+          <Transition
+            v-else
+            :css="false"
+            mode="out-in"
+            @leave="onSourceLeave"
+            @enter="onSourceEnter"
           >
-            <div class="empty_tape_sm">FETCH FAILED / 检索失败</div>
-            <icon-exclamation-circle-fill class="empty_sources_icon" />
-            <div class="empty_sources_title">磁力检索失败</div>
-            <div class="empty_sources_desc">
-              {{ movieLoadError }}。请检查网络后重试，不要当成没有资源。
-            </div>
-            <button
-              type="button"
-              class="empty_retry_btn"
-              :disabled="movieLoading"
-              @click="loadMovieTorrents({ forceRemote: true })"
+            <div
+              v-if="movieLoadError && !displayedMovieTorrents.length"
+              key="movie-error"
+              class="sources_empty_box"
             >
-              <icon-refresh /> 重试检索
-            </button>
-          </div>
+              <div class="empty_tape_sm">FETCH FAILED / 检索失败</div>
+              <icon-exclamation-circle-fill class="empty_sources_icon" />
+              <div class="empty_sources_title">磁力检索失败</div>
+              <div class="empty_sources_desc">
+                {{ movieLoadError }}。请检查网络后重试，不要当成没有资源。
+              </div>
+              <button
+                type="button"
+                class="empty_retry_btn"
+                :disabled="movieLoading"
+                @click="loadMovieTorrents({ forceRemote: true })"
+              >
+                <icon-refresh /> 重试检索
+              </button>
+            </div>
 
-          <div
-            v-else-if="!displayedMovieTorrents.length"
-            class="sources_empty_box"
-          >
-            <div class="empty_tape_sm">{{ movieEmptyCopy.tape }}</div>
-            <icon-cloud-download class="empty_sources_icon" />
-            <div class="empty_sources_title">{{ movieEmptyCopy.title }}</div>
-            <div class="empty_sources_desc">{{ movieEmptyCopy.desc }}</div>
-          </div>
+            <div
+              v-else-if="!displayedMovieTorrents.length"
+              key="movie-empty"
+              class="sources_empty_box"
+            >
+              <div class="empty_tape_sm">{{ movieEmptyCopy.tape }}</div>
+              <icon-cloud-download class="empty_sources_icon" />
+              <div class="empty_sources_title">{{ movieEmptyCopy.title }}</div>
+              <div class="empty_sources_desc">{{ movieEmptyCopy.desc }}</div>
+            </div>
 
-          <TorrentQualityGroups v-else :groups="movieQualityGroups" />
+            <TorrentQualityGroups
+              v-else
+              key="movie-groups"
+              :groups="movieQualityGroups"
+            />
+          </Transition>
         </template>
       </main>
 
@@ -311,6 +325,8 @@ import {
   playDrawerEnter,
   prefersReducedMotion,
   scrollElementToTop,
+  sourceListEnter,
+  sourceListLeave,
 } from "@renderer/utils/motion";
 
 const visible = defineModel("visible", {
@@ -762,6 +778,18 @@ function playDrawerCascade() {
   cancelDrawerEnter();
   // 与抽屉滑入同步播放内部翻飞，不再延迟等待
   drawerEnterTl = playDrawerEnter(viewport);
+}
+
+function onSourceLeave(el, done) {
+  if (el?.classList.contains("quality_groups")) {
+    sourceListLeave(el, done);
+    return;
+  }
+  done();
+}
+
+function onSourceEnter(el, done) {
+  sourceListEnter(el, done);
 }
 
 function onFabEnter(el, done) {

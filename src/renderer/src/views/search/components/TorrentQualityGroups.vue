@@ -5,6 +5,7 @@
       :key="group.key"
       class="quality_fieldset"
       :class="toneClass(group.key)"
+      :data-flip-id="`g-${group.key}`"
     >
       <span class="quality_legend">
         {{ group.label }}
@@ -17,6 +18,7 @@
           v-for="(torrent, idx) in group.items"
           :key="torrent.infoHash || `${group.key}-${idx}`"
           :data-hash="torrent.infoHash || `${group.key}-${idx}`"
+          :data-flip-id="torrent.infoHash || `${group.key}-${idx}`"
           :torrent="torrent"
           :hide-episode="hideEpisode"
         />
@@ -28,7 +30,11 @@
 <script setup>
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import TorrentSourceCard from "./TorrentSourceCard.vue";
-import { animateFresh, dominoFlip, gsap } from "@renderer/utils/motion";
+import {
+  captureFlipState,
+  gsap,
+  playSourceListFlip,
+} from "@renderer/utils/motion";
 
 const props = defineProps({
   groups: {
@@ -42,29 +48,44 @@ const props = defineProps({
 });
 
 const groupsRef = ref(null);
-const seenTorrentKeys = new Set();
+let flipTl = null;
+let lastSignature = "";
 
-function torrentCards() {
-  return groupsRef.value?.querySelectorAll(".torrent_card");
+function motionEls() {
+  return groupsRef.value?.querySelectorAll(".quality_fieldset, .torrent_card");
+}
+
+function groupsSignature(groups = []) {
+  return groups
+    .map(
+      (group) =>
+        `${group.key}:${group.items
+          .map((torrent) => torrent.infoHash || "")
+          .join(",")}`,
+    )
+    .join("|");
 }
 
 watch(
   () => props.groups,
-  async () => {
+  async (next, prev) => {
+    const signature = groupsSignature(next);
+    const state = captureFlipState(motionEls());
     await nextTick();
-    animateFresh(
-      torrentCards(),
-      seenTorrentKeys,
-      (el) => el.dataset.hash,
-      dominoFlip,
-      { stagger: 0.05 },
-    );
+    if (prev && signature === lastSignature) {
+      return;
+    }
+    lastSignature = signature;
+    flipTl?.kill();
+    gsap.killTweensOf(motionEls());
+    flipTl = playSourceListFlip(prev ? state : null, motionEls());
   },
-  { flush: "post", immediate: true },
+  { flush: "pre", immediate: true },
 );
 
 onBeforeUnmount(() => {
-  gsap.killTweensOf(torrentCards());
+  flipTl?.kill();
+  gsap.killTweensOf(motionEls());
 });
 
 /** 各画质档虚线色：淡红 / 淡蓝 / 淡绿 / 淡褐，贴近档案风低饱和 */
@@ -82,6 +103,7 @@ function toneClass(key) {
 
 <style scoped>
 .quality_groups {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 16px;

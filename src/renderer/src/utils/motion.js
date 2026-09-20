@@ -1,9 +1,10 @@
 import { gsap } from "gsap";
 import { CustomEase } from "gsap/CustomEase";
+import { Flip } from "gsap/Flip";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 
-export { gsap, ScrollTrigger };
+export { gsap, Flip, ScrollTrigger };
 
 /** 1930s 橡皮管弹性卡通物理节奏 (Rubber Hose Animation Durations) */
 export const DUR = {
@@ -35,7 +36,7 @@ export function registerMotion() {
   if (registered) {
     return;
   }
-  gsap.registerPlugin(CustomEase, ScrollTrigger, ScrollToPlugin);
+  gsap.registerPlugin(CustomEase, Flip, ScrollTrigger, ScrollToPlugin);
 
   // 1930s 橡皮管弹性卡通特调曲线 (Squash, Stretch, & Jelly Overshoot)
   try {
@@ -510,6 +511,184 @@ export function dominoFlip(targets, vars = {}) {
   });
 
   return tl;
+}
+
+/**
+ * 【多米诺收牌】(Domino Fold)
+ * 源卡绕上沿折回去淡出，作为 dominoFlip 的退场。
+ */
+export function dominoFold(targets, vars = {}) {
+  const els = toArray(targets);
+  if (!els.length) {
+    return null;
+  }
+  if (prefersReducedMotion()) {
+    return gsap.to(els, {
+      opacity: 0,
+      duration: DUR.fast,
+      ease: "none",
+      ...vars,
+    });
+  }
+
+  const { delay = 0, stagger = 0.03, onComplete } = vars;
+  const tl = gsap.timeline({ delay, onComplete });
+
+  els.forEach((el, i) => {
+    const parent = el.parentElement;
+    if (parent && !parent.dataset.dominoPerspective) {
+      parent.dataset.dominoPerspective = "1";
+      gsap.set(parent, { perspective: 900 });
+    }
+    gsap.set(el, {
+      transformOrigin: "50% 0%",
+      willChange: "transform,opacity",
+    });
+    tl.to(
+      el,
+      {
+        opacity: 0,
+        rotateX: 70,
+        y: -12,
+        duration: 0.26,
+        ease: "power2.in",
+      },
+      i * stagger,
+    );
+  });
+
+  tl.add(() => {
+    els.forEach((el) => {
+      const parent = el.parentElement;
+      if (parent?.dataset.dominoPerspective) {
+        delete parent.dataset.dominoPerspective;
+        gsap.set(parent, { clearProps: "perspective" });
+      }
+    });
+  });
+
+  return tl;
+}
+
+function splitListEls(elements) {
+  const list = toArray(elements);
+  return {
+    cards: list.filter((el) => el.classList.contains("torrent_card")),
+    boxes: list.filter((el) => el.classList.contains("quality_fieldset")),
+  };
+}
+
+/** 拍下源列表当前位置，供筛选/排序后 Flip */
+export function captureFlipState(targets) {
+  const els = toArray(targets);
+  if (!els.length || prefersReducedMotion()) {
+    return null;
+  }
+  return Flip.getState(els);
+}
+
+/**
+ * 【源列表：筛选折走 / 排序滑位】
+ * 留下的卡从旧坐标滑到新坐标；筛掉的走 onLeave 折牌；新出现的走 onEnter 翻下。
+ */
+export function playSourceListFlip(state, targets, vars = {}) {
+  const els = toArray(targets);
+  if (prefersReducedMotion()) {
+    return null;
+  }
+  if (!state) {
+    return dominoFlip(
+      els.filter((el) => el.classList.contains("torrent_card")),
+      {
+        stagger: 0.05,
+        ...vars,
+      },
+    );
+  }
+
+  return Flip.from(state, {
+    targets: els,
+    absolute: true,
+    absoluteOnLeave: true,
+    nested: true,
+    duration: 0.4,
+    ease: "rubberJelly",
+    stagger: 0.02,
+    onEnter: (elements) => {
+      const { cards, boxes } = splitListEls(elements);
+      if (boxes.length) {
+        gsap.from(boxes, {
+          opacity: 0,
+          duration: 0.22,
+          ease: "power1.out",
+        });
+      }
+      if (cards.length) {
+        return dominoFlip(cards, { stagger: 0.04 });
+      }
+    },
+    onLeave: (elements) => {
+      const { cards, boxes } = splitListEls(elements);
+      const tl = gsap.timeline();
+      if (boxes.length) {
+        tl.to(
+          boxes,
+          {
+            opacity: 0,
+            duration: 0.22,
+            ease: "power2.in",
+          },
+          0,
+        );
+      }
+      if (cards.length) {
+        const fold = dominoFold(cards, { stagger: 0.03 });
+        if (fold) {
+          tl.add(fold, 0);
+        }
+      }
+      return tl;
+    },
+    ...vars,
+  });
+}
+
+/** Transition @leave：整表卸下（筛空）时把还在的源卡折走 */
+export function sourceListLeave(el, done) {
+  if (!el) {
+    done?.();
+    return null;
+  }
+  const cards = el.querySelectorAll?.(".torrent_card");
+  if (!cards?.length || prefersReducedMotion()) {
+    done?.();
+    return null;
+  }
+  return dominoFold(cards, { stagger: 0.03, onComplete: done });
+}
+
+/** Transition @enter：空态轻淡入；源列表入场交给组件内部 Flip */
+export function sourceListEnter(el, done) {
+  if (
+    !el ||
+    el.classList.contains("quality_groups") ||
+    prefersReducedMotion()
+  ) {
+    done?.();
+    return null;
+  }
+  return gsap.fromTo(
+    el,
+    { opacity: 0, y: 8 },
+    {
+      opacity: 1,
+      y: 0,
+      duration: 0.22,
+      ease: "power1.out",
+      onComplete: done,
+      clearProps: "transform",
+    },
+  );
 }
 
 /**

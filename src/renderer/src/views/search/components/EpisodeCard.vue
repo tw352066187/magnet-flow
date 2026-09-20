@@ -73,47 +73,65 @@
       <div v-if="loading" class="panel_loading">
         <icon-sync spin /> 正在调度第 {{ episode.episode }} 集的最佳磁力源…
       </div>
-      <div
-        v-else-if="!torrents.length && emptyKind === 'zh-sub'"
-        class="panel_empty"
+      <Transition
+        v-else
+        :css="false"
+        mode="out-in"
+        @leave="onSourceLeave"
+        @enter="onSourceEnter"
       >
-        当前筛选下没有中文字幕资源，把字幕切回「全部」可查看更多。
-      </div>
-      <div
-        v-else-if="!torrents.length && emptyKind === 'verified'"
-        class="panel_empty"
-      >
-        当前没有 TrueSpec 核验过的资源，关闭「仅 TrueSpec」可查看全部。
-      </div>
-      <div
-        v-else-if="!torrents.length && emptyKind === 'zh-audio'"
-        class="panel_empty"
-      >
-        当前没有中文音轨资源，切回「全部」音轨可查看更多。
-      </div>
-      <div
-        v-else-if="!torrents.length && emptyKind === 'filtered'"
-        class="panel_empty"
-      >
-        当前筛选下没有匹配资源，试试关掉 TrueSpec、中文音轨或中字筛选。
-      </div>
-      <div
-        v-else-if="!torrents.length && emptyKind === 'error'"
-        class="panel_empty panel_empty_error"
-      >
-        <span>本集检索失败，请重试，不要当成没有资源。</span>
-        <button
-          type="button"
-          class="panel_retry_btn"
-          @click.stop="$emit('retry')"
+        <TorrentQualityGroups
+          v-if="torrents.length"
+          key="groups"
+          :groups="qualityGroups"
+          hide-episode
+        />
+        <div
+          v-else-if="emptyKind === 'zh-sub'"
+          key="empty-zh-sub"
+          class="panel_empty"
         >
-          重试本集
-        </button>
-      </div>
-      <div v-else-if="!torrents.length" class="panel_empty">
-        本集暂未检索到可用磁力链接，建议尝试其它集或检索整季合集包。
-      </div>
-      <TorrentQualityGroups v-else :groups="qualityGroups" hide-episode />
+          当前筛选下没有中文字幕资源，把字幕切回「全部」可查看更多。
+        </div>
+        <div
+          v-else-if="emptyKind === 'verified'"
+          key="empty-verified"
+          class="panel_empty"
+        >
+          当前没有 TrueSpec 核验过的资源，关闭「仅 TrueSpec」可查看全部。
+        </div>
+        <div
+          v-else-if="emptyKind === 'zh-audio'"
+          key="empty-zh-audio"
+          class="panel_empty"
+        >
+          当前没有中文音轨资源，切回「全部」音轨可查看更多。
+        </div>
+        <div
+          v-else-if="emptyKind === 'filtered'"
+          key="empty-filtered"
+          class="panel_empty"
+        >
+          当前筛选下没有匹配资源，试试关掉 TrueSpec、中文音轨或中字筛选。
+        </div>
+        <div
+          v-else-if="emptyKind === 'error'"
+          key="empty-error"
+          class="panel_empty panel_empty_error"
+        >
+          <span>本集检索失败，请重试，不要当成没有资源。</span>
+          <button
+            type="button"
+            class="panel_retry_btn"
+            @click.stop="$emit('retry')"
+          >
+            重试本集
+          </button>
+        </div>
+        <div v-else key="empty-none" class="panel_empty">
+          本集暂未检索到可用磁力链接，建议尝试其它集或检索整季合集包。
+        </div>
+      </Transition>
     </div>
   </div>
 </template>
@@ -122,6 +140,7 @@
 import { computed } from "vue";
 import TorrentQualityGroups from "./TorrentQualityGroups.vue";
 import { groupTorrentsByQuality } from "../helpers/torrentFilters";
+import { sourceListEnter, sourceListLeave } from "@renderer/utils/motion";
 
 const props = defineProps({
   episode: {
@@ -169,6 +188,18 @@ const airDate = computed(() => {
 });
 
 const qualityGroups = computed(() => groupTorrentsByQuality(props.torrents));
+
+function onSourceLeave(el, done) {
+  if (el?.classList.contains("quality_groups")) {
+    sourceListLeave(el, done);
+    return;
+  }
+  done();
+}
+
+function onSourceEnter(el, done) {
+  sourceListEnter(el, done);
+}
 
 function onImageError(e) {
   e.target.style.display = "none";
