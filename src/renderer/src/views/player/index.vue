@@ -12,6 +12,7 @@
       :has-next="hasNext"
       @time="onTime"
       @fallback="onUnsupported"
+      @retry="onRetryPlayback"
       @duration="duration = $event"
       @prev-episode="onPrevEpisode"
       @next-episode="onNextEpisode"
@@ -80,6 +81,7 @@ const {
   onNextEpisode,
   onTime,
   onUnsupported,
+  onRetryPlayback,
   duration,
 } = usePlayerSession(playerRef);
 </script>

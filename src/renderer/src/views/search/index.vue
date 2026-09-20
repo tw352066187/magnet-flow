@@ -139,7 +139,10 @@ import CatalogFiltersBar from "./CatalogFiltersBar.vue";
 import SearchSectionHead from "./SearchSectionHead.vue";
 import SearchResultGrid from "./SearchResultGrid.vue";
 import TorrentPickDrawer from "./TorrentPickDrawer.vue";
-import { buildContentLookupParams } from "./helpers/contentLookup";
+import {
+  buildContentLookupParams,
+  isSameContent,
+} from "./helpers/contentLookup";
 import { useSearchStore } from "@renderer/stores/search";
 import { useSettingStore } from "@renderer/stores/setting";
 import { playPageEnter } from "@renderer/utils/motion";
@@ -158,6 +161,7 @@ const needsApiKey = computed(
 const loadingDetail = ref(false);
 const drawerVisible = ref(false);
 const selectedItem = ref(null);
+let detailSeq = 0;
 const pageBodyRef = ref(null);
 const searchBarRef = ref(null);
 const pageRef = ref(null);
@@ -207,27 +211,6 @@ const emptyText = computed(() => {
   return "暂未获取到热门影视列表，请点击右上角刷新重试。";
 });
 
-function isSameContent(row, item) {
-  if (item.id != null && row.id != null && String(row.id) === String(item.id)) {
-    return true;
-  }
-  if (
-    item.contentId != null &&
-    row.id != null &&
-    String(row.id) === String(item.contentId)
-  ) {
-    return true;
-  }
-  if (
-    item.tmdbId != null &&
-    row.tmdbId != null &&
-    String(row.tmdbId) === String(item.tmdbId)
-  ) {
-    return true;
-  }
-  return false;
-}
-
 async function onSelectCard(item) {
   if (item.contentType === "collection") {
     await searchStore.openCollection(item.id);
@@ -236,11 +219,14 @@ async function onSelectCard(item) {
   const isShow = item.contentType === "show";
   // 剧集必须补拉季/集目录；电影若已带种子可直接打开
   if (!isShow && item.torrents?.length) {
+    detailSeq += 1;
     selectedItem.value = item;
     drawerVisible.value = true;
+    loadingDetail.value = false;
     return;
   }
 
+  const seq = ++detailSeq;
   loadingDetail.value = true;
   selectedItem.value = { ...item, torrents: item.torrents || [] };
   drawerVisible.value = true;
@@ -251,17 +237,26 @@ async function onSelectCard(item) {
         yearFallback: true,
       }),
     );
-    const match =
-      (data.results || []).find((row) => isSameContent(row, item)) ||
-      data.results?.[0];
+    if (seq !== detailSeq) {
+      return;
+    }
+    const match = (data.results || []).find((row) => isSameContent(row, item));
     selectedItem.value = match
       ? { ...item, ...match }
       : { ...item, torrents: item.torrents || [] };
+    if (!match && (data.results || []).length) {
+      Message.warning("未找到与当前影片匹配的磁力详情");
+    }
   } catch (err) {
+    if (seq !== detailSeq) {
+      return;
+    }
     Message.error(err.message || "获取磁力失败");
     selectedItem.value = { ...item, torrents: item.torrents || [] };
   } finally {
-    loadingDetail.value = false;
+    if (seq === detailSeq) {
+      loadingDetail.value = false;
+    }
   }
 }
 

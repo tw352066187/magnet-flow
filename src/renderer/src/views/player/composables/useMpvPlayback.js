@@ -354,7 +354,6 @@ export function useMpvPlayback(props, emit) {
       failed.value = true;
       buffering.value = false;
       errorMessage.value = "播放卡住，请关闭后重试";
-      emit("fallback");
       return;
     }
     recoverCount += 1;
@@ -388,7 +387,6 @@ export function useMpvPlayback(props, emit) {
       failed.value = true;
       buffering.value = false;
       errorMessage.value = "播放器元素未就绪";
-      emit("fallback");
       return;
     }
     failed.value = false;
@@ -427,8 +425,20 @@ export function useMpvPlayback(props, emit) {
       failed.value = true;
       buffering.value = false;
       errorMessage.value = errorText(error);
-      emit("fallback");
     }
+  }
+
+  async function retryPlayback() {
+    recoverCount = 0;
+    failed.value = false;
+    errorMessage.value = "";
+    if (!props.src) {
+      return;
+    }
+    const resumeAt = lastPlaybackTime || currentTime.value;
+    await openSource(props.src, {
+      resumeTime: Number.isFinite(resumeAt) && resumeAt > 1 ? resumeAt : 0,
+    });
   }
 
   watch(
@@ -521,7 +531,6 @@ export function useMpvPlayback(props, emit) {
     failed.value = true;
     buffering.value = false;
     errorMessage.value = errorText(detail);
-    emit("fallback");
   }
 
   async function togglePlay() {
@@ -1076,6 +1085,7 @@ export function useMpvPlayback(props, emit) {
     getEmbeddedSubtitleTracks,
     applySubtitleOption,
     applyAudioOption,
+    retryPlayback,
     destroy,
     readCacheDuration,
     getCurrentTime: () => currentTime.value || playerEl()?.currentTime || 0,

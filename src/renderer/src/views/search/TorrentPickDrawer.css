@@ -300,6 +300,35 @@
   line-height: 1.55;
 }
 
+.empty_retry_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 6px 14px;
+  border: var(--border-ink-thick);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: var(--ink-black);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-comic-xs);
+  transition:
+    background var(--transition-fast),
+    box-shadow 180ms ease;
+}
+
+.empty_retry_btn:hover:not(:disabled) {
+  background: var(--paper-warm);
+  box-shadow: var(--shadow-comic-sm);
+}
+
+.empty_retry_btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
 .scroll_top_fab {
   position: fixed;
   right: 24px;

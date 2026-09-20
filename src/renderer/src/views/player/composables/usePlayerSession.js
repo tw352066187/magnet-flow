@@ -14,9 +14,11 @@ import {
   buildExternalSubtitleOptions,
   pickPreferredChineseSubtitle,
 } from "@renderer/utils/subtitle";
+import { openExternal } from "@renderer/utils/player";
 
 const MIN_HEAD_BYTES = 256 * 1024;
 const PLAYABLE_POLL_MS = 1500;
+const TAIL_WAIT_BYPASS_MS = 12000;
 
 function truncateLabel(text, max) {
   const value = String(text || "");
@@ -128,6 +130,9 @@ export function usePlayerSession(playerRef) {
     return (Number(file?.downloaded) || 0) >= MIN_HEAD_BYTES;
   });
 
+  const tailWaitBypass = ref(false);
+  let tailWaitTimer = null;
+
   const canStartPlayer = computed(() => {
     const task = current.value;
     if (!task?.streamUrl) {
@@ -140,10 +145,34 @@ export function usePlayerSession(playerRef) {
       return false;
     }
     if (task.html5Friendly) {
-      return Boolean(task.tailReady);
+      return Boolean(task.tailReady) || tailWaitBypass.value;
     }
     return true;
   });
+
+  watch(
+    () => {
+      const task = current.value;
+      const waiting =
+        Boolean(task?.html5Friendly) &&
+        task?.status !== "done" &&
+        !task?.tailReady &&
+        headReady.value;
+      return `${infoHash.value}:${fileIndex.value}:${waiting ? 1 : 0}`;
+    },
+    (key) => {
+      const waiting = key.endsWith(":1");
+      clearTimeout(tailWaitTimer);
+      tailWaitBypass.value = false;
+      if (!waiting) {
+        return;
+      }
+      tailWaitTimer = setTimeout(() => {
+        tailWaitBypass.value = true;
+      }, TAIL_WAIT_BYPASS_MS);
+    },
+    { immediate: true },
+  );
 
   const loadingLabel = computed(() =>
     resolveLoadingLabel({
@@ -811,8 +840,16 @@ export function usePlayerSession(playerRef) {
     flushHistorySync();
   }
 
-  function onUnsupported() {
-    Message.warning("内置 mpv 起播失败，可改用外部播放器");
+  async function onUnsupported() {
+    try {
+      await openExternal(current.value);
+    } catch (error) {
+      Message.error(error.message || "无法打开外部播放器，请到应用设置中指定");
+    }
+  }
+
+  function onRetryPlayback() {
+    playerRef.value?.retryPlayback?.();
   }
 
   watch(
@@ -870,6 +907,7 @@ export function usePlayerSession(playerRef) {
     stopPlayablePolling();
     stopSubtitlePolling();
     clearTimeout(saveTimer);
+    clearTimeout(tailWaitTimer);
     flushHistorySync();
     destroyPlayer();
   });
@@ -901,6 +939,7 @@ export function usePlayerSession(playerRef) {
     onNextEpisode,
     onTime,
     onUnsupported,
+    onRetryPlayback,
     duration,
   };
 }

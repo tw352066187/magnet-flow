@@ -97,6 +97,19 @@
       >
         当前筛选下没有匹配资源，试试关掉 TrueSpec、中文音轨或中字筛选。
       </div>
+      <div
+        v-else-if="!torrents.length && emptyKind === 'error'"
+        class="panel_empty panel_empty_error"
+      >
+        <span>本集检索失败，请重试，不要当成没有资源。</span>
+        <button
+          type="button"
+          class="panel_retry_btn"
+          @click.stop="$emit('retry')"
+        >
+          重试本集
+        </button>
+      </div>
       <div v-else-if="!torrents.length" class="panel_empty">
         本集暂未检索到可用磁力链接，建议尝试其它集或检索整季合集包。
       </div>
@@ -137,7 +150,7 @@ const props = defineProps({
   },
 });
 
-defineEmits(["toggle"]);
+defineEmits(["toggle", "retry"]);
 
 const episodeName = computed(() =>
   String(props.episode.name || `第 ${props.episode.episode} 集`).trim(),
@@ -408,5 +421,33 @@ function onImageError(e) {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink-dim);
+}
+
+.panel_empty_error {
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel_retry_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border: var(--border-ink-thick);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: var(--ink-black);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-comic-xs);
+  transition:
+    background var(--transition-fast),
+    box-shadow 180ms ease;
+}
+
+.panel_retry_btn:hover {
+  background: var(--paper-card-hover);
+  box-shadow: var(--shadow-comic-sm);
 }
 </style>

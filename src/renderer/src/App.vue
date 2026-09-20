@@ -167,11 +167,23 @@ watch(
       if (task.needsFilePick || task.status === "metadata" || !task.ready) {
         continue;
       }
-      if (!torrentStore.takePlayAfterPick(task.infoHash)) {
+      const pending = torrentStore.takePlayAfterPick(task.infoHash);
+      if (!pending) {
         continue;
       }
       try {
-        await openPlayer(task);
+        const index = pending.fileIndex;
+        if (
+          Number.isFinite(index) &&
+          index >= 0 &&
+          index !== task.selectedFileIndex
+        ) {
+          await torrentStore.selectFile(task.infoHash, index);
+        }
+        await openPlayer(
+          task,
+          Number.isFinite(index) && index >= 0 ? index : undefined,
+        );
       } catch (error) {
         Message.error(error.message || "无法打开播放窗口");
       }

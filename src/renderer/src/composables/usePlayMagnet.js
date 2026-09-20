@@ -32,15 +32,15 @@ export function usePlayMagnet() {
     await openPlayer(task, index);
   }
 
-  async function addMagnet(magnetUri, { playNow = false } = {}) {
+  async function addMagnet(magnetUri, { playNow = false, fileIndex } = {}) {
     const task = await torrentStore.addMagnet(magnetUri);
     if (playNow && task.infoHash) {
       if (task.needsFilePick || task.status === "metadata" || !task.ready) {
-        torrentStore.requestPlayAfterPick(task.infoHash);
+        torrentStore.requestPlayAfterPick(task.infoHash, fileIndex);
         Message.info(pickMessage(task));
         return task;
       }
-      await goPlay(task);
+      await goPlay(task, fileIndex);
       return task;
     }
     if (task.needsFilePick) {

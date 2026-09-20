@@ -3,7 +3,7 @@
     <div class="magnet_input_header">
       <div class="magnet_title_box">
         <icon-link class="magnet_icon" />
-        <span>输入磁力链接 / InfoHash</span>
+        <span>输入磁力链接</span>
       </div>
 
       <div class="magnet_quick_tags">

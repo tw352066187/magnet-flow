@@ -37,3 +37,28 @@ export function buildContentLookupParams(item = {}, options = {}) {
   }
   return params;
 }
+
+/** 详情/抽屉补种时判断搜索结果是否仍是当前卡片 */
+export function isSameContent(row, item) {
+  if (!row || !item) {
+    return false;
+  }
+  if (item.id != null && row.id != null && String(row.id) === String(item.id)) {
+    return true;
+  }
+  if (
+    item.contentId != null &&
+    row.id != null &&
+    String(row.id) === String(item.contentId)
+  ) {
+    return true;
+  }
+  if (
+    item.tmdbId != null &&
+    row.tmdbId != null &&
+    String(row.tmdbId) === String(item.tmdbId)
+  ) {
+    return true;
+  }
+  return false;
+}

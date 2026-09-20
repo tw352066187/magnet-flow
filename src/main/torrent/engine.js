@@ -43,6 +43,7 @@ const METADATA_TIMEOUT = 120_000;
 const MAGNET_ADD_TIMEOUT = 45_000;
 const TORRENT_FILE_TIMEOUT = 15_000;
 const METADATA_POLL_INTERVAL = 1000;
+const TAIL_PREFETCH_TIMEOUT_MS = 12_000;
 
 let broadcast = () => {};
 let statsTimer = null;
@@ -1242,22 +1243,26 @@ async function startTailPrefetch(record) {
   const url = client.buildStreamUrl(record.infoHash, fileIndex, file.name);
   const controller = new AbortController();
   tailPrefetches.set(record.infoHash, { controller, fileIndex });
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, TAIL_PREFETCH_TIMEOUT_MS);
 
   try {
-    const { ok } = await readStreamRange(
-      url,
-      start,
-      file.length - 1,
-      controller.signal,
-    );
-    if (ok) {
+    await readStreamRange(url, start, file.length - 1, controller.signal);
+    // 预取失败也放行：mpv 开流时会自己再要片尾
+    record.tailReady = true;
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      if (timedOut) {
+        record.tailReady = true;
+      }
+    } else {
       record.tailReady = true;
     }
-  } catch (error) {
-    if (error?.name !== "AbortError") {
-      // 尾部预拉失败不阻断主流程
-    }
   } finally {
+    clearTimeout(timeout);
     const current = tailPrefetches.get(record.infoHash);
     if (current?.controller === controller) {
       tailPrefetches.delete(record.infoHash);

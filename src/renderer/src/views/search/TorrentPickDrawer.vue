@@ -77,6 +77,7 @@
             :torrents="displayedPackTorrents"
             :empty-kind="packEmptyKind"
             @toggle="toggleSeasonPacks"
+            @retry="loadSeasonPacks({ force: true })"
           />
 
           <div class="episodes_list_section">
@@ -135,6 +136,7 @@
                       getEpisodeTorrentCount(episodeList[row.index]?.episode)
                     "
                     @toggle="toggleEpisode(episodeList[row.index].episode)"
+                    @retry="reloadExpandedEpisode"
                   />
                 </div>
               </div>
@@ -168,6 +170,26 @@
           <div v-if="loading || movieLoading" class="sources_loading_state">
             <icon-sync spin class="loading_spin_icon" />
             <div class="loading_text">正在检索最佳磁力资源…</div>
+          </div>
+
+          <div
+            v-else-if="movieLoadError && !displayedMovieTorrents.length"
+            class="sources_empty_box"
+          >
+            <div class="empty_tape_sm">FETCH FAILED / 检索失败</div>
+            <icon-exclamation-circle-fill class="empty_sources_icon" />
+            <div class="empty_sources_title">磁力检索失败</div>
+            <div class="empty_sources_desc">
+              {{ movieLoadError }}。请检查网络后重试，不要当成没有资源。
+            </div>
+            <button
+              type="button"
+              class="empty_retry_btn"
+              :disabled="movieLoading"
+              @click="loadMovieTorrents({ forceRemote: true })"
+            >
+              <icon-refresh /> 重试检索
+            </button>
           </div>
 
           <div
@@ -271,7 +293,10 @@ import SeasonPackPanel from "./components/SeasonPackPanel.vue";
 import EpisodeCard from "./components/EpisodeCard.vue";
 import TorrentSourceToolbar from "./components/TorrentSourceToolbar.vue";
 import TorrentQualityGroups from "./components/TorrentQualityGroups.vue";
-import { buildContentLookupParams } from "./helpers/contentLookup";
+import {
+  buildContentLookupParams,
+  isSameContent,
+} from "./helpers/contentLookup";
 import {
   applyTorrentView,
   describeTorrentEmpty,
@@ -321,7 +346,13 @@ const verifiedOnly = ref(false);
 const audioLang = ref("");
 const movieTorrents = ref([]);
 const movieLoading = ref(false);
+const movieLoadError = ref("");
+const packLoadError = ref("");
+const episodeLoadError = ref("");
 const toolbarRemoteSearching = ref(false);
+let movieSeq = 0;
+let packSeq = 0;
+let episodeSeq = 0;
 const torrentCache = new Map();
 const viewportRef = ref(null);
 const episodeFlowRef = ref(null);
@@ -553,6 +584,9 @@ const movieEmptyCopy = computed(
   () => MOVIE_EMPTY_COPY[movieEmptyKind.value] || MOVIE_EMPTY_COPY.none,
 );
 const packEmptyKind = computed(() => {
+  if (packLoadError.value && !displayedPackTorrents.value.length) {
+    return "error";
+  }
   const season = selectedSeason.value;
   const rawCount =
     season == null
@@ -567,6 +601,9 @@ const packEmptyKind = computed(() => {
   });
 });
 const episodeEmptyKind = computed(() => {
+  if (episodeLoadError.value && !displayedEpisodeTorrents.value.length) {
+    return "error";
+  }
   const season = selectedSeason.value;
   const episode = expandedEpisode.value;
   const rawCount =
@@ -862,10 +899,16 @@ watch(
 );
 
 function resetBrowseState({ resetFilter = false } = {}) {
+  movieSeq += 1;
+  packSeq += 1;
+  episodeSeq += 1;
   expandedEpisode.value = null;
   episodeTorrents.value = [];
   packTorrents.value = [];
   movieLoading.value = false;
+  movieLoadError.value = "";
+  packLoadError.value = "";
+  episodeLoadError.value = "";
   if (resetFilter) {
     packOpen.value = false;
     onlyChineseSubtitle.value = false;
@@ -996,30 +1039,33 @@ function buildLookupParams() {
   });
 }
 
-async function loadSeasonPacks() {
+async function loadSeasonPacks({ force = false } = {}) {
   const season = selectedSeason.value;
   if (!visible.value || !props.item || !isShowBrowse.value || season == null) {
     return;
   }
-  if (hasAllScopeCache(season, "pack")) {
+  if (!force && hasAllScopeCache(season, "pack")) {
     packTorrents.value = torrentCache.get(cacheKey(season, "pack", "all"));
+    packLoadError.value = "";
     packLoading.value = false;
     return;
   }
+  const seq = ++packSeq;
   packLoading.value = true;
+  packLoadError.value = "";
   try {
-    const list = await fetchSeasonTorrents(season, "pack");
-    if (selectedSeason.value !== season) {
+    const list = await fetchSeasonTorrents(season, "pack", { force });
+    if (seq !== packSeq || selectedSeason.value !== season) {
       return;
     }
     packTorrents.value = list;
-  } catch {
-    if (selectedSeason.value !== season) {
+  } catch (err) {
+    if (seq !== packSeq || selectedSeason.value !== season) {
       return;
     }
-    packTorrents.value = [];
+    packLoadError.value = err.message || "整季包检索失败";
   } finally {
-    if (selectedSeason.value === season) {
+    if (seq === packSeq && selectedSeason.value === season) {
       packLoading.value = false;
     }
   }
@@ -1046,9 +1092,9 @@ async function fetchSeasonTorrents(
     params.episode = episodeKey;
   }
   const data = await window.magnetAPI.search(params);
-  const match =
-    (data.results || []).find((row) => row.id === props.item?.id) ||
-    data.results?.[0];
+  const match = (data.results || []).find((row) =>
+    isSameContent(row, props.item),
+  );
   const list = sortTorrents(match?.torrents || []);
   const filtered =
     episodeKey === "pack"
@@ -1073,15 +1119,20 @@ async function loadMovieTorrents({ forceRemote = false } = {}) {
     setMovieAllBaseline(props.item.torrents);
     return;
   }
+  const seq = ++movieSeq;
   movieLoading.value = true;
+  movieLoadError.value = "";
   try {
     const params = forceRemote
       ? buildDrawerRemoteParams(buildLookupParams(), viewOptions.value)
       : buildLookupParams();
     const data = await window.magnetAPI.search(params);
-    const match =
-      (data.results || []).find((row) => row.id === props.item?.id) ||
-      data.results?.[0];
+    if (seq !== movieSeq) {
+      return;
+    }
+    const match = (data.results || []).find((row) =>
+      isSameContent(row, props.item),
+    );
     const list = sortTorrents(match?.torrents || []);
     if (forceRemote) {
       const fp = remoteFingerprintFromView();
@@ -1092,12 +1143,15 @@ async function loadMovieTorrents({ forceRemote = false } = {}) {
     } else {
       setMovieAllBaseline(list);
     }
-  } catch {
-    if (!forceRemote) {
-      setMovieAllBaseline([]);
+  } catch (err) {
+    if (seq !== movieSeq) {
+      return;
     }
+    movieLoadError.value = err.message || "检索磁力失败";
   } finally {
-    movieLoading.value = false;
+    if (seq === movieSeq) {
+      movieLoading.value = false;
+    }
   }
 }
 
@@ -1105,10 +1159,14 @@ function onSelectSeason(season) {
   if (selectedSeason.value === season) {
     return;
   }
+  packSeq += 1;
+  episodeSeq += 1;
   selectedSeason.value = season;
   expandedEpisode.value = null;
   episodeTorrents.value = [];
   packTorrents.value = [];
+  packLoadError.value = "";
+  episodeLoadError.value = "";
 }
 
 function toggleSeasonPacks() {
@@ -1124,19 +1182,55 @@ async function toggleEpisode(episode) {
   const season = selectedSeason.value;
   if (hasAllScopeCache(season, episode)) {
     episodeTorrents.value = torrentCache.get(cacheKey(season, episode, "all"));
+    episodeLoadError.value = "";
     return;
   }
+  const seq = ++episodeSeq;
   episodeLoading.value = true;
+  episodeLoadError.value = "";
   episodeTorrents.value = [];
   try {
-    episodeTorrents.value = await fetchSeasonTorrents(
-      selectedSeason.value,
-      episode,
-    );
-  } catch {
-    episodeTorrents.value = [];
+    const list = await fetchSeasonTorrents(selectedSeason.value, episode);
+    if (seq !== episodeSeq) {
+      return;
+    }
+    episodeTorrents.value = list;
+  } catch (err) {
+    if (seq !== episodeSeq) {
+      return;
+    }
+    episodeLoadError.value = err.message || "本集检索失败";
   } finally {
-    episodeLoading.value = false;
+    if (seq === episodeSeq) {
+      episodeLoading.value = false;
+    }
+  }
+}
+
+async function reloadExpandedEpisode() {
+  const episode = expandedEpisode.value;
+  const season = selectedSeason.value;
+  if (episode == null || season == null) {
+    return;
+  }
+  const seq = ++episodeSeq;
+  episodeLoading.value = true;
+  episodeLoadError.value = "";
+  try {
+    const list = await fetchSeasonTorrents(season, episode, { force: true });
+    if (seq !== episodeSeq) {
+      return;
+    }
+    episodeTorrents.value = list;
+  } catch (err) {
+    if (seq !== episodeSeq) {
+      return;
+    }
+    episodeLoadError.value = err.message || "本集检索失败";
+  } finally {
+    if (seq === episodeSeq) {
+      episodeLoading.value = false;
+    }
   }
 }
 
@@ -1152,18 +1246,22 @@ async function onToolbarRemoteSearch() {
   if (season == null) {
     return;
   }
+  const packToken = ++packSeq;
+  const episodeToken = ++episodeSeq;
   toolbarRemoteSearching.value = true;
   packLoading.value = true;
+  packLoadError.value = "";
   const episode = expandedEpisode.value;
   if (episode != null) {
     episodeLoading.value = true;
+    episodeLoadError.value = "";
   }
   try {
     const packList = await fetchSeasonTorrents(season, "pack", {
       force: true,
       remote: true,
     });
-    if (selectedSeason.value === season) {
+    if (packToken === packSeq && selectedSeason.value === season) {
       packTorrents.value = packList;
     }
     if (episode != null) {
@@ -1172,22 +1270,32 @@ async function onToolbarRemoteSearch() {
         remote: true,
       });
       if (
+        episodeToken === episodeSeq &&
         selectedSeason.value === season &&
         expandedEpisode.value === episode
       ) {
         episodeTorrents.value = epList;
       }
     }
-  } catch {
-    if (selectedSeason.value === season) {
-      packTorrents.value = [];
-      if (episode != null && expandedEpisode.value === episode) {
-        episodeTorrents.value = [];
-      }
+  } catch (err) {
+    const message = err.message || "远程检索失败";
+    if (packToken === packSeq && selectedSeason.value === season) {
+      packLoadError.value = message;
+    }
+    if (
+      episode != null &&
+      episodeToken === episodeSeq &&
+      expandedEpisode.value === episode
+    ) {
+      episodeLoadError.value = message;
     }
   } finally {
-    packLoading.value = false;
-    episodeLoading.value = false;
+    if (packToken === packSeq) {
+      packLoading.value = false;
+    }
+    if (episodeToken === episodeSeq) {
+      episodeLoading.value = false;
+    }
     toolbarRemoteSearching.value = false;
   }
 }

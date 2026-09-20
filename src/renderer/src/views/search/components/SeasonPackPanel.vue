@@ -16,7 +16,13 @@
           v-else-if="emptyKind && !torrents.length && !loading"
           class="pack_badge pack_badge_filter_empty"
         >
-          {{ emptyKind === "none" ? "暂无整季包" : "筛选无结果" }}
+          {{
+            emptyKind === "error"
+              ? "检索失败"
+              : emptyKind === "none"
+                ? "暂无整季包"
+                : "筛选无结果"
+          }}
         </span>
         <span v-else-if="loading" class="pack_loading_tag">
           <icon-sync spin /> 正在检索整季包…
@@ -56,6 +62,19 @@
       >
         当前筛选下没有匹配的整季包，试试关掉 TrueSpec、中文音轨或中字筛选。
       </div>
+      <div
+        v-else-if="!torrents.length && emptyKind === 'error'"
+        class="panel_empty panel_empty_error"
+      >
+        <span>整季包检索失败，请重试，不要当成没有资源。</span>
+        <button
+          type="button"
+          class="panel_retry_btn"
+          @click.stop="$emit('retry')"
+        >
+          重试本季
+        </button>
+      </div>
       <div v-else-if="!torrents.length" class="panel_empty">
         本季暂未检索到整季合集包，请在下方按集挑选单集资源。
       </div>
@@ -92,7 +111,7 @@ const props = defineProps({
   },
 });
 
-defineEmits(["toggle"]);
+defineEmits(["toggle", "retry"]);
 
 const qualityGroups = computed(() => groupTorrentsByQuality(props.torrents));
 </script>
@@ -238,5 +257,33 @@ const qualityGroups = computed(() => groupTorrentsByQuality(props.torrents));
   font-size: 13px;
   font-weight: 700;
   color: var(--ink-dim);
+}
+
+.panel_empty_error {
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel_retry_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border: var(--border-ink-thick);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: var(--ink-black);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-comic-xs);
+  transition:
+    background var(--transition-fast),
+    box-shadow 180ms ease;
+}
+
+.panel_retry_btn:hover {
+  background: var(--paper-warm);
+  box-shadow: var(--shadow-comic-sm);
 }
 </style>

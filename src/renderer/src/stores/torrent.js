@@ -4,7 +4,7 @@ import { computed, ref } from "vue";
 export const useTorrentStore = defineStore("torrent", () => {
   const tasks = ref([]);
   const adding = ref(false);
-  const playAfterPick = ref(new Set());
+  const playAfterPick = ref(new Map());
 
   const taskMap = computed(() => {
     const map = new Map();
@@ -126,20 +126,22 @@ export const useTorrentStore = defineStore("torrent", () => {
     return result;
   }
 
-  function requestPlayAfterPick(infoHash) {
-    const next = new Set(playAfterPick.value);
-    next.add(infoHash);
+  function requestPlayAfterPick(infoHash, fileIndex) {
+    const next = new Map(playAfterPick.value);
+    const index = Number(fileIndex);
+    next.set(infoHash, Number.isFinite(index) && index >= 0 ? index : null);
     playAfterPick.value = next;
   }
 
   function takePlayAfterPick(infoHash) {
     if (!playAfterPick.value.has(infoHash)) {
-      return false;
+      return null;
     }
-    const next = new Set(playAfterPick.value);
+    const fileIndex = playAfterPick.value.get(infoHash);
+    const next = new Map(playAfterPick.value);
     next.delete(infoHash);
     playAfterPick.value = next;
-    return true;
+    return { fileIndex };
   }
 
   function upsert(task) {

@@ -235,7 +235,7 @@ async function resume(item) {
       return;
     }
     if (task.needsFilePick || task.status === "metadata" || !task.ready) {
-      torrentStore.requestPlayAfterPick(item.infoHash);
+      torrentStore.requestPlayAfterPick(item.infoHash, item.fileIndex || 0);
       Message.info(
         task.needsFilePick
           ? task.filePickConfirmed
