@@ -163,7 +163,7 @@ app.whenReady().then(async () => {
       console.error("恢复历史任务失败", error);
     });
 
-  // 启动 3 秒后在后台静默检查更新 Trackers 名单（24 小时冷却周期，不阻塞启动）
+  // 启动后后台拉最新 XIU2 名单写入 userData；rqbit 已带上 --trackers-filename，当次进程不会重载，下次启动才用新文件
   setTimeout(() => {
     updateTrackersSilently().catch(() => {});
   }, 3000);

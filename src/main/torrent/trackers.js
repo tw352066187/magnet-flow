@@ -12,9 +12,10 @@ import { app } from "electron";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 /**
- * 核心兜底名单：高可用公共 UDP+HTTPS Trackers
+ * 固定锚点（UDP/HTTPS 优先）。
+ * 会排在名单最前，供 enrichMagnet 取前 12 条；文件缺失时也作兜底。
  */
-const FALLBACK_TRACKERS = [
+const ANCHOR_TRACKERS = [
   "udp://tracker.opentrackr.org:1337/announce",
   "http://tracker.opentrackr.org:1337/announce",
   "https://tracker.opentrackr.org:1337/announce",
@@ -34,7 +35,7 @@ const REMOTE_TRACKER_URLS = [
   "https://fastly.jsdelivr.net/gh/XIU2/TrackersListCollection/best.txt",
 ];
 
-const UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 小时检查更新一次
+const UPDATE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 8000;
 
 let cached = null;
@@ -67,19 +68,30 @@ function getUserTrackersPath() {
   return null;
 }
 
+function parseTrackerLines(text = "") {
+  return String(text || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(
+      (line) =>
+        line && !line.startsWith("#") && /^(udp|https?):\/\//i.test(line),
+    );
+}
+
+/** 锚点在前，远端精选在后，去重。不与过期旧名单拼接。 */
+function mergeTrackerList(remoteLines = []) {
+  return [...new Set([...ANCHOR_TRACKERS, ...remoteLines])];
+}
+
 /**
- * 获取 Trackers 路径。
- * 优先使用 userData 中动态更新的最新名单；若不存在或条目过少，则回退到静态 resources/trackers.txt。
+ * 优先用 userData 里上次拉到的名单（下次启动才交给 rqbit）。
+ * 不存在或过短则回退 resources/trackers.txt。
  */
 export function resolveTrackersFile() {
   const userFile = getUserTrackersPath();
   if (userFile && existsSync(userFile)) {
     try {
-      const content = readFileSync(userFile, "utf8");
-      const lines = content
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter((s) => s && !s.startsWith("#"));
+      const lines = parseTrackerLines(readFileSync(userFile, "utf8"));
       if (lines.length >= 10) {
         return userFile;
       }
@@ -90,7 +102,7 @@ export function resolveTrackersFile() {
   return resolveResourcePath("trackers.txt");
 }
 
-/** 读取 Tracker 名单并去重；文件缺失或过短时用内置兜底 */
+/** 读取 Tracker 名单并去重；文件缺失或过短时用锚点兜底 */
 export function loadTrackerList() {
   if (cached) {
     return cached;
@@ -98,30 +110,25 @@ export function loadTrackerList() {
   try {
     const file = resolveTrackersFile();
     if (file && existsSync(file)) {
-      const list = readFileSync(file, "utf8")
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(
-          (line) =>
-            line && !line.startsWith("#") && /^(udp|https?):\/\//i.test(line),
-        );
-      const unique = [...new Set(list)];
+      const unique = [
+        ...new Set(parseTrackerLines(readFileSync(file, "utf8"))),
+      ];
       if (unique.length >= 10) {
         cached = unique;
         return cached;
       }
-      console.warn(`[trackers] 名单仅 ${unique.length} 个，回退内置名单`);
+      console.warn(`[trackers] 名单仅 ${unique.length} 个，回退内置锚点`);
     }
   } catch (error) {
-    console.warn("[trackers] 读取名单失败，回退内置名单", error?.message);
+    console.warn("[trackers] 读取名单失败，回退内置锚点", error?.message);
   }
-  cached = [...FALLBACK_TRACKERS];
+  cached = [...ANCHOR_TRACKERS];
   return cached;
 }
 
 /**
- * 给磁力链接补齐核心 tr 参数（默认仅保留前 12 个最高优先级的 Tracker）。
- * 既确保冷门资源有核心节点可用，又防止磁力 URI 膨胀数千字节；全量 Trackers 已由 rqbit --trackers-filename 负责。
+ * 只往磁力补前 12 条（锚点优先）。
+ * 全量名单由 rqbit --trackers-filename 负责，避免 URI 膨胀。
  */
 export function enrichMagnet(
   uri,
@@ -142,7 +149,8 @@ export function enrichMagnet(
 }
 
 /**
- * 异步静默检查并更新 Trackers（24 小时冷却周期，不阻塞主流程）
+ * 后台拉取 XIU2 best.txt，写入 userData。
+ * 24 小时冷却；失败静默跳过。当次 rqbit 不会重载该文件。
  */
 export async function updateTrackersSilently() {
   const userFile = getUserTrackersPath();
@@ -150,7 +158,6 @@ export async function updateTrackersSilently() {
     return false;
   }
 
-  // 冷却检查：如果 24 小时内刚更新过，跳过
   try {
     if (existsSync(userFile)) {
       const stat = statSync(userFile);
@@ -185,23 +192,17 @@ export async function updateTrackersSilently() {
   }
 
   try {
-    const lines = text
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(
-        (line) =>
-          line && !line.startsWith("#") && /^(udp|https?):\/\//i.test(line),
-      );
-    const merged = [...new Set([...FALLBACK_TRACKERS, ...lines])];
+    const merged = mergeTrackerList(parseTrackerLines(text));
     if (merged.length < 10) {
       return false;
     }
 
     mkdirSync(dirname(userFile), { recursive: true });
     writeFileSync(userFile, merged.join("\n") + "\n", "utf8");
+    // 仅影响本进程后续 enrichMagnet；rqbit 仍用启动时的 --trackers-filename
     cached = merged;
     console.info(
-      `[trackers] 动态更新 Trackers 成功，共 ${merged.length} 个（已写入 ${userFile}）`,
+      `[trackers] 已更新名单 ${merged.length} 条，下次启动生效（${userFile}）`,
     );
     return true;
   } catch (err) {

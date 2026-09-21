@@ -192,15 +192,9 @@ function buildArgs({
     "-i",
     // Tracker 重报间隔：30s 过于激进易被限流/封禁，180s 兼顾发现速度与长期稳定
     "180s",
-    // 握手连接超时：国内跨运营商及跨洋 Seedbox RTT 往往在 100~300ms，放宽至 3s 容许抖动重试，防止误杀优质高速节点
+    // 建连超时用 rqbit 官方默认 2s：比旧的 1.5s 多一点跨境容错，又不让死节点长时间占槽
     "--peer-connect-timeout",
-    "3s",
-    // 显式锁定单种并发连接数上限（对齐官方默认 128），保障足够的高速 Peer 候选池
-    "--peer-limit",
-    "128",
-    // 边下边播既有大量分片写盘校验，又有播放器 Range 读流，提升阻塞 I/O 线程池（默认 8）至 16 防止磁盘读写互锁卡顿
-    "--max-blocking-threads",
-    "16",
+    "2s",
     // uTP（BEP-29）NAT 穿透更好，作者称能发现更多节点；实验性 flag，稳定优先，异常则删除回滚
     "--experimental-enable-utp-listen",
     "--http-api-listen-addr",
