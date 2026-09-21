@@ -32,7 +32,8 @@
       <div>
         <div class="setting_label">上传速率限制</div>
         <div class="setting_desc">
-          限制 P2P 上行带宽占用，设为 0 表示不限速（默认不限速；上传限得越低，下载可能越慢）
+          限制 P2P 上行带宽占用，设为 0
+          表示不限速（默认不限速；上传限得越低，下载可能越慢）
         </div>
       </div>
       <a-input-number
@@ -48,6 +49,20 @@
       >
         <template #suffix>KB/s</template>
       </a-input-number>
+    </div>
+
+    <div class="setting_row">
+      <div>
+        <div class="setting_label">无下载时关闭上行</div>
+        <div class="setting_desc">
+          开启后，没有正在下载的任务时停止做种；有下载时按上方限速上传。默认关闭，任务下完后仍会继续给别人传
+        </div>
+      </div>
+      <a-switch
+        :model-value="Boolean(settingStore.settings.stopUploadWhenIdle)"
+        type="round"
+        @change="onStopUploadWhenIdle"
+      />
     </div>
 
     <div class="setting_row">
@@ -266,6 +281,10 @@ function persistDrafts() {
 
 function onUploadLimit(kb) {
   settingStore.update({ uploadLimit: Number(kb) * 1024 });
+}
+
+function onStopUploadWhenIdle(value) {
+  settingStore.update({ stopUploadWhenIdle: Boolean(value) });
 }
 
 function onDownloadLimit(kb) {

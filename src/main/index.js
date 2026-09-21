@@ -139,6 +139,7 @@ app.whenReady().then(async () => {
     await initEngine({
       downloadPath: settings.downloadPath,
       uploadLimit: settings.uploadLimit,
+      stopUploadWhenIdle: settings.stopUploadWhenIdle,
       downloadLimit: settings.downloadLimit,
       listenPort: settings.listenPort,
       socksProxy: settings.socksProxy,

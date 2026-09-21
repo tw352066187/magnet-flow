@@ -12,6 +12,8 @@ const DEFAULT_SETTINGS = {
   downloadPath: "",
   // 0 = 不限速。BT 互惠算法下上传越少越容易被远端 choke，默认不限速对下载更友好
   uploadLimit: 0,
+  // 默认关闭：下完后仍做种。开启后仅在有下载任务时按 uploadLimit 上传
+  stopUploadWhenIdle: false,
   downloadLimit: -1,
   listenPort: 4240,
   socksProxy: "",
@@ -75,6 +77,7 @@ export function loadSettings() {
     ...saved,
     downloadPath,
     closeToTray: saved.closeToTray !== false,
+    stopUploadWhenIdle: saved.stopUploadWhenIdle === true,
     maxConcurrentDownloads: clampConcurrentDownloads(
       saved.maxConcurrentDownloads ?? DEFAULT_SETTINGS.maxConcurrentDownloads,
     ),

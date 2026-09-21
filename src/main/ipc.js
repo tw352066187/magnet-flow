@@ -15,6 +15,7 @@ import {
   listTasks,
   persistableTasks,
   applyUploadLimit,
+  applyStopUploadWhenIdle,
   applyDownloadLimit,
   applyMaxConcurrentDownloads,
   applySocksProxy,
@@ -299,10 +300,18 @@ export function registerIpc(ipcMain) {
     if (patch.playerVolume != null) {
       next.playerVolume = clampPlayerVolume(patch.playerVolume);
     }
+    if (patch.stopUploadWhenIdle != null) {
+      next.stopUploadWhenIdle = Boolean(patch.stopUploadWhenIdle);
+    }
     settings = next;
     saveSettings(settings);
     if (patch.uploadLimit != null) {
       applyUploadLimit(settings.uploadLimit);
+    }
+    if (patch.stopUploadWhenIdle != null) {
+      applyStopUploadWhenIdle(settings.stopUploadWhenIdle).catch((error) => {
+        console.error("应用无下载关闭上行失败", error);
+      });
     }
     if (patch.downloadLimit != null) {
       applyDownloadLimit(settings.downloadLimit);

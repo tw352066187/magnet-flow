@@ -5,6 +5,7 @@ export const useSettingStore = defineStore("setting", () => {
   const settings = ref({
     downloadPath: "",
     uploadLimit: 0,
+    stopUploadWhenIdle: false,
     downloadLimit: -1,
     listenPort: 4240,
     socksProxy: "",
