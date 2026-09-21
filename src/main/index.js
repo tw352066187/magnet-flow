@@ -26,6 +26,7 @@ import {
   hideMainWindow,
   showMainWindow,
 } from "./tray.js";
+import { updateTrackersSilently } from "./torrent/trackers.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -99,9 +100,14 @@ function createWindow() {
   });
 
   if (is.dev) {
-    mainWindow.webContents.on("console-message", (_, level, message, line, sourceId) => {
-      console.log(`[renderer console ${level}] ${message} (${sourceId}:${line})`);
-    });
+    mainWindow.webContents.on(
+      "console-message",
+      (_, level, message, line, sourceId) => {
+        console.log(
+          `[renderer console ${level}] ${message} (${sourceId}:${line})`,
+        );
+      },
+    );
   }
 
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
@@ -156,6 +162,11 @@ app.whenReady().then(async () => {
     .catch((error) => {
       console.error("恢复历史任务失败", error);
     });
+
+  // 启动 3 秒后在后台静默检查更新 Trackers 名单（24 小时冷却周期，不阻塞启动）
+  setTimeout(() => {
+    updateTrackersSilently().catch(() => {});
+  }, 3000);
 
   app.on("activate", () => {
     if (!showMainWindow()) {
