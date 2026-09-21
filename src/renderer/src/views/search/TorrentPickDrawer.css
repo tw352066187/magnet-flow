@@ -374,16 +374,43 @@
   fill: #ebb0a6;
 }
 
-.scroll_top_icon {
+.scroll_top_icon_wrap {
   position: relative;
   z-index: 1;
-  font-size: 16px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
   pointer-events: none;
+}
+
+.scroll_top_icon {
+  grid-area: 1 / 1;
+  font-size: 16px;
+  transition: opacity 180ms ease;
+}
+
+.scroll_top_icon.is_arrow {
+  opacity: 0;
+}
+
+.scroll_top_fab:hover .scroll_top_icon.is_idle,
+.scroll_top_fab.is_scrolling_top .scroll_top_icon.is_idle {
+  opacity: 0;
+}
+
+.scroll_top_fab:hover .scroll_top_icon.is_arrow,
+.scroll_top_fab.is_scrolling_top .scroll_top_icon.is_arrow {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .scroll_top_fab:hover,
   .scroll_top_fab:active {
     transform: none;
+  }
+
+  .scroll_top_icon {
+    transition: none;
   }
 }

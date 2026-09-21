@@ -226,6 +226,7 @@
           ref="scrollTopFabRef"
           type="button"
           class="scroll_top_fab"
+          :class="{ is_scrolling_top: isScrollingToTop }"
           title="回到顶部"
           aria-label="回到顶部"
           @click="scrollDrawerToTop"
@@ -291,7 +292,10 @@
               />
             </g>
           </svg>
-          <icon-up class="scroll_top_icon" />
+          <span class="scroll_top_icon_wrap" aria-hidden="true">
+            <icon-up class="scroll_top_icon is_idle" />
+            <icon-arrow-up class="scroll_top_icon is_arrow" />
+          </span>
         </button>
       </Transition>
     </div>
@@ -375,7 +379,9 @@ const episodeFlowRef = ref(null);
 const episodeScrollMargin = ref(0);
 const showScrollTopFab = ref(false);
 const scrollTopFabRef = ref(null);
+const isScrollingToTop = ref(false);
 const SCROLL_TOP_THRESHOLD = 240;
+let scrollTopTween = null;
 const episodeListCacheTick = ref(0);
 const toolbarStickyStuck = ref(false);
 const toolbarStickySentinelRef = ref(null);
@@ -699,6 +705,7 @@ watch(visible, (val) => {
     detachToolbarStickyObserver();
     cancelDrawerEnter();
     resetEpisodeMotion();
+    cancelScrollToTop();
     showScrollTopFab.value = false;
     return;
   }
@@ -718,6 +725,11 @@ function onViewportScroll() {
   const viewport = viewportRef.value;
   if (!viewport) {
     showScrollTopFab.value = false;
+    return;
+  }
+  // 回顶动画进行中保持按钮可见，便于箭头图标撑过整段滚动
+  if (isScrollingToTop.value) {
+    showScrollTopFab.value = true;
     return;
   }
   showScrollTopFab.value = viewport.scrollTop > SCROLL_TOP_THRESHOLD;
@@ -850,18 +862,45 @@ function onFabLeave(el, done) {
   });
 }
 
+function cancelScrollToTop() {
+  if (scrollTopTween) {
+    scrollTopTween.eventCallback("onComplete", null);
+    scrollTopTween.eventCallback("onInterrupt", null);
+    scrollTopTween.kill();
+    scrollTopTween = null;
+  }
+  isScrollingToTop.value = false;
+}
+
+function finishScrollToTop() {
+  scrollTopTween = null;
+  isScrollingToTop.value = false;
+  onViewportScroll();
+}
+
 function scrollDrawerToTop() {
   const viewport = viewportRef.value;
   if (!viewport) {
     return;
   }
-  scrollElementToTop(viewport);
+  cancelScrollToTop();
+  const tween = scrollElementToTop(viewport);
+  if (!tween) {
+    finishScrollToTop();
+    return;
+  }
+  isScrollingToTop.value = true;
+  showScrollTopFab.value = true;
+  scrollTopTween = tween;
+  tween.eventCallback("onComplete", finishScrollToTop);
+  tween.eventCallback("onInterrupt", finishScrollToTop);
 }
 
 onUnmounted(() => {
   detachViewportScroll();
   detachToolbarStickyObserver();
   cancelDrawerEnter();
+  cancelScrollToTop();
   resetEpisodeMotion();
 });
 
