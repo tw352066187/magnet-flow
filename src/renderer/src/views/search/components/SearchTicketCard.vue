@@ -31,7 +31,7 @@
       />
       <div v-else class="poster_fallback">
         <div class="fallback_stamp">
-          <icon-film class="fallback_icon" />
+          <icon-video-camera class="fallback_icon" />
           <span class="fallback_char">{{ posterLetter(item.title) }}</span>
         </div>
         <span class="fallback_label">FILM REEL</span>
@@ -168,6 +168,7 @@ function onImageError(e) {
   overflow: hidden;
   cursor: pointer;
   outline: none;
+  transform-origin: 50% 50%;
   transition:
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     border-color var(--transition-fast);
@@ -246,11 +247,6 @@ function onImageError(e) {
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.35s var(--ease-mechanical);
-}
-
-.ticket_card:hover .poster_image {
-  transform: scale(1.04);
 }
 
 .poster_fallback {
@@ -334,13 +330,20 @@ function onImageError(e) {
   align-items: center;
   justify-content: center;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 180ms ease;
+  transition:
+    opacity 150ms ease,
+    visibility 0s linear 150ms;
   z-index: 3;
 }
 
 .ticket_card:hover .ticket_overlay {
   opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 150ms ease,
+    visibility 0s;
 }
 
 .admit_stamp {
@@ -350,19 +353,18 @@ function onImageError(e) {
   border-radius: var(--radius-lg);
   background: #ffffff;
   color: var(--ink-black);
-  box-shadow: 2px 2px 0 var(--ink-black);
+  box-shadow: 2.5px 2.5px 0 var(--ink-black);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  transform: rotate(-9deg) scale(0.85);
-  transition: transform var(--anim-pop-duration) var(--ease-pop);
+  transform: rotate(-3deg) scale(1);
   padding: 3px;
   user-select: none;
 }
 
 .ticket_card:hover .admit_stamp {
-  transform: rotate(-4deg) scale(1);
+  animation: stamp-slam 0.42s both;
 }
 
 .admit_en {

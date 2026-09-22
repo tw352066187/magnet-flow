@@ -33,6 +33,7 @@
       :error-message="errorMessage"
       :has-played-once="hasPlayedOnce"
       @fallback="$emit('fallback')"
+      @retry="$emit('retry')"
     />
 
     <PlayerControls
@@ -121,6 +122,7 @@ const props = defineProps({
 const emit = defineEmits([
   "time",
   "fallback",
+  "retry",
   "duration",
   "prev-episode",
   "next-episode",
@@ -177,6 +179,7 @@ const {
   applySubtitleOption,
   applyAudioOption,
   destroy,
+  retryPlayback,
   getCurrentTime,
   getDuration,
 } = useMpvPlayback(props, emit);
@@ -189,6 +192,7 @@ defineExpose({
   getEmbeddedSubtitleTracks,
   applySubtitleOption,
   applyAudioOption,
+  retryPlayback,
   destroy,
 });
 </script>

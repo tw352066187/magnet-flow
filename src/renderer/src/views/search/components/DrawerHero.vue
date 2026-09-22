@@ -15,7 +15,7 @@
       <div class="hero_poster_box">
         <div class="hero_poster_fallback">
           <div class="fallback_stamp">
-            <icon-film class="fallback_icon" />
+            <icon-video-camera class="fallback_icon" />
             <span class="fallback_char">{{ posterLetter(item.title) }}</span>
           </div>
           <span class="fallback_label">FILM REEL</span>

@@ -1,5 +1,5 @@
 <template>
-  <div class="search_bar magnet_box">
+  <div class="search_bar magnet_box input_panel">
     <!-- 复古卡片头部：标题与快捷探索标签 -->
     <div class="search_bar_header">
       <div class="search_title_box">
@@ -170,10 +170,7 @@ import {
   watch,
 } from "vue";
 import { storeToRefs } from "pinia";
-import {
-  pickSuggestionDisplayTitle,
-  pickSuggestionSearchQuery,
-} from "@renderer/utils/torrentclawQuery";
+import { normalizeSearchQuery } from "@renderer/utils/torrentclawQuery";
 import { loadSearchQueryHistory } from "@renderer/utils/searchQueryHistory";
 import { useSearchStore } from "@renderer/stores/search";
 
@@ -384,6 +381,27 @@ function onEnterKey() {
   onSubmit();
 }
 
+/** 输入框展示用：优先简体别名 */
+function pickSuggestionDisplayTitle(item = {}) {
+  return String(
+    item.matchedAlt || item.title || item.titleOriginal || "",
+  ).trim();
+}
+
+/**
+ * 选中建议后的实际检索词：
+ * 含拉丁字母的原名索引更稳；否则用译名并规范化标点。
+ */
+function pickSuggestionSearchQuery(item = {}) {
+  const original = String(item.titleOriginal || "").trim();
+  if (/[A-Za-z]/.test(original)) {
+    return normalizeSearchQuery(original);
+  }
+  return normalizeSearchQuery(
+    item.matchedAlt || item.title || item.titleOriginal || "",
+  );
+}
+
 function onSubmit() {
   clearSuggestResults();
   searchStore.runSearch({ resetRefinement: true });
@@ -444,6 +462,11 @@ defineExpose({
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.search_bar.input_panel {
+  overflow: visible;
+  z-index: 20;
 }
 
 /* 顶部标题与快捷推荐 */
@@ -508,18 +531,15 @@ defineExpose({
   border-radius: var(--radius-sm);
   cursor: pointer;
   box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
-  transition: all var(--transition-fast);
 }
 
 .quick_tag_btn:hover {
   background: var(--paper-warm);
-  /* transform: translateY(-1px); */
-  box-shadow: 2px 2px 0 var(--shadow-color);
+  box-shadow: 2.5px 2.5px 0 var(--shadow-color);
 }
 
 .quick_tag_btn:active {
-  /* transform: translateY(0); */
-  box-shadow: 0.5px 0.5px 0 var(--shadow-color);
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .clear_tag_btn {
@@ -760,12 +780,11 @@ defineExpose({
 }
 
 .vintage_search_btn:hover:not(:disabled) {
-  /* transform: translateY(-1.5px); */
-  box-shadow: var(--shadow-comic);
+  box-shadow: var(--shadow-comic-lg);
 }
 
 .vintage_search_btn:active:not(:disabled) {
-  box-shadow: var(--shadow-comic-press);
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .vintage_search_btn:disabled {
@@ -779,7 +798,7 @@ defineExpose({
   top: calc(100% + 8px);
   left: 0;
   right: 140px;
-  z-index: 50;
+  z-index: 120;
   margin: 0;
   padding: 8px;
   list-style: none;

@@ -1,12 +1,12 @@
 <template>
-  <section class="page_view">
+  <section ref="pageRef" class="page_view">
     <Header />
 
     <div class="page_body">
       <div class="setting_stack">
-        <StorageNetwork />
+        <StorageNetwork class="motion_enter" />
 
-        <div class="setting_card">
+        <div class="setting_card motion_enter">
           <div class="setting_section_title">
             <icon-close />
             <span>窗口与托盘</span>
@@ -32,7 +32,7 @@
           </div>
         </div>
 
-        <div class="setting_card">
+        <div class="setting_card motion_enter">
           <div class="setting_section_title">
             <icon-desktop />
             <span>外部播放器联动</span>
@@ -94,12 +94,20 @@
 </template>
 
 <script setup>
+import { nextTick, onMounted, ref } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { useSettingStore } from "@renderer/stores/setting";
 import Header from "./Header.vue";
 import StorageNetwork from "./StorageNetwork.vue";
+import { playPageEnter } from "@renderer/utils/motion";
 
 const settingStore = useSettingStore();
+const pageRef = ref(null);
+
+onMounted(async () => {
+  await nextTick();
+  playPageEnter(pageRef.value);
+});
 
 function onCloseToTray(value) {
   settingStore.update({ closeToTray: value !== false && value !== "false" });

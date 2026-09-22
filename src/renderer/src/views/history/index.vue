@@ -1,5 +1,5 @@
 <template>
-  <section class="page_view">
+  <section ref="pageRef" class="page_view">
     <header class="page_header history_header">
       <div>
         <h1 class="page_title">
@@ -25,10 +25,15 @@
     </header>
 
     <div class="page_body">
-      <div v-if="settingStore.history.length" class="history_list">
+      <div
+        v-if="settingStore.history.length"
+        ref="historyListRef"
+        class="history_list"
+      >
         <article
           v-for="item in settingStore.history"
           :key="`${item.infoHash}-${item.fileIndex}`"
+          :data-key="`${item.infoHash}-${item.fileIndex}`"
           class="history_card task_card"
         >
           <div class="task_main_col">
@@ -88,7 +93,7 @@
       </div>
 
       <!-- 暂无历史空状态 -->
-      <div v-else class="empty_state magnet_box">
+      <div v-else ref="emptyRef" class="empty_state magnet_box">
         <div class="empty_tape">NO RECORDS / 留白</div>
         <div class="empty_icon_box">
           <icon-history />
@@ -114,19 +119,45 @@
 </template>
 
 <script setup>
-import { onMounted } from "vue";
+import { nextTick, onMounted, ref, watch } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { useSettingStore } from "@renderer/stores/setting";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { formatDuration } from "@renderer/utils/format";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
+import {
+  animateFresh,
+  emptyStateIn,
+  inkBloom,
+  playPageEnter,
+} from "@renderer/utils/motion";
 
 const settingStore = useSettingStore();
 const torrentStore = useTorrentStore();
 const { addMagnet, goPlay } = usePlayMagnet();
+const pageRef = ref(null);
+const emptyRef = ref(null);
+const historyListRef = ref(null);
+const seenHistoryKeys = new Set();
+
+// 与下载任务同款增量播法：只给新出现的记录播抽屉拉出
+watch(
+  () => settingStore.history,
+  async () => {
+    await nextTick();
+    const cards = historyListRef.value?.querySelectorAll(".history_card");
+    animateFresh(cards, seenHistoryKeys, (el) => el.dataset.key, inkBloom, {
+      stagger: 0.07,
+    });
+  },
+  { flush: "post", immediate: true },
+);
 
 onMounted(async () => {
   await settingStore.refreshHistory();
+  await nextTick();
+  playPageEnter(pageRef.value);
+  emptyStateIn(emptyRef.value);
 });
 
 function getProgressPercent(item) {
@@ -204,7 +235,7 @@ async function resume(item) {
       return;
     }
     if (task.needsFilePick || task.status === "metadata" || !task.ready) {
-      torrentStore.requestPlayAfterPick(item.infoHash);
+      torrentStore.requestPlayAfterPick(item.infoHash, item.fileIndex || 0);
       Message.info(
         task.needsFilePick
           ? task.filePickConfirmed
@@ -293,5 +324,15 @@ async function resume(item) {
 .history_resume_btn {
   min-width: 112px;
   font-weight: 800 !important;
+}
+
+.history_card:hover {
+  border-color: var(--ink-dark);
+  box-shadow: var(--shadow-comic-hover);
+  background: #ffffff;
+}
+
+.history_card:active {
+  box-shadow: var(--shadow-comic);
 }
 </style>

@@ -1,5 +1,5 @@
 <template>
-  <div class="search_grid_container">
+  <div ref="gridRef" class="search_grid_container">
     <div v-if="loading && !items.length" class="search_grid skeleton_grid">
       <div v-for="n in 12" :key="n" class="skeleton_ticket">
         <div class="skeleton_ticket_head" />
@@ -15,10 +15,14 @@
       </div>
     </div>
 
-    <div v-else-if="!items.length" class="empty_state magnet_box">
+    <div
+      v-else-if="!items.length"
+      ref="emptyRef"
+      class="empty_state magnet_box"
+    >
       <div class="empty_tape">NO REELS FOUND / 留白档案</div>
       <div class="empty_icon_box">
-        <icon-film />
+        <icon-video-camera />
       </div>
       <div class="empty_title">未能找到相关胶卷资源</div>
       <div class="empty_desc">
@@ -57,10 +61,12 @@
 </template>
 
 <script setup>
+import { nextTick, onUnmounted, ref, watch } from "vue";
 import CollectionTicketCard from "./components/CollectionTicketCard.vue";
 import SearchTicketCard from "./components/SearchTicketCard.vue";
+import { emptyStateIn, gsap, punchTicketGrid } from "@renderer/utils/motion";
 
-defineProps({
+const props = defineProps({
   items: {
     type: Array,
     default: () => [],
@@ -77,9 +83,63 @@ defineProps({
 
 defineEmits(["select", "reset"]);
 
+const gridRef = ref(null);
+const emptyRef = ref(null);
+const seenKeys = new Set();
+let gsapContext = null;
+
+onUnmounted(() => {
+  gsapContext?.revert();
+  gsapContext = null;
+});
+
+const ctx = {
+  add(fn) {
+    if (!gsapContext) {
+      gsapContext = gsap.context(() => {});
+    }
+    return gsapContext.add(fn);
+  },
+  revert() {
+    gsapContext?.revert();
+    gsapContext = null;
+  },
+};
+
 function cardKey(item) {
   return `${item.contentType || "movie"}-${item.id || item.contentId || item.tmdbId || item.title || item.name}`;
 }
+
+watch(
+  () => [props.loading, props.items.map(cardKey).join("|")],
+  async ([loading]) => {
+    await nextTick();
+    if (loading && !props.items.length) {
+      seenKeys.clear();
+      ctx.revert();
+      return;
+    }
+    if (!props.items.length) {
+      seenKeys.clear();
+      ctx.revert();
+      emptyStateIn(emptyRef.value);
+      return;
+    }
+    const cards = [...(gridRef.value?.querySelectorAll(".ticket_card") || [])];
+    cards.forEach((el, index) => {
+      el.dataset.motionKey = cardKey(props.items[index] || {});
+    });
+    const scroller = gridRef.value?.closest(".page_body");
+    punchTicketGrid(
+      cards,
+      seenKeys,
+      (el) => el.dataset.motionKey,
+      scroller,
+      ctx,
+    );
+  },
+  { flush: "post", immediate: true },
+);
 </script>
 
 <style scoped>

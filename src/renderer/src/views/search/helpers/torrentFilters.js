@@ -1,4 +1,4 @@
-import { hasChineseTorrent } from "@renderer/utils/torrentChinese";
+import { hasChineseTorrent } from "./torrentChinese";
 
 const ZH_AUDIO_CODES = new Set([
   "zh",

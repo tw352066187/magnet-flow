@@ -138,8 +138,7 @@
 import { computed, ref } from "vue";
 import { Message } from "@arco-design/web-vue";
 import { formatBytes } from "@renderer/utils/format";
-import { resolveMagnetUri } from "@renderer/utils/magnet";
-import { hasChineseTorrent } from "@renderer/utils/torrentChinese";
+import { hasChineseTorrent } from "../helpers/torrentChinese";
 import { formatLangCode } from "@renderer/utils/subtitle";
 import { usePlayMagnet } from "@renderer/composables/usePlayMagnet";
 import { useSettingStore } from "@renderer/stores/setting";
@@ -257,6 +256,21 @@ function formatSource(s = "") {
 
 function cleanSource(src = "") {
   return String(src).replace(/^prowlarr:/i, "");
+}
+
+/** 从片源对象解析磁力：优先 magnetUrl，否则用 infoHash 拼装 */
+function resolveMagnetUri(torrent) {
+  const direct = String(torrent?.magnetUrl || torrent?.magnet || "").trim();
+  if (direct.toLowerCase().startsWith("magnet:")) {
+    return direct;
+  }
+  const hash = String(torrent?.infoHash || "").trim();
+  if (!hash) {
+    return "";
+  }
+  const name = String(torrent?.rawTitle || torrent?.title || "").trim();
+  const dn = name ? `&dn=${encodeURIComponent(name)}` : "";
+  return `magnet:?xt=urn:btih:${hash}${dn}`;
 }
 
 async function onUseTorrent(playNow) {
@@ -507,7 +521,10 @@ async function onCopyMagnet(torrent) {
   font-weight: 700;
   color: var(--ink-medium);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .copy_magnet_btn:hover {

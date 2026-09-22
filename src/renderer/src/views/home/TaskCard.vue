@@ -1,5 +1,9 @@
 <template>
-  <article class="task_card" :class="{ is_selected: selected }">
+  <article
+    class="task_card"
+    :class="{ is_selected: selected }"
+    :data-hash="task.infoHash"
+  >
     <label class="task_check_wrap pdt" @click.stop>
       <a-checkbox v-model="selected" />
     </label>
@@ -414,6 +418,15 @@ async function onRemoveFile(fileIndex) {
   align-items: start;
 }
 
+.task_card:hover {
+  border-color: var(--ink-dark);
+  box-shadow: var(--shadow-comic-hover);
+}
+
+.task_card:active {
+  box-shadow: var(--shadow-comic);
+}
+
 .task_card.is_selected {
   background: var(--paper-warm);
 }
@@ -529,7 +542,11 @@ async function onRemoveFile(fileIndex) {
   color: var(--ink-medium);
   font-size: 12px;
   font-weight: 700;
-  transition: all var(--transition-fast);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .speed_pill.dl.is_active,
@@ -626,8 +643,8 @@ async function onRemoveFile(fileIndex) {
 }
 
 .task_btn_secondary:active:not(:disabled) {
-  box-shadow: var(--shadow-comic-press) !important;
-  transition-duration: 0.12s !important;
+  box-shadow: var(--comic-btn-press-shadow) !important;
+  transition-duration: var(--comic-btn-press-duration) !important;
 }
 
 .task_btn_delete {
@@ -656,8 +673,8 @@ async function onRemoveFile(fileIndex) {
 }
 
 .task_btn_delete:active {
-  box-shadow: var(--shadow-comic-press) !important;
-  transition-duration: 0.12s !important;
+  box-shadow: var(--comic-btn-press-shadow) !important;
+  transition-duration: var(--comic-btn-press-duration) !important;
 }
 
 .task_video_count {

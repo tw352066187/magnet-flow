@@ -1,5 +1,5 @@
 <template>
-  <div class="empty_state magnet_box">
+  <div ref="rootRef" class="empty_state magnet_box">
     <div class="empty_tape">
       {{
         activeTab === "done"
@@ -36,7 +36,7 @@
           个视频完成下载，可切换查看即刻播放，或在上方粘贴新磁力继续添加。
         </span>
         <span v-else>
-          在上方粘贴磁力链接或种子特征码，内置高性能内核解析后即可秒级起播并加入下载队列。
+          在上方粘贴磁力链接，内置高性能内核解析后即可秒级起播并加入下载队列。
         </span>
       </template>
       <template v-else>
@@ -85,20 +85,25 @@
 </template>
 
 <script setup>
-defineProps({
-  downloadingCount: {
-    type: Number,
-    default: 0,
-  },
-  doneCount: {
-    type: Number,
-    default: 0,
-  },
-});
+import { computed, nextTick, onMounted, ref } from "vue";
+import { emptyStateIn } from "@renderer/utils/motion";
+import { useTorrentStore } from "@renderer/stores/torrent";
 
 defineEmits(["fill-test"]);
 
+const torrentStore = useTorrentStore();
+const downloadingCount = computed(
+  () => torrentStore.downloadingTasks.length,
+);
+const doneCount = computed(() => torrentStore.doneTasks.length);
+
 const activeTab = defineModel("activeTab", { type: String, required: true });
+const rootRef = ref(null);
+
+onMounted(async () => {
+  await nextTick();
+  emptyStateIn(rootRef.value);
+});
 </script>
 
 <style scoped>

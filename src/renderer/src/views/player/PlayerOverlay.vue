@@ -15,15 +15,16 @@
           "当前格式可能需要特定解码配置，推荐使用外部专业播放器播放。"
         }}
       </div>
-      <a-button
-        type="primary"
-        size="medium"
-        style="margin-top: 6px"
-        @click="$emit('fallback')"
-      >
-        <template #icon><icon-desktop /></template>
-        用外部播放器打开
-      </a-button>
+      <div class="overlay_actions">
+        <a-button size="medium" @click="$emit('retry')">
+          <template #icon><icon-refresh /></template>
+          重试内置播放
+        </a-button>
+        <a-button type="primary" size="medium" @click="$emit('fallback')">
+          <template #icon><icon-desktop /></template>
+          用外部播放器打开
+        </a-button>
+      </div>
     </div>
   </div>
 </template>
@@ -50,5 +51,16 @@ defineProps({
   },
 });
 
-defineEmits(["fallback"]);
+defineEmits(["fallback", "retry"]);
 </script>
+
+<style scoped>
+.overlay_actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+</style>

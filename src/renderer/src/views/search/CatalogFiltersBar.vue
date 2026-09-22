@@ -234,7 +234,7 @@
               :key="opt.value || 'any'"
               type="button"
               class="pill_btn"
-              :class="{ is_active: (minRating || '') === opt.value }"
+              :class="{ is_active: (min_rating || '') === opt.value }"
               @click="onRatingFilter(opt.value)"
             >
               {{ opt.label }}
@@ -250,7 +250,7 @@
               :key="opt.value || 'any'"
               type="button"
               class="pill_btn"
-              :class="{ is_active: (yearMin || '') === opt.value }"
+              :class="{ is_active: (year_min || '') === opt.value }"
               @click="onYearFilter(opt.value)"
             >
               {{ opt.label }}
@@ -271,7 +271,7 @@ import { CHART_SERVICES, GENRE_OPTIONS } from "./helpers/browseOptions";
 const emit = defineEmits(["focus-search", "clear-suggest"]);
 
 const searchStore = useSearchStore();
-const { sort, yearMin, minRating, genre, mode } = storeToRefs(searchStore);
+const { sort, year_min, min_rating, genre, mode } = storeToRefs(searchStore);
 
 /** 默认收起：只展示第一行 */
 const expanded = ref(false);
@@ -301,8 +301,8 @@ const ratingOptions = [
 const hasResetAction = computed(
   () =>
     Boolean(sort.value) ||
-    Boolean(yearMin.value) ||
-    Boolean(minRating.value) ||
+    Boolean(year_min.value) ||
+    Boolean(min_rating.value) ||
     Boolean(genre.value) ||
     mode.value !== "popular",
 );
@@ -318,12 +318,12 @@ function onSortFilter(value) {
 }
 
 function onYearFilter(value) {
-  yearMin.value = value;
+  year_min.value = value;
   searchStore.refetchCatalog();
 }
 
 function onRatingFilter(value) {
-  minRating.value = value;
+  min_rating.value = value;
   searchStore.refetchCatalog();
 }
 </script>
@@ -432,13 +432,19 @@ function onRatingFilter(value) {
     border-color var(--transition-fast),
     box-shadow 180ms ease,
     background var(--transition-fast),
-    color var(--transition-fast);
+    color var(--transition-fast),
+    transform var(--anim-pop-duration) var(--ease-pop);
 }
 
 .pill_btn:not(.is_active):hover:not(:disabled) {
   border-color: var(--ink-black);
   color: var(--ink-black);
   background: #ffffff;
+  box-shadow: 1.5px 1.5px 0 var(--shadow-color);
+}
+
+.pill_btn:active:not(:disabled) {
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .pill_btn.is_active,
@@ -447,7 +453,11 @@ function onRatingFilter(value) {
   color: #ffffff;
   border-color: var(--ink-black);
   font-weight: 800;
-  box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
+  box-shadow: 2px 2px 0 var(--shadow-color-subtle);
+}
+
+.pill_btn.is_active:hover {
+  box-shadow: var(--shadow-comic-sm);
 }
 
 .pill_btn_icon {

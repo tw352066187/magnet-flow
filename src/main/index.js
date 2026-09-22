@@ -26,6 +26,7 @@ import {
   hideMainWindow,
   showMainWindow,
 } from "./tray.js";
+import { updateTrackersSilently } from "./torrent/trackers.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -98,6 +99,17 @@ function createWindow() {
     return { action: "deny" };
   });
 
+  if (is.dev) {
+    mainWindow.webContents.on(
+      "console-message",
+      (_, level, message, line, sourceId) => {
+        console.log(
+          `[renderer console ${level}] ${message} (${sourceId}:${line})`,
+        );
+      },
+    );
+  }
+
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
     mainWindow.loadURL(process.env.ELECTRON_RENDERER_URL);
   } else {
@@ -127,6 +139,7 @@ app.whenReady().then(async () => {
     await initEngine({
       downloadPath: settings.downloadPath,
       uploadLimit: settings.uploadLimit,
+      stopUploadWhenIdle: settings.stopUploadWhenIdle,
       downloadLimit: settings.downloadLimit,
       listenPort: settings.listenPort,
       socksProxy: settings.socksProxy,
@@ -150,6 +163,11 @@ app.whenReady().then(async () => {
     .catch((error) => {
       console.error("恢复历史任务失败", error);
     });
+
+  // 启动后后台拉最新 XIU2 名单写入 userData；rqbit 已带上 --trackers-filename，当次进程不会重载，下次启动才用新文件
+  setTimeout(() => {
+    updateTrackersSilently().catch(() => {});
+  }, 3000);
 
   app.on("activate", () => {
     if (!showMainWindow()) {

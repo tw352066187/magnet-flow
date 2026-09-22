@@ -192,9 +192,9 @@ function buildArgs({
     "-i",
     // Tracker 重报间隔：30s 过于激进易被限流/封禁，180s 兼顾发现速度与长期稳定
     "180s",
-    // 死节点多时 2s 默认超时占连接位太久，1.5s 加快“试错换好节点”；若误伤慢节点，删掉这两行回滚
+    // 建连超时用 rqbit 官方默认 2s：比旧的 1.5s 多一点跨境容错，又不让死节点长时间占槽
     "--peer-connect-timeout",
-    "1.5s",
+    "2s",
     // uTP（BEP-29）NAT 穿透更好，作者称能发现更多节点；实验性 flag，稳定优先，异常则删除回滚
     "--experimental-enable-utp-listen",
     "--http-api-listen-addr",

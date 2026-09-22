@@ -77,14 +77,19 @@
   --shadow-comic-hover: 4px 4px 0 var(--shadow-color);
   --shadow-comic-press: 1px 1px 0 var(--shadow-color);
 
-  /* 弹性弹出动效（对齐 Arco Tooltip：0.3s + cubic-bezier(0.3, 1.3, 0.3, 1)） */
-  --ease-pop: cubic-bezier(0.3, 1.3, 0.3, 1);
-  --anim-pop-duration: 0.3s;
+  /* 弹性弹出动效（对齐 1930s 橡皮管弹性回弹） */
+  --ease-pop: cubic-bezier(0.18, 1.48, 0.32, 1);
+  --anim-pop-duration: 0.32s;
   --ease-rubber: var(--ease-pop);
   --ease-mechanical: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --transition-fast: 120ms ease;
-  --transition-normal: 180ms var(--ease-mechanical);
+  --transition-fast: 140ms ease;
+  --transition-normal: 220ms var(--ease-mechanical);
   --transition-rubber: var(--anim-pop-duration) var(--ease-pop);
+
+  /* 快捷探索标签同款按压 */
+  --comic-btn-press-transform: translateY(1px) scale(0.97);
+  --comic-btn-press-shadow: 0.5px 0.5px 0 var(--shadow-color);
+  --comic-btn-press-duration: 0.12s;
 }
 
 * {
@@ -157,6 +162,8 @@ textarea,
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* 锁死横向：列表印章动效 scale 溢出时不闪横向滚动条（纵向滚动不受影响） */
+  overflow-x: clip;
   padding: 0 36px 40px;
 }
 
@@ -180,7 +187,7 @@ textarea,
   font-weight: 500;
 }
 
-/* 统一漫画卡片基类 (柔和石墨边框 & 半透明胶片阴影，原地扎实沉静) */
+/* 统一漫画卡片基类 (柔和石墨边框 & 半透明胶片阴影) */
 .magnet_box,
 .task_card,
 .setting_card,
@@ -189,20 +196,61 @@ textarea,
   border: var(--border-ink-thick);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-comic);
-  transition: border-color var(--transition-fast), box-shadow 180ms ease;
+  transition:
+    border-color var(--transition-fast),
+    box-shadow 180ms ease,
+    transform var(--anim-pop-duration) var(--ease-pop);
   position: relative;
 }
 
-.magnet_box:hover,
-.task_card:hover,
-.setting_card:hover,
-.history_card:hover {
+/* 大输入面板：不做位移/挤压，避免遮挡下拉层与误触 */
+.magnet_box.input_panel,
+.magnet_box.input_panel:hover,
+.magnet_box.input_panel:active {
+  transform: none !important;
+}
+
+.magnet_box.input_panel:hover {
+  border-color: var(--ink-dark);
+  box-shadow: var(--shadow-comic);
+}
+
+.magnet_box.input_panel:active {
+  box-shadow: var(--shadow-comic);
+}
+
+/* 非空状态 magnet_box 可原地加深阴影；空占位 .empty_state 不做 hover 位移 */
+.magnet_box:not(.input_panel):not(.empty_state):hover {
+  border-color: var(--ink-dark);
+  box-shadow: var(--shadow-comic-hover);
+  transform: translateY(-5px) scale(1.008);
+}
+
+.magnet_box:not(.input_panel):not(.empty_state):active {
+  transform: translateY(2.5px) scaleX(1.025) scaleY(0.96);
+  box-shadow: var(--shadow-comic-press);
+}
+
+.empty_state:hover,
+.empty_state:active {
+  transform: none !important;
+  box-shadow: var(--shadow-comic);
+  border-color: var(--ink-black);
+}
+
+/* 列表/设置卡片 hover 由 GSAP 果冻绑定；此处仅阴影边框 */
+.setting_card:hover {
   border-color: var(--ink-dark);
   box-shadow: var(--shadow-comic-hover);
 }
 
+.setting_card:active {
+  box-shadow: var(--shadow-comic-press);
+}
+
 /* 任务列表卡片 */
 .task_card {
+  transform-origin: 50% 100%;
   padding: 16px 20px;
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) 212px;
@@ -404,7 +452,8 @@ textarea,
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     background var(--transition-fast),
     color var(--transition-fast),
-    border-color var(--transition-fast);
+    border-color var(--transition-fast),
+    transform var(--anim-pop-duration) var(--ease-pop);
 }
 
 .control_btn:focus,
@@ -421,8 +470,9 @@ textarea,
 }
 
 .control_btn:active {
-  box-shadow: 0 0 0 transparent;
-  transition-duration: 0.12s;
+  box-shadow: var(--comic-btn-press-shadow);
+  transform: var(--comic-btn-press-transform);
+  transition-duration: var(--comic-btn-press-duration);
 }
 
 .video_controls_container *:focus,
@@ -481,11 +531,6 @@ textarea,
   transition: transform var(--anim-pop-duration) var(--ease-pop), box-shadow 180ms ease;
   position: relative;
   z-index: 1;
-}
-
-.empty_state:hover .empty_icon_box {
-  transform: rotate(0deg) scale(1.08);
-  box-shadow: var(--shadow-comic);
 }
 
 .empty_title {
@@ -593,18 +638,20 @@ textarea,
   transition:
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     background 120ms ease,
-    border-color 120ms ease !important;
+    border-color 120ms ease,
+    transform var(--anim-pop-duration) var(--ease-pop) !important;
 }
 
 .arco-btn-primary:hover {
   background: var(--ink-dark) !important;
   border-color: var(--ink-dark) !important;
-  box-shadow: 3.5px 3.5px 0 var(--shadow-color), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 4px 4px 0 var(--shadow-color), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
 .arco-btn-primary:active {
-  box-shadow: 1px 1px 0 var(--shadow-color), inset 0 1px 0 rgba(0, 0, 0, 0.2) !important;
-  transition-duration: 0.12s !important;
+  box-shadow: var(--comic-btn-press-shadow), inset 0 1px 0 rgba(0, 0, 0, 0.2) !important;
+  transform: var(--comic-btn-press-transform);
+  transition-duration: var(--comic-btn-press-duration) !important;
 }
 
 /* 次要/默认/轮廓按钮（如暂停、从剪贴板粘贴）：
@@ -621,7 +668,8 @@ textarea,
   transition:
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     background 120ms ease,
-    border-color 120ms ease !important;
+    border-color 120ms ease,
+    transform var(--anim-pop-duration) var(--ease-pop) !important;
 }
 
 .arco-btn-secondary:hover,
@@ -634,8 +682,69 @@ textarea,
 .arco-btn-secondary:active,
 .arco-btn-default:active,
 .arco-btn-outline:active {
-  box-shadow: var(--shadow-comic-press) !important;
-  transition-duration: 0.12s !important;
+  box-shadow: var(--comic-btn-press-shadow) !important;
+  transform: var(--comic-btn-press-transform);
+  transition-duration: var(--comic-btn-press-duration) !important;
+}
+
+/* 悬停不位移，仅按下时有踩扁反馈（降低滑出鼠标概率） */
+.arco-btn:hover {
+  transform: none !important;
+}
+
+/* ==========================================================================
+   复古按钮统一动效（对齐搜索页「快捷探索」标签）
+   ========================================================================== */
+.arco-btn,
+.control_btn,
+.nav_item,
+.quick_tag_btn,
+.vintage_search_btn,
+.pill_btn,
+.load_more_reel_btn,
+.remote_search_btn,
+.carousel_nav_btn,
+.scroll_top_fab,
+.empty_btn {
+  transition:
+    background var(--transition-fast),
+    box-shadow var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--anim-pop-duration) var(--ease-pop),
+    filter var(--transition-fast);
+}
+
+.arco-btn:active:not(:disabled),
+.control_btn:active,
+.nav_item:active,
+.nav_item.router-link-active:active,
+.quick_tag_btn:active,
+.vintage_search_btn:active:not(:disabled),
+.pill_btn:active:not(:disabled),
+.load_more_reel_btn:active:not(:disabled),
+.remote_search_btn:active:not(:disabled),
+.carousel_nav_btn:active,
+.scroll_top_fab:active,
+.arco-btn-status-danger:active:not(:disabled) {
+  transform: var(--comic-btn-press-transform) !important;
+  transition-duration: var(--comic-btn-press-duration) !important;
+}
+
+.remote_search_btn:active:not(:disabled),
+.load_more_reel_btn:active:not(:disabled),
+.carousel_nav_btn:active,
+.pill_btn:active:not(:disabled) {
+  box-shadow: var(--comic-btn-press-shadow);
+}
+
+.scroll_top_fab:hover {
+  transform: none;
+}
+
+.scroll_top_fab:active {
+  box-shadow: none;
+  filter: brightness(0.95);
 }
 
 /* 危险状态按钮（如删除） */
@@ -656,7 +765,7 @@ textarea,
   border: 1.5px solid var(--ink-black) !important;
   border-radius: var(--radius-md) !important;
   box-shadow: var(--shadow-comic-xs) !important;
-  transition: all var(--transition-fast) !important;
+  transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast) !important;
 }
 
 .arco-textarea-wrapper:hover,
@@ -798,3 +907,183 @@ textarea,
   border: 1px solid var(--ink-black) !important;
   box-shadow: var(--shadow-comic-xs) !important;
 }
+
+/* 全局 Message：整卡淡彩水渍票根 */
+.arco-message-list {
+  z-index: 5000 !important;
+}
+
+.arco-message {
+  --toast-ink: var(--ink-dark);
+  --toast-paper: #eef2f6;
+  position: relative;
+  overflow: hidden !important;
+  background: var(--toast-paper) !important;
+  border: 2px solid var(--toast-ink) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--shadow-comic) !important;
+  color: var(--ink-black) !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  line-height: 1.3 !important;
+  min-height: 32px;
+  padding: 7px 16px !important;
+  transition: none !important;
+}
+
+.arco-message::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("./toast-wash-info.svg");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+}
+
+.arco-message-icon,
+.arco-message-content,
+.arco-message-close-btn {
+  position: relative;
+  z-index: 1;
+}
+
+.arco-message-content,
+.arco-message-close-btn {
+  color: var(--ink-black) !important;
+}
+
+.arco-message-icon {
+  color: var(--toast-ink) !important;
+  font-size: 16px !important;
+}
+
+.arco-message-success {
+  --toast-ink: #3d6b55;
+  --toast-paper: #eef4f0;
+}
+
+.arco-message-success::before {
+  background-image: url("./toast-wash-success.svg");
+}
+
+.arco-message-error {
+  --toast-ink: #8b4545;
+  --toast-paper: #f8ece8;
+}
+
+.arco-message-error::before {
+  background-image: url("./toast-wash-error.svg");
+}
+
+.arco-message-warning {
+  --toast-ink: #6b5638;
+  --toast-paper: #f6f1e6;
+}
+
+.arco-message-warning::before {
+  background-image: url("./toast-wash-warning.svg");
+}
+
+.arco-message-info,
+.arco-message-loading,
+.arco-message-normal {
+  --toast-ink: #3d5f82;
+  --toast-paper: #eef2f6;
+}
+
+.arco-message-info::before,
+.arco-message-loading::before,
+.arco-message-normal::before {
+  background-image: url("./toast-wash-info.svg");
+}
+
+.fade-message-enter-active,
+.fade-message-appear-active {
+  animation: message-stamp 0.3s cubic-bezier(0.3, 1.3, 0.3, 1);
+  transition: none !important;
+}
+
+@keyframes message-stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.1) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* 资源票根 hover：白色小卡印章拍盖（斜切入场 → 拍扁 → 弹起 → 果冻立住） */
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: translateY(-26px) scale(1.7) rotate(-22deg);
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.4, 1);
+  }
+  45% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.18, 0.82) rotate(2deg);
+    animation-timing-function: cubic-bezier(0.3, 1.4, 0.4, 1);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-4px) scale(0.94, 1.1) rotate(-6deg);
+    animation-timing-function: cubic-bezier(0.3, 1.3, 0.4, 1);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(1px) scale(1.04, 0.97) rotate(-1deg);
+    animation-timing-function: var(--ease-pop);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(-3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket_card:hover .admit_stamp {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status_dot.is_downloading,
+  .glow_spinner_ring,
+  .glow_spinner_core,
+  .skeleton_ticket_head,
+  .skeleton_poster,
+  .skeleton_line,
+  .arco-message-wrapper,
+  .fade-message-enter-active,
+  .fade-message-appear-active {
+    animation: none !important;
+  }
+
+  .magnet_box:not(.input_panel):not(.empty_state):hover,
+  .setting_card:hover,
+  .magnet_box:not(.input_panel):not(.empty_state):active,
+  .empty_state:hover,
+  .empty_state:active,
+  .setting_card:active,
+  .magnet_box.input_panel:hover,
+  .magnet_box.input_panel:active,
+  .arco-btn-primary:hover,
+  .arco-btn-primary:active,
+  .arco-btn-secondary:hover,
+  .arco-btn-secondary:active,
+  .arco-btn-default:hover,
+  .arco-btn-default:active,
+  .arco-btn-outline:hover,
+  .arco-btn-outline:active,
+  .control_btn:hover,
+  .control_btn:active,
+  .empty_state:hover .empty_icon_box {
+    transform: none !important;
+  }
+}
+

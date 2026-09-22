@@ -1,8 +1,8 @@
 <template>
   <div
+    ref="hudRef"
     class="video_hud"
     :class="{
-      is_active: hudVisible && !buffering && !failed,
       is_paused: isHudPausedPermanent && !buffering && !failed,
     }"
     @click.stop="$emit('click')"
@@ -21,7 +21,10 @@
 </template>
 
 <script setup>
-defineProps({
+import { onMounted, ref, watch } from "vue";
+import { DUR, gsap, prefersReducedMotion } from "@renderer/utils/motion";
+
+const props = defineProps({
   hudVisible: {
     type: Boolean,
     default: false,
@@ -49,6 +52,124 @@ defineProps({
 });
 
 defineEmits(["click"]);
+
+const hudRef = ref(null);
+
+function isActive() {
+  return props.hudVisible && !props.buffering && !props.failed;
+}
+
+/** 仅播放 / 暂停使用橡皮管砸入动效，其余 HUD 提示静态显隐 */
+function usePlayPauseMotion() {
+  return props.hudText === "播放" || props.hudText === "暂停";
+}
+
+function showHud() {
+  const el = hudRef.value;
+  if (!el) {
+    return;
+  }
+  if (!usePlayPauseMotion()) {
+    gsap.set(el, {
+      autoAlpha: 1,
+      scale: 1,
+      rotate: 0,
+      xPercent: -50,
+      yPercent: -50,
+    });
+    return;
+  }
+  if (prefersReducedMotion()) {
+    gsap.to(el, {
+      autoAlpha: 1,
+      duration: DUR.fast,
+      xPercent: -50,
+      yPercent: -50,
+    });
+    return;
+  }
+  const tl = gsap.timeline();
+  tl.fromTo(
+    el,
+    {
+      autoAlpha: 0,
+      scale: 1.6,
+      rotate: -15,
+      xPercent: -50,
+      yPercent: -50,
+    },
+    {
+      autoAlpha: 1,
+      scale: 0.9,
+      rotate: 2.5,
+      duration: 0.22,
+      ease: "power3.in",
+      xPercent: -50,
+      yPercent: -50,
+    },
+  )
+    .to(el, {
+      scale: 1.08,
+      rotate: -1,
+      duration: 0.14,
+      ease: "power1.out",
+      xPercent: -50,
+      yPercent: -50,
+    })
+    .to(el, {
+      scale: 1,
+      rotate: 0,
+      duration: 0.18,
+      ease: "rubberJelly",
+      xPercent: -50,
+      yPercent: -50,
+    });
+}
+
+function hideHud() {
+  const el = hudRef.value;
+  if (!el) {
+    return;
+  }
+  if (!usePlayPauseMotion()) {
+    gsap.to(el, {
+      autoAlpha: 0,
+      duration: DUR.fast,
+      xPercent: -50,
+      yPercent: -50,
+    });
+    return;
+  }
+  gsap.to(el, {
+    autoAlpha: 0,
+    scale: prefersReducedMotion() ? 1 : 0.6,
+    rotate: prefersReducedMotion() ? 0 : 8,
+    duration: 0.16,
+    ease: "power2.in",
+    xPercent: -50,
+    yPercent: -50,
+  });
+}
+
+onMounted(() => {
+  gsap.set(hudRef.value, {
+    autoAlpha: 0,
+    scale: 0.85,
+    xPercent: -50,
+    yPercent: -50,
+  });
+  if (isActive()) {
+    showHud();
+  }
+});
+
+watch(isActive, (active) => {
+  if (active) {
+    showHud();
+  } else {
+    hideHud();
+  }
+});
 </script>
 
 <style scoped>
@@ -56,7 +177,6 @@ defineEmits(["click"]);
   position: absolute;
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%) scale(0.85);
   z-index: 20;
   box-sizing: border-box;
   width: 110px;
@@ -75,19 +195,9 @@ defineEmits(["click"]);
   align-items: center;
   gap: 10px;
   pointer-events: none;
-  opacity: 0;
-  visibility: hidden;
   overflow: hidden;
-  transition:
-    opacity 140ms ease,
-    transform 180ms var(--ease-rubber),
-    visibility 140ms ease;
-}
-
-.video_hud.is_active {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, -50%) scale(1);
+  visibility: hidden;
+  opacity: 0;
 }
 
 .video_hud.is_paused {

@@ -1,5 +1,5 @@
 <template>
-  <div class="empty_state magnet_box">
+  <div ref="rootRef" class="empty_state magnet_box">
     <div class="empty_tape">MAGNET ARCHIVE / 待命</div>
     <div class="empty_icon_box">
       <icon-play-circle-fill />
@@ -28,5 +28,15 @@
 </template>
 
 <script setup>
+import { nextTick, onMounted, ref } from "vue";
+import { emptyStateIn } from "@renderer/utils/motion";
+
 defineEmits(["fill-sample", "paste"]);
+
+const rootRef = ref(null);
+
+onMounted(async () => {
+  await nextTick();
+  emptyStateIn(rootRef.value);
+});
 </script>

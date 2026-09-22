@@ -1,10 +1,14 @@
 <template>
-  <div class="episode_flow_card" :class="{ is_open: open }">
+  <div
+    class="episode_flow_card"
+    :class="{ is_open: open }"
+    :data-episode="episode.episode"
+  >
     <div class="ep_card_header" @click="$emit('toggle')">
       <div class="ep_still_box">
         <div class="ep_still_fallback">
           <div class="ep_fallback_stamp">
-            <icon-film class="ep_fallback_icon" />
+            <icon-video-camera class="ep_fallback_icon" />
             <span class="ep_fallback_label">EPISODE</span>
           </div>
         </div>
@@ -69,34 +73,65 @@
       <div v-if="loading" class="panel_loading">
         <icon-sync spin /> 正在调度第 {{ episode.episode }} 集的最佳磁力源…
       </div>
-      <div
-        v-else-if="!torrents.length && emptyKind === 'zh-sub'"
-        class="panel_empty"
+      <Transition
+        v-else
+        :css="false"
+        mode="out-in"
+        @leave="onSourceLeave"
+        @enter="onSourceEnter"
       >
-        当前筛选下没有中文字幕资源，把字幕切回「全部」可查看更多。
-      </div>
-      <div
-        v-else-if="!torrents.length && emptyKind === 'verified'"
-        class="panel_empty"
-      >
-        当前没有 TrueSpec 核验过的资源，关闭「仅 TrueSpec」可查看全部。
-      </div>
-      <div
-        v-else-if="!torrents.length && emptyKind === 'zh-audio'"
-        class="panel_empty"
-      >
-        当前没有中文音轨资源，切回「全部」音轨可查看更多。
-      </div>
-      <div
-        v-else-if="!torrents.length && emptyKind === 'filtered'"
-        class="panel_empty"
-      >
-        当前筛选下没有匹配资源，试试关掉 TrueSpec、中文音轨或中字筛选。
-      </div>
-      <div v-else-if="!torrents.length" class="panel_empty">
-        本集暂未检索到可用磁力链接，建议尝试其它集或检索整季合集包。
-      </div>
-      <TorrentQualityGroups v-else :groups="qualityGroups" hide-episode />
+        <TorrentQualityGroups
+          v-if="torrents.length"
+          key="groups"
+          :groups="qualityGroups"
+          hide-episode
+        />
+        <div
+          v-else-if="emptyKind === 'zh-sub'"
+          key="empty-zh-sub"
+          class="panel_empty"
+        >
+          当前筛选下没有中文字幕资源，把字幕切回「全部」可查看更多。
+        </div>
+        <div
+          v-else-if="emptyKind === 'verified'"
+          key="empty-verified"
+          class="panel_empty"
+        >
+          当前没有 TrueSpec 核验过的资源，关闭「仅 TrueSpec」可查看全部。
+        </div>
+        <div
+          v-else-if="emptyKind === 'zh-audio'"
+          key="empty-zh-audio"
+          class="panel_empty"
+        >
+          当前没有中文音轨资源，切回「全部」音轨可查看更多。
+        </div>
+        <div
+          v-else-if="emptyKind === 'filtered'"
+          key="empty-filtered"
+          class="panel_empty"
+        >
+          当前筛选下没有匹配资源，试试关掉 TrueSpec、中文音轨或中字筛选。
+        </div>
+        <div
+          v-else-if="emptyKind === 'error'"
+          key="empty-error"
+          class="panel_empty panel_empty_error"
+        >
+          <span>本集检索失败，请重试，不要当成没有资源。</span>
+          <button
+            type="button"
+            class="panel_retry_btn"
+            @click.stop="$emit('retry')"
+          >
+            重试本集
+          </button>
+        </div>
+        <div v-else key="empty-none" class="panel_empty">
+          本集暂未检索到可用磁力链接，建议尝试其它集或检索整季合集包。
+        </div>
+      </Transition>
     </div>
   </div>
 </template>
@@ -105,6 +140,7 @@
 import { computed } from "vue";
 import TorrentQualityGroups from "./TorrentQualityGroups.vue";
 import { groupTorrentsByQuality } from "../helpers/torrentFilters";
+import { sourceListEnter, sourceListLeave } from "@renderer/utils/motion";
 
 const props = defineProps({
   episode: {
@@ -133,7 +169,7 @@ const props = defineProps({
   },
 });
 
-defineEmits(["toggle"]);
+defineEmits(["toggle", "retry"]);
 
 const episodeName = computed(() =>
   String(props.episode.name || `第 ${props.episode.episode} 集`).trim(),
@@ -152,6 +188,18 @@ const airDate = computed(() => {
 });
 
 const qualityGroups = computed(() => groupTorrentsByQuality(props.torrents));
+
+function onSourceLeave(el, done) {
+  if (el?.classList.contains("quality_groups")) {
+    sourceListLeave(el, done);
+    return;
+  }
+  done();
+}
+
+function onSourceEnter(el, done) {
+  sourceListEnter(el, done);
+}
 
 function onImageError(e) {
   e.target.style.display = "none";
@@ -175,6 +223,7 @@ function onImageError(e) {
 }
 
 .episode_flow_card.is_open {
+  overflow: visible;
   box-shadow: var(--shadow-comic-sm);
   border-color: var(--ink-black);
 }
@@ -403,5 +452,33 @@ function onImageError(e) {
   font-size: 13px;
   font-weight: 700;
   color: var(--ink-dim);
+}
+
+.panel_empty_error {
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel_retry_btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border: var(--border-ink-thick);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: var(--ink-black);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: var(--shadow-comic-xs);
+  transition:
+    background var(--transition-fast),
+    box-shadow 180ms ease;
+}
+
+.panel_retry_btn:hover {
+  background: var(--paper-card-hover);
+  box-shadow: var(--shadow-comic-sm);
 }
 </style>

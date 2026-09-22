@@ -11,7 +11,7 @@
     <template #title>
       <div class="tc_drawer_topbar">
         <div class="topbar_left">
-          <icon-film class="topbar_icon" />
+          <icon-video-camera class="topbar_icon" />
           <span class="topbar_brand">影视磁力档案卷宗</span>
           <span class="topbar_tag">TORRENTCLAW SYNC</span>
         </div>
@@ -77,6 +77,7 @@
             :torrents="displayedPackTorrents"
             :empty-kind="packEmptyKind"
             @toggle="toggleSeasonPacks"
+            @retry="loadSeasonPacks({ force: true })"
           />
 
           <div class="episodes_list_section">
@@ -135,6 +136,7 @@
                       getEpisodeTorrentCount(episodeList[row.index]?.episode)
                     "
                     @toggle="toggleEpisode(episodeList[row.index].episode)"
+                    @retry="reloadExpandedEpisode"
                   />
                 </div>
               </div>
@@ -157,7 +159,7 @@
                 v-else-if="movieEmptyKind && movieEmptyKind !== 'none'"
                 class="section_count_badge filter_empty_badge"
               >
-                {{ movieEmptyBadge }}
+                {{ movieEmptyCopy.badge }}
               </span>
             </div>
             <span class="section_head_tip"
@@ -170,88 +172,132 @@
             <div class="loading_text">正在检索最佳磁力资源…</div>
           </div>
 
-          <div
-            v-else-if="!displayedMovieTorrents.length"
-            class="sources_empty_box"
+          <Transition
+            v-else
+            :css="false"
+            mode="out-in"
+            @leave="onSourceLeave"
+            @enter="onSourceEnter"
           >
-            <div class="empty_tape_sm">{{ movieEmptyTape }}</div>
-            <icon-cloud-download class="empty_sources_icon" />
-            <div class="empty_sources_title">{{ movieEmptyTitle }}</div>
-            <div class="empty_sources_desc">{{ movieEmptyDesc }}</div>
-          </div>
+            <div
+              v-if="movieLoadError && !displayedMovieTorrents.length"
+              key="movie-error"
+              class="sources_empty_box"
+            >
+              <div class="empty_tape_sm">FETCH FAILED / 检索失败</div>
+              <icon-exclamation-circle-fill class="empty_sources_icon" />
+              <div class="empty_sources_title">磁力检索失败</div>
+              <div class="empty_sources_desc">
+                {{ movieLoadError }}。请检查网络后重试，不要当成没有资源。
+              </div>
+              <button
+                type="button"
+                class="empty_retry_btn"
+                :disabled="movieLoading"
+                @click="loadMovieTorrents({ forceRemote: true })"
+              >
+                <icon-refresh /> 重试检索
+              </button>
+            </div>
 
-          <TorrentQualityGroups v-else :groups="movieQualityGroups" />
+            <div
+              v-else-if="!displayedMovieTorrents.length"
+              key="movie-empty"
+              class="sources_empty_box"
+            >
+              <div class="empty_tape_sm">{{ movieEmptyCopy.tape }}</div>
+              <icon-cloud-download class="empty_sources_icon" />
+              <div class="empty_sources_title">{{ movieEmptyCopy.title }}</div>
+              <div class="empty_sources_desc">{{ movieEmptyCopy.desc }}</div>
+            </div>
+
+            <TorrentQualityGroups
+              v-else
+              key="movie-groups"
+              :groups="movieQualityGroups"
+            />
+          </Transition>
         </template>
       </main>
 
-      <button
-        v-show="showScrollTopFab"
-        type="button"
-        class="scroll_top_fab"
-        title="回到顶部"
-        aria-label="回到顶部"
-        @click="scrollDrawerToTop"
-      >
-        <svg
-          class="scroll_top_paint_bg"
-          viewBox="0 0 44 44"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
+      <Transition :css="false" @enter="onFabEnter" @leave="onFabLeave">
+        <button
+          v-if="showScrollTopFab"
+          ref="scrollTopFabRef"
+          type="button"
+          class="scroll_top_fab"
+          :class="{ is_scrolling_top: isScrollingToTop }"
+          title="回到顶部"
+          aria-label="回到顶部"
+          @click="scrollDrawerToTop"
         >
-          <defs>
-            <clipPath id="scroll_top_paint_clip">
-              <circle cx="22" cy="22" r="18" />
-            </clipPath>
-          </defs>
-          <circle
-            class="scroll_top_disc"
-            cx="22"
-            cy="22"
-            r="18"
-            stroke="currentColor"
-            stroke-width="2"
-          />
-          <g clip-path="url(#scroll_top_paint_clip)" class="scroll_top_strokes">
-            <path
-              d="M8 15h28"
-              stroke="#ffd4cc"
-              stroke-width="4"
-              stroke-linecap="round"
-              opacity="0.55"
+          <svg
+            class="scroll_top_paint_bg"
+            viewBox="0 0 44 44"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+          >
+            <defs>
+              <clipPath id="scroll_top_paint_clip">
+                <circle cx="22" cy="22" r="18" />
+              </clipPath>
+            </defs>
+            <circle
+              class="scroll_top_disc"
+              cx="22"
+              cy="22"
+              r="18"
+              stroke="currentColor"
+              stroke-width="2"
             />
-            <path
-              d="M7 19.5h30"
-              stroke="#f0a89e"
-              stroke-width="4.5"
-              stroke-linecap="round"
-              opacity="0.45"
-            />
-            <path
-              d="M8 24h28"
-              stroke="#e89288"
-              stroke-width="4"
-              stroke-linecap="round"
-              opacity="0.32"
-            />
-            <path
-              d="M9 28.5h26"
-              stroke="#ffc8c0"
-              stroke-width="3.5"
-              stroke-linecap="round"
-              opacity="0.4"
-            />
-            <path
-              d="M10 32.5h24"
-              stroke="#dea098"
-              stroke-width="3"
-              stroke-linecap="round"
-              opacity="0.28"
-            />
-          </g>
-        </svg>
-        <icon-up class="scroll_top_icon" />
-      </button>
+            <g
+              clip-path="url(#scroll_top_paint_clip)"
+              class="scroll_top_strokes"
+            >
+              <path
+                d="M8 15h28"
+                stroke="#ffd4cc"
+                stroke-width="4"
+                stroke-linecap="round"
+                opacity="0.55"
+              />
+              <path
+                d="M7 19.5h30"
+                stroke="#f0a89e"
+                stroke-width="4.5"
+                stroke-linecap="round"
+                opacity="0.45"
+              />
+              <path
+                d="M8 24h28"
+                stroke="#e89288"
+                stroke-width="4"
+                stroke-linecap="round"
+                opacity="0.32"
+              />
+              <path
+                d="M9 28.5h26"
+                stroke="#ffc8c0"
+                stroke-width="3.5"
+                stroke-linecap="round"
+                opacity="0.4"
+              />
+              <path
+                d="M10 32.5h24"
+                stroke="#dea098"
+                stroke-width="3"
+                stroke-linecap="round"
+                opacity="0.28"
+              />
+            </g>
+          </svg>
+          <span class="scroll_top_icon_wrap" aria-hidden="true">
+            <icon-up class="scroll_top_icon is_idle" />
+            <icon-arrow-up class="scroll_top_icon is_arrow" />
+          </span>
+        </button>
+      </Transition>
     </div>
   </a-drawer>
 </template>
@@ -266,15 +312,26 @@ import EpisodeCard from "./components/EpisodeCard.vue";
 import TorrentSourceToolbar from "./components/TorrentSourceToolbar.vue";
 import TorrentQualityGroups from "./components/TorrentQualityGroups.vue";
 import {
-  buildDrawerRemoteParams,
-  drawerRemoteCacheFingerprint,
-} from "@renderer/utils/torrentclawQuery";
+  buildContentLookupParams,
+  isSameContent,
+} from "./helpers/contentLookup";
 import {
   applyTorrentView,
   describeTorrentEmpty,
   groupTorrentsByQuality,
   sortTorrents,
 } from "./helpers/torrentFilters";
+import {
+  DUR,
+  animateFresh,
+  drawerPull,
+  gsap,
+  playDrawerEnter,
+  prefersReducedMotion,
+  scrollElementToTop,
+  sourceListEnter,
+  sourceListLeave,
+} from "@renderer/utils/motion";
 
 const visible = defineModel("visible", {
   type: Boolean,
@@ -309,18 +366,29 @@ const verifiedOnly = ref(false);
 const audioLang = ref("");
 const movieTorrents = ref([]);
 const movieLoading = ref(false);
+const movieLoadError = ref("");
+const packLoadError = ref("");
+const episodeLoadError = ref("");
 const toolbarRemoteSearching = ref(false);
+let movieSeq = 0;
+let packSeq = 0;
+let episodeSeq = 0;
 const torrentCache = new Map();
 const viewportRef = ref(null);
 const episodeFlowRef = ref(null);
 const episodeScrollMargin = ref(0);
 const showScrollTopFab = ref(false);
+const scrollTopFabRef = ref(null);
+const isScrollingToTop = ref(false);
 const SCROLL_TOP_THRESHOLD = 240;
+let scrollTopTween = null;
 const episodeListCacheTick = ref(0);
 const toolbarStickyStuck = ref(false);
 const toolbarStickySentinelRef = ref(null);
 let viewportScrollTarget = null;
 let toolbarStickyObserver = null;
+let drawerEnterTimer = 0;
+let drawerEnterTl = null;
 
 function bumpEpisodeListCache() {
   episodeListCacheTick.value += 1;
@@ -412,6 +480,23 @@ const episodeVirtualRows = computed(() =>
   episodeVirtualizer.value.getVirtualItems(),
 );
 const episodeListSize = computed(() => episodeVirtualizer.value.getTotalSize());
+const seenEpisodeKeys = new Set();
+let episodeMotionScope = "";
+
+function episodeCardEls() {
+  return episodeFlowRef.value?.querySelectorAll(".episode_flow_card");
+}
+
+function episodeMotionKey(el) {
+  const id = props.item?.tmdbId || props.item?.id || "x";
+  return `${id}:${selectedSeason.value}:${el.dataset.episode}`;
+}
+
+function resetEpisodeMotion() {
+  gsap.killTweensOf(episodeCardEls());
+  seenEpisodeKeys.clear();
+  episodeMotionScope = "";
+}
 
 function syncEpisodeScrollMargin() {
   const viewport = viewportRef.value;
@@ -485,7 +570,45 @@ const movieEmptyKind = computed(() =>
     audioLang: audioLang.value,
   }),
 );
+const MOVIE_EMPTY_COPY = {
+  "zh-sub": {
+    badge: "中字筛选中",
+    tape: "NO ZH SUB / 无中字",
+    title: "当前筛选下没有中文字幕资源",
+    desc: "把字幕切回「全部」，即可查看没有中文字幕的片源。",
+  },
+  verified: {
+    badge: "TrueSpec 筛选中",
+    tape: "NO TRUESPEC / 未核验",
+    title: "当前没有 TrueSpec 核验过的磁力",
+    desc: "关掉工具栏里的「仅 TrueSpec」，即可查看尚未核验的片源。",
+  },
+  "zh-audio": {
+    badge: "中文音轨筛选中",
+    tape: "NO ZH AUDIO / 无中文音轨",
+    title: "当前没有中文音轨资源",
+    desc: "把音轨切回「全部」，即可查看更多语言版本。",
+  },
+  filtered: {
+    badge: "筛选中",
+    tape: "NO MATCH / 筛选为空",
+    title: "当前筛选下没有匹配的磁力",
+    desc: "试试关掉 TrueSpec、中文音轨或中字筛选。",
+  },
+  none: {
+    badge: "",
+    tape: "NO SEEDS / 暂无资源",
+    title: "暂未检索到该影片的可用磁力",
+    desc: "建议稍后重试，或尝试搜索影片的原名 / 英文别名以获取更多发布组源。",
+  },
+};
+const movieEmptyCopy = computed(
+  () => MOVIE_EMPTY_COPY[movieEmptyKind.value] || MOVIE_EMPTY_COPY.none,
+);
 const packEmptyKind = computed(() => {
+  if (packLoadError.value && !displayedPackTorrents.value.length) {
+    return "error";
+  }
   const season = selectedSeason.value;
   const rawCount =
     season == null
@@ -500,6 +623,9 @@ const packEmptyKind = computed(() => {
   });
 });
 const episodeEmptyKind = computed(() => {
+  if (episodeLoadError.value && !displayedEpisodeTorrents.value.length) {
+    return "error";
+  }
   const season = selectedSeason.value;
   const episode = expandedEpisode.value;
   const rawCount =
@@ -513,66 +639,6 @@ const episodeEmptyKind = computed(() => {
     verifiedOnly: verifiedOnly.value,
     audioLang: audioLang.value,
   });
-});
-const movieEmptyBadge = computed(() => {
-  if (movieEmptyKind.value === "zh-sub") {
-    return "中字筛选中";
-  }
-  if (movieEmptyKind.value === "verified") {
-    return "TrueSpec 筛选中";
-  }
-  if (movieEmptyKind.value === "zh-audio") {
-    return "中文音轨筛选中";
-  }
-  if (movieEmptyKind.value === "filtered") {
-    return "筛选中";
-  }
-  return "";
-});
-const movieEmptyTape = computed(() => {
-  if (movieEmptyKind.value === "zh-sub") {
-    return "NO ZH SUB / 无中字";
-  }
-  if (movieEmptyKind.value === "verified") {
-    return "NO TRUESPEC / 未核验";
-  }
-  if (movieEmptyKind.value === "zh-audio") {
-    return "NO ZH AUDIO / 无中文音轨";
-  }
-  if (movieEmptyKind.value === "filtered") {
-    return "NO MATCH / 筛选为空";
-  }
-  return "NO SEEDS / 暂无资源";
-});
-const movieEmptyTitle = computed(() => {
-  if (movieEmptyKind.value === "zh-sub") {
-    return "当前筛选下没有中文字幕资源";
-  }
-  if (movieEmptyKind.value === "verified") {
-    return "当前没有 TrueSpec 核验过的磁力";
-  }
-  if (movieEmptyKind.value === "zh-audio") {
-    return "当前没有中文音轨资源";
-  }
-  if (movieEmptyKind.value === "filtered") {
-    return "当前筛选下没有匹配的磁力";
-  }
-  return "暂未检索到该影片的可用磁力";
-});
-const movieEmptyDesc = computed(() => {
-  if (movieEmptyKind.value === "zh-sub") {
-    return "把字幕切回「全部」，即可查看没有中文字幕的片源。";
-  }
-  if (movieEmptyKind.value === "verified") {
-    return "关掉工具栏里的「仅 TrueSpec」，即可查看尚未核验的片源。";
-  }
-  if (movieEmptyKind.value === "zh-audio") {
-    return "把音轨切回「全部」，即可查看更多语言版本。";
-  }
-  if (movieEmptyKind.value === "filtered") {
-    return "试试关掉 TrueSpec、中文音轨或中字筛选。";
-  }
-  return "建议稍后重试，或尝试搜索影片的原名 / 英文别名以获取更多发布组源。";
 });
 
 const visibleTorrents = computed(() => {
@@ -637,6 +703,9 @@ watch(visible, (val) => {
     resetBrowseState({ resetFilter: true });
     detachViewportScroll();
     detachToolbarStickyObserver();
+    cancelDrawerEnter();
+    resetEpisodeMotion();
+    cancelScrollToTop();
     showScrollTopFab.value = false;
     return;
   }
@@ -644,6 +713,7 @@ watch(visible, (val) => {
   nextTick(() => {
     attachViewportScroll();
     attachToolbarStickyObserver();
+    playDrawerCascade();
   });
 });
 
@@ -655,6 +725,11 @@ function onViewportScroll() {
   const viewport = viewportRef.value;
   if (!viewport) {
     showScrollTopFab.value = false;
+    return;
+  }
+  // 回顶动画进行中保持按钮可见，便于箭头图标撑过整段滚动
+  if (isScrollingToTop.value) {
+    showScrollTopFab.value = true;
     return;
   }
   showScrollTopFab.value = viewport.scrollTop > SCROLL_TOP_THRESHOLD;
@@ -700,13 +775,133 @@ function detachToolbarStickyObserver() {
   toolbarStickyStuck.value = false;
 }
 
+function cancelDrawerEnter() {
+  window.clearTimeout(drawerEnterTimer);
+  drawerEnterTimer = 0;
+  drawerEnterTl?.kill();
+  drawerEnterTl = null;
+}
+
+function playDrawerCascade() {
+  const viewport = viewportRef.value;
+  if (!viewport) {
+    return;
+  }
+  cancelDrawerEnter();
+  // 与抽屉滑入同步播放内部翻飞，不再延迟等待
+  drawerEnterTl = playDrawerEnter(viewport);
+}
+
+function onSourceLeave(el, done) {
+  if (el?.classList.contains("quality_groups")) {
+    sourceListLeave(el, done);
+    return;
+  }
+  done();
+}
+
+function onSourceEnter(el, done) {
+  sourceListEnter(el, done);
+}
+
+function onFabEnter(el, done) {
+  if (prefersReducedMotion()) {
+    gsap.fromTo(
+      el,
+      { opacity: 0 },
+      { opacity: 1, duration: DUR.fast, onComplete: done },
+    );
+    return;
+  }
+  const tl = gsap.timeline({ onComplete: done });
+  tl.fromTo(
+    el,
+    { opacity: 0, y: 36, scaleX: 0.7, scaleY: 1.35, rotate: -15 },
+    {
+      opacity: 1,
+      y: 4,
+      scaleX: 1.22,
+      scaleY: 0.8,
+      rotate: 3,
+      duration: 0.26,
+      ease: "power2.in",
+    },
+  )
+    .to(el, {
+      y: -6,
+      scaleX: 0.94,
+      scaleY: 1.08,
+      rotate: -1,
+      duration: 0.14,
+      ease: "power1.out",
+    })
+    .to(el, {
+      y: 0,
+      scaleX: 1,
+      scaleY: 1,
+      rotate: 0,
+      duration: 0.18,
+      ease: "rubberJelly",
+      clearProps: "transform",
+    });
+}
+
+function onFabLeave(el, done) {
+  if (prefersReducedMotion()) {
+    gsap.to(el, { opacity: 0, duration: DUR.fast, onComplete: done });
+    return;
+  }
+  gsap.to(el, {
+    opacity: 0,
+    y: 20,
+    scale: 0.6,
+    rotate: 15,
+    duration: 0.22,
+    ease: "power2.in",
+    onComplete: done,
+  });
+}
+
+function cancelScrollToTop() {
+  if (scrollTopTween) {
+    scrollTopTween.eventCallback("onComplete", null);
+    scrollTopTween.eventCallback("onInterrupt", null);
+    scrollTopTween.kill();
+    scrollTopTween = null;
+  }
+  isScrollingToTop.value = false;
+}
+
+function finishScrollToTop() {
+  scrollTopTween = null;
+  isScrollingToTop.value = false;
+  onViewportScroll();
+}
+
 function scrollDrawerToTop() {
-  viewportRef.value?.scrollTo({ top: 0, behavior: "smooth" });
+  const viewport = viewportRef.value;
+  if (!viewport) {
+    return;
+  }
+  cancelScrollToTop();
+  const tween = scrollElementToTop(viewport);
+  if (!tween) {
+    finishScrollToTop();
+    return;
+  }
+  isScrollingToTop.value = true;
+  showScrollTopFab.value = true;
+  scrollTopTween = tween;
+  tween.eventCallback("onComplete", finishScrollToTop);
+  tween.eventCallback("onInterrupt", finishScrollToTop);
 }
 
 onUnmounted(() => {
   detachViewportScroll();
   detachToolbarStickyObserver();
+  cancelDrawerEnter();
+  cancelScrollToTop();
+  resetEpisodeMotion();
 });
 
 watch(
@@ -721,6 +916,37 @@ watch(
   () => {
     relayoutEpisodeList();
   },
+);
+
+// 分集卡数据后到 / 虚拟行滚动出现：只给没播过的集拉抽屉
+watch(
+  () => ({
+    open: visible.value,
+    loading: props.loading,
+    season: selectedSeason.value,
+    itemId: props.item?.tmdbId || props.item?.id || "",
+    keys: episodeVirtualRows.value.map((row) => row.key).join(","),
+  }),
+  async (curr) => {
+    if (!curr.open || curr.loading || curr.season == null || !curr.keys) {
+      return;
+    }
+    const scope = `${curr.itemId}:${curr.season}`;
+    if (scope !== episodeMotionScope) {
+      gsap.killTweensOf(episodeCardEls());
+      seenEpisodeKeys.clear();
+      episodeMotionScope = scope;
+    }
+    await nextTick();
+    animateFresh(
+      episodeCardEls(),
+      seenEpisodeKeys,
+      episodeMotionKey,
+      drawerPull,
+      { stagger: 0.06 },
+    );
+  },
+  { flush: "post" },
 );
 
 watch(
@@ -740,10 +966,16 @@ watch(
 );
 
 function resetBrowseState({ resetFilter = false } = {}) {
+  movieSeq += 1;
+  packSeq += 1;
+  episodeSeq += 1;
   expandedEpisode.value = null;
   episodeTorrents.value = [];
   packTorrents.value = [];
   movieLoading.value = false;
+  movieLoadError.value = "";
+  packLoadError.value = "";
+  episodeLoadError.value = "";
   if (resetFilter) {
     packOpen.value = false;
     onlyChineseSubtitle.value = false;
@@ -776,6 +1008,50 @@ function isSeasonPack(torrent) {
   return /\b(season\s*\d+|complete|batch|整季|合集|pack)\b|\bS\d{1,2}(?!\s*E\d)/i.test(
     raw,
   );
+}
+
+const CHINESE_SUBTITLE_API_CODE = "zh";
+
+function withChineseSubtitleApiParam(params = {}, enabled = false) {
+  const next = { ...params };
+  if (enabled) {
+    next.subs = CHINESE_SUBTITLE_API_CODE;
+  } else {
+    delete next.subs;
+  }
+  return next;
+}
+
+function drawerRemoteCacheFingerprint({
+  chineseFilterOn = false,
+  audioLang = "",
+} = {}) {
+  const parts = [];
+  if (chineseFilterOn) {
+    parts.push("subzh");
+  }
+  if (audioLang === "zh") {
+    parts.push("langzh");
+  }
+  return parts.length ? parts.join("_") : "all";
+}
+
+function buildDrawerRemoteParams(
+  base = {},
+  { sortBy = "score", chineseFilterOn = false, audioLang = "" } = {},
+) {
+  const params = withChineseSubtitleApiParam(base, chineseFilterOn);
+  if (audioLang === "zh") {
+    params.lang = CHINESE_SUBTITLE_API_CODE;
+  } else {
+    delete params.lang;
+  }
+  if (sortBy === "seeders" || sortBy === "size") {
+    params.sort = sortBy;
+  } else {
+    delete params.sort;
+  }
+  return params;
 }
 
 function remoteFingerprintFromView() {
@@ -824,50 +1100,39 @@ function hasAllScopeCache(season, episodeKey) {
 }
 
 function buildLookupParams() {
-  const params = {
-    locale: "zh",
-    availability: "available",
+  return buildContentLookupParams(props.item, {
     limit: 50,
-  };
-  if (props.item?.tmdbId) {
-    params.tmdbid = props.item.tmdbId;
-  } else if (props.item?.imdbId) {
-    params.imdbid = props.item.imdbId;
-  } else {
-    params.q = props.item?.title;
-    if (props.item?.contentType) {
-      params.type = props.item.contentType;
-    } else if (isShowBrowse.value) {
-      params.type = "show";
-    }
-  }
-  return params;
+    typeFallback: isShowBrowse.value ? "show" : "",
+  });
 }
 
-async function loadSeasonPacks() {
+async function loadSeasonPacks({ force = false } = {}) {
   const season = selectedSeason.value;
   if (!visible.value || !props.item || !isShowBrowse.value || season == null) {
     return;
   }
-  if (hasAllScopeCache(season, "pack")) {
+  if (!force && hasAllScopeCache(season, "pack")) {
     packTorrents.value = torrentCache.get(cacheKey(season, "pack", "all"));
+    packLoadError.value = "";
     packLoading.value = false;
     return;
   }
+  const seq = ++packSeq;
   packLoading.value = true;
+  packLoadError.value = "";
   try {
-    const list = await fetchSeasonTorrents(season, "pack");
-    if (selectedSeason.value !== season) {
+    const list = await fetchSeasonTorrents(season, "pack", { force });
+    if (seq !== packSeq || selectedSeason.value !== season) {
       return;
     }
     packTorrents.value = list;
-  } catch {
-    if (selectedSeason.value !== season) {
+  } catch (err) {
+    if (seq !== packSeq || selectedSeason.value !== season) {
       return;
     }
-    packTorrents.value = [];
+    packLoadError.value = err.message || "整季包检索失败";
   } finally {
-    if (selectedSeason.value === season) {
+    if (seq === packSeq && selectedSeason.value === season) {
       packLoading.value = false;
     }
   }
@@ -894,9 +1159,9 @@ async function fetchSeasonTorrents(
     params.episode = episodeKey;
   }
   const data = await window.magnetAPI.search(params);
-  const match =
-    (data.results || []).find((row) => row.id === props.item?.id) ||
-    data.results?.[0];
+  const match = (data.results || []).find((row) =>
+    isSameContent(row, props.item),
+  );
   const list = sortTorrents(match?.torrents || []);
   const filtered =
     episodeKey === "pack"
@@ -921,15 +1186,20 @@ async function loadMovieTorrents({ forceRemote = false } = {}) {
     setMovieAllBaseline(props.item.torrents);
     return;
   }
+  const seq = ++movieSeq;
   movieLoading.value = true;
+  movieLoadError.value = "";
   try {
     const params = forceRemote
       ? buildDrawerRemoteParams(buildLookupParams(), viewOptions.value)
       : buildLookupParams();
     const data = await window.magnetAPI.search(params);
-    const match =
-      (data.results || []).find((row) => row.id === props.item?.id) ||
-      data.results?.[0];
+    if (seq !== movieSeq) {
+      return;
+    }
+    const match = (data.results || []).find((row) =>
+      isSameContent(row, props.item),
+    );
     const list = sortTorrents(match?.torrents || []);
     if (forceRemote) {
       const fp = remoteFingerprintFromView();
@@ -940,12 +1210,15 @@ async function loadMovieTorrents({ forceRemote = false } = {}) {
     } else {
       setMovieAllBaseline(list);
     }
-  } catch {
-    if (!forceRemote) {
-      setMovieAllBaseline([]);
+  } catch (err) {
+    if (seq !== movieSeq) {
+      return;
     }
+    movieLoadError.value = err.message || "检索磁力失败";
   } finally {
-    movieLoading.value = false;
+    if (seq === movieSeq) {
+      movieLoading.value = false;
+    }
   }
 }
 
@@ -953,10 +1226,14 @@ function onSelectSeason(season) {
   if (selectedSeason.value === season) {
     return;
   }
+  packSeq += 1;
+  episodeSeq += 1;
   selectedSeason.value = season;
   expandedEpisode.value = null;
   episodeTorrents.value = [];
   packTorrents.value = [];
+  packLoadError.value = "";
+  episodeLoadError.value = "";
 }
 
 function toggleSeasonPacks() {
@@ -972,19 +1249,55 @@ async function toggleEpisode(episode) {
   const season = selectedSeason.value;
   if (hasAllScopeCache(season, episode)) {
     episodeTorrents.value = torrentCache.get(cacheKey(season, episode, "all"));
+    episodeLoadError.value = "";
     return;
   }
+  const seq = ++episodeSeq;
   episodeLoading.value = true;
+  episodeLoadError.value = "";
   episodeTorrents.value = [];
   try {
-    episodeTorrents.value = await fetchSeasonTorrents(
-      selectedSeason.value,
-      episode,
-    );
-  } catch {
-    episodeTorrents.value = [];
+    const list = await fetchSeasonTorrents(selectedSeason.value, episode);
+    if (seq !== episodeSeq) {
+      return;
+    }
+    episodeTorrents.value = list;
+  } catch (err) {
+    if (seq !== episodeSeq) {
+      return;
+    }
+    episodeLoadError.value = err.message || "本集检索失败";
   } finally {
-    episodeLoading.value = false;
+    if (seq === episodeSeq) {
+      episodeLoading.value = false;
+    }
+  }
+}
+
+async function reloadExpandedEpisode() {
+  const episode = expandedEpisode.value;
+  const season = selectedSeason.value;
+  if (episode == null || season == null) {
+    return;
+  }
+  const seq = ++episodeSeq;
+  episodeLoading.value = true;
+  episodeLoadError.value = "";
+  try {
+    const list = await fetchSeasonTorrents(season, episode, { force: true });
+    if (seq !== episodeSeq) {
+      return;
+    }
+    episodeTorrents.value = list;
+  } catch (err) {
+    if (seq !== episodeSeq) {
+      return;
+    }
+    episodeLoadError.value = err.message || "本集检索失败";
+  } finally {
+    if (seq === episodeSeq) {
+      episodeLoading.value = false;
+    }
   }
 }
 
@@ -1000,18 +1313,22 @@ async function onToolbarRemoteSearch() {
   if (season == null) {
     return;
   }
+  const packToken = ++packSeq;
+  const episodeToken = ++episodeSeq;
   toolbarRemoteSearching.value = true;
   packLoading.value = true;
+  packLoadError.value = "";
   const episode = expandedEpisode.value;
   if (episode != null) {
     episodeLoading.value = true;
+    episodeLoadError.value = "";
   }
   try {
     const packList = await fetchSeasonTorrents(season, "pack", {
       force: true,
       remote: true,
     });
-    if (selectedSeason.value === season) {
+    if (packToken === packSeq && selectedSeason.value === season) {
       packTorrents.value = packList;
     }
     if (episode != null) {
@@ -1020,22 +1337,32 @@ async function onToolbarRemoteSearch() {
         remote: true,
       });
       if (
+        episodeToken === episodeSeq &&
         selectedSeason.value === season &&
         expandedEpisode.value === episode
       ) {
         episodeTorrents.value = epList;
       }
     }
-  } catch {
-    if (selectedSeason.value === season) {
-      packTorrents.value = [];
-      if (episode != null && expandedEpisode.value === episode) {
-        episodeTorrents.value = [];
-      }
+  } catch (err) {
+    const message = err.message || "远程检索失败";
+    if (packToken === packSeq && selectedSeason.value === season) {
+      packLoadError.value = message;
+    }
+    if (
+      episode != null &&
+      episodeToken === episodeSeq &&
+      expandedEpisode.value === episode
+    ) {
+      episodeLoadError.value = message;
     }
   } finally {
-    packLoading.value = false;
-    episodeLoading.value = false;
+    if (packToken === packSeq) {
+      packLoading.value = false;
+    }
+    if (episodeToken === episodeSeq) {
+      episodeLoading.value = false;
+    }
     toolbarRemoteSearching.value = false;
   }
 }

@@ -6,8 +6,11 @@ import { createPinia } from "pinia";
 import { defineMpvVideoElement } from "electron-mpv-video/renderer";
 import App from "./App.vue";
 import router from "./router";
+import { registerMotion } from "./utils/motion";
 import "@arco-design/web-vue/dist/arco.css";
 import "./assets/styles.css";
+
+registerMotion();
 
 defineMpvVideoElement();
 

@@ -29,7 +29,7 @@
       />
       <div v-else class="poster_fallback">
         <div class="fallback_stamp">
-          <icon-film class="fallback_icon" />
+          <icon-video-camera class="fallback_icon" />
           <span class="fallback_char">{{ posterLetter(item.name) }}</span>
         </div>
         <span class="fallback_label">SAGA REEL</span>
@@ -122,6 +122,7 @@ function onImageError(e) {
   overflow: hidden;
   cursor: pointer;
   outline: none;
+  transform-origin: 50% 50%;
   transition:
     box-shadow var(--anim-pop-duration) var(--ease-pop),
     border-color var(--transition-fast);
@@ -247,7 +248,7 @@ function onImageError(e) {
   justify-content: center;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 180ms ease;
+  transition: opacity 150ms ease;
   z-index: 3;
 }
 
@@ -267,8 +268,13 @@ function onImageError(e) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  transform: rotate(-3deg) scale(1);
   padding: 3px;
   user-select: none;
+}
+
+.ticket_card:hover .admit_stamp {
+  animation: stamp-slam 0.42s both;
 }
 
 .admit_en {

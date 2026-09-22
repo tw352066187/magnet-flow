@@ -43,6 +43,7 @@ const METADATA_TIMEOUT = 120_000;
 const MAGNET_ADD_TIMEOUT = 45_000;
 const TORRENT_FILE_TIMEOUT = 15_000;
 const METADATA_POLL_INTERVAL = 1000;
+const TAIL_PREFETCH_TIMEOUT_MS = 12_000;
 
 let broadcast = () => {};
 let statsTimer = null;
@@ -50,6 +51,7 @@ let downloadPath = "";
 let listenPort = 4240;
 let socksProxy = "";
 let uploadLimit = 0;
+let stopUploadWhenIdle = false;
 let downloadLimit = -1;
 let maxConcurrentDownloads = 3;
 
@@ -66,6 +68,8 @@ const headPrefetches = new Map();
 const havesCache = new Map();
 let enforcingSlots = false;
 let pendingEnforcePreferHash = null;
+let syncingIdleSeeding = false;
+let pendingIdleSeeding = false;
 
 function normalizeHash(hash = "") {
   return String(hash || "").toLowerCase();
@@ -379,6 +383,73 @@ function wantsDownloadSlot(record) {
   return plan.waitingCount > 0;
 }
 
+function hasActiveDownloads() {
+  for (const record of records.values()) {
+    if (!wantsDownloadSlot(record)) {
+      continue;
+    }
+    if (queued.has(record.infoHash)) {
+      continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+function canToggleSeeder(record) {
+  return Boolean(
+    record &&
+    !record.userPaused &&
+    !record._preparing &&
+    !(record.needsFilePick && !record.filePickConfirmed) &&
+    !isInitializingStats(record._lastStats) &&
+    isRecordFinished(record),
+  );
+}
+
+/** 无下载任务时 pause 已完成种子以停做种；有下载或关闭该选项时再拉起 */
+async function syncIdleSeeding() {
+  if (syncingIdleSeeding) {
+    pendingIdleSeeding = true;
+    return;
+  }
+  const client = getRqbitClient();
+  if (!client) {
+    return;
+  }
+  syncingIdleSeeding = true;
+  try {
+    const keepSeeding = !stopUploadWhenIdle || hasActiveDownloads();
+    for (const record of records.values()) {
+      if (!canToggleSeeder(record)) {
+        continue;
+      }
+      const paused = torrentState(record._lastStats) === "paused";
+      if (keepSeeding) {
+        if (paused) {
+          await client.startTorrent(record.infoHash).catch(() => {});
+          if (record._lastStats) {
+            record._lastStats = { ...record._lastStats, state: "live" };
+          }
+        }
+        continue;
+      }
+      if (!paused) {
+        await client.pauseTorrent(record.infoHash).catch(() => {});
+        if (record._lastStats) {
+          record._lastStats = { ...record._lastStats, state: "paused" };
+        }
+      }
+    }
+  } finally {
+    syncingIdleSeeding = false;
+    if (pendingIdleSeeding) {
+      pendingIdleSeeding = false;
+      await syncIdleSeeding();
+    }
+  }
+}
+
 function normalizeSelectedIndexes(indexes, fallbackIndex = -1) {
   const list = Array.isArray(indexes)
     ? indexes.map((item) => Number(item)).filter((item) => item >= 0)
@@ -480,6 +551,8 @@ async function enforceDownloadSlots({ preferHash } = {}) {
       const nextPrefer = pendingEnforcePreferHash;
       pendingEnforcePreferHash = null;
       await enforceDownloadSlots({ preferHash: nextPrefer });
+    } else {
+      await syncIdleSeeding();
     }
   }
 }
@@ -1242,22 +1315,26 @@ async function startTailPrefetch(record) {
   const url = client.buildStreamUrl(record.infoHash, fileIndex, file.name);
   const controller = new AbortController();
   tailPrefetches.set(record.infoHash, { controller, fileIndex });
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, TAIL_PREFETCH_TIMEOUT_MS);
 
   try {
-    const { ok } = await readStreamRange(
-      url,
-      start,
-      file.length - 1,
-      controller.signal,
-    );
-    if (ok) {
+    await readStreamRange(url, start, file.length - 1, controller.signal);
+    // 预取失败也放行：mpv 开流时会自己再要片尾
+    record.tailReady = true;
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      if (timedOut) {
+        record.tailReady = true;
+      }
+    } else {
       record.tailReady = true;
     }
-  } catch (error) {
-    if (error?.name !== "AbortError") {
-      // 尾部预拉失败不阻断主流程
-    }
   } finally {
+    clearTimeout(timeout);
     const current = tailPrefetches.get(record.infoHash);
     if (current?.controller === controller) {
       tailPrefetches.delete(record.infoHash);
@@ -1627,6 +1704,7 @@ async function applyPlaybackFile(record, fileIndex) {
 export async function initEngine({
   downloadPath: path,
   uploadLimit: upload,
+  stopUploadWhenIdle: stopIdleUpload,
   downloadLimit: download,
   listenPort: btPort,
   socksProxy: proxy,
@@ -1641,6 +1719,7 @@ export async function initEngine({
     const up = Number(upload);
     uploadLimit = Number.isFinite(up) && up >= 0 ? up : 0;
   }
+  stopUploadWhenIdle = Boolean(stopIdleUpload);
   downloadLimit = download ?? -1;
   maxConcurrentDownloads = clampConcurrentDownloads(concurrent);
   listenPort = Number(btPort) || 4240;
@@ -2339,6 +2418,12 @@ export async function applyUploadLimit(limit) {
     uploadBps: uploadLimit > 0 ? uploadLimit : null,
     downloadBps: downloadLimit > 0 ? downloadLimit : null,
   });
+}
+
+export async function applyStopUploadWhenIdle(enabled) {
+  stopUploadWhenIdle = Boolean(enabled);
+  await syncIdleSeeding();
+  pushUpdate();
 }
 
 export async function applyDownloadLimit(limit) {

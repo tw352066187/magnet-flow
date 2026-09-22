@@ -506,11 +506,6 @@ defineEmits([
   height: 4px;
   border-radius: var(--radius-full);
   background: rgba(255, 255, 255, 0.3);
-  transition: height 140ms ease;
-}
-
-.volume_slider_box:hover .volume_track {
-  height: 6px;
 }
 
 .volume_fill {
@@ -531,14 +526,15 @@ defineEmits([
   border-radius: 50%;
   background: #ffffff;
   border: 1.5px solid var(--ink-black);
-  transform: translate(-50%, -50%) scale(0.9);
+  transform: translate(-50%, -50%);
   box-shadow: 1px 1px 0 var(--shadow-color);
-  transition: transform 140ms ease;
   pointer-events: none;
 }
 
-.volume_slider_box:hover .volume_thumb {
-  transform: translate(-50%, -50%) scale(1.2);
+.volume_wrap .control_btn:hover,
+.volume_wrap .control_btn:active {
+  transform: none !important;
+  box-shadow: 2px 2px 0 var(--shadow-color);
 }
 
 .speed_btn {

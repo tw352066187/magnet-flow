@@ -1,11 +1,16 @@
 <template>
-  <section id="search_page_view" class="page_view search_page_view">
+  <section
+    id="search_page_view"
+    ref="pageRef"
+    class="page_view search_page_view"
+  >
     <Header />
 
     <div ref="pageBodyRef" class="page_body">
-      <SearchBar ref="searchBarRef" />
+      <SearchBar ref="searchBarRef" class="motion_enter" />
 
       <CatalogFiltersBar
+        class="motion_enter"
         @focus-search="searchBarRef?.focusInput?.()"
         @clear-suggest="searchBarRef?.clearSuggest?.()"
       />
@@ -43,9 +48,36 @@
 
       <SearchSectionHead />
 
+      <!-- 主浏览网格：热门/榜单/题材/最新/搜索共用，进出合集馆时冻结保留 -->
       <SearchResultGrid
-        :items="searchStore.visibleItems"
-        :loading="searchStore.gridLoading"
+        v-show="
+          searchStore.mode !== 'collections' &&
+          searchStore.mode !== 'collection'
+        "
+        :items="mainGridItems"
+        :loading="mainGridLoading"
+        :empty-text="emptyText"
+        @select="onSelectCard"
+        @reset="searchStore.backToPopular()"
+      />
+
+      <!-- 合集馆网格：首次进入时挂载，之后常驻，进详情仅隐藏，返回零重建 -->
+      <SearchResultGrid
+        v-if="collectionsGridMounted"
+        v-show="searchStore.mode === 'collections'"
+        :items="searchStore.collectionItems"
+        :loading="searchStore.loadingCollections"
+        :empty-text="emptyText"
+        @select="onSelectCard"
+        @reset="searchStore.backToPopular()"
+      />
+
+      <!-- 合集详情网格：常驻，与馆网格只做 v-show 翻转 -->
+      <SearchResultGrid
+        v-if="collectionGridMounted"
+        v-show="searchStore.mode === 'collection'"
+        :items="searchStore.collectionTitles"
+        :loading="searchStore.loadingCollection"
         :empty-text="emptyText"
         @select="onSelectCard"
         @reset="searchStore.backToPopular()"
@@ -93,6 +125,7 @@
 <script setup>
 import {
   computed,
+  nextTick,
   onActivated,
   onDeactivated,
   onMounted,
@@ -106,8 +139,13 @@ import CatalogFiltersBar from "./CatalogFiltersBar.vue";
 import SearchSectionHead from "./SearchSectionHead.vue";
 import SearchResultGrid from "./SearchResultGrid.vue";
 import TorrentPickDrawer from "./TorrentPickDrawer.vue";
+import {
+  buildContentLookupParams,
+  isSameContent,
+} from "./helpers/contentLookup";
 import { useSearchStore } from "@renderer/stores/search";
 import { useSettingStore } from "@renderer/stores/setting";
+import { playPageEnter } from "@renderer/utils/motion";
 
 defineOptions({
   name: "SearchView",
@@ -123,8 +161,10 @@ const needsApiKey = computed(
 const loadingDetail = ref(false);
 const drawerVisible = ref(false);
 const selectedItem = ref(null);
+let detailSeq = 0;
 const pageBodyRef = ref(null);
 const searchBarRef = ref(null);
+const pageRef = ref(null);
 
 const loadedCount = computed(() => {
   if (searchStore.mode === "recent") {
@@ -171,55 +211,6 @@ const emptyText = computed(() => {
   return "暂未获取到热门影视列表，请点击右上角刷新重试。";
 });
 
-function isSameContent(row, item) {
-  if (item.id != null && row.id != null && String(row.id) === String(item.id)) {
-    return true;
-  }
-  if (
-    item.contentId != null &&
-    row.id != null &&
-    String(row.id) === String(item.contentId)
-  ) {
-    return true;
-  }
-  if (
-    item.tmdbId != null &&
-    row.tmdbId != null &&
-    String(row.tmdbId) === String(item.tmdbId)
-  ) {
-    return true;
-  }
-  return false;
-}
-
-function buildDetailParams(item) {
-  const isShow = item.contentType === "show";
-  const hasExactId = Boolean(item.tmdbId || item.imdbId);
-  const params = {
-    locale: "zh",
-    availability: "available",
-    limit: isShow && hasExactId ? 1 : 15,
-  };
-  if (isShow && hasExactId) {
-    params.include = "episodes";
-  }
-  if (item.tmdbId) {
-    params.tmdbid = item.tmdbId;
-  } else if (item.imdbId) {
-    params.imdbid = item.imdbId;
-  } else {
-    params.q = item.title;
-    if (item.contentType) {
-      params.type = item.contentType;
-    }
-    if (item.year) {
-      params.year_min = item.year;
-      params.year_max = item.year;
-    }
-  }
-  return params;
-}
-
 async function onSelectCard(item) {
   if (item.contentType === "collection") {
     await searchStore.openCollection(item.id);
@@ -228,27 +219,44 @@ async function onSelectCard(item) {
   const isShow = item.contentType === "show";
   // 剧集必须补拉季/集目录；电影若已带种子可直接打开
   if (!isShow && item.torrents?.length) {
+    detailSeq += 1;
     selectedItem.value = item;
     drawerVisible.value = true;
+    loadingDetail.value = false;
     return;
   }
 
+  const seq = ++detailSeq;
   loadingDetail.value = true;
   selectedItem.value = { ...item, torrents: item.torrents || [] };
   drawerVisible.value = true;
   try {
-    const data = await window.magnetAPI.search(buildDetailParams(item));
-    const match =
-      (data.results || []).find((row) => isSameContent(row, item)) ||
-      data.results?.[0];
+    const data = await window.magnetAPI.search(
+      buildContentLookupParams(item, {
+        includeEpisodes: true,
+        yearFallback: true,
+      }),
+    );
+    if (seq !== detailSeq) {
+      return;
+    }
+    const match = (data.results || []).find((row) => isSameContent(row, item));
     selectedItem.value = match
       ? { ...item, ...match }
       : { ...item, torrents: item.torrents || [] };
+    if (!match && (data.results || []).length) {
+      Message.warning("未找到与当前影片匹配的磁力详情");
+    }
   } catch (err) {
+    if (seq !== detailSeq) {
+      return;
+    }
     Message.error(err.message || "获取磁力失败");
     selectedItem.value = { ...item, torrents: item.torrents || [] };
   } finally {
-    loadingDetail.value = false;
+    if (seq === detailSeq) {
+      loadingDetail.value = false;
+    }
   }
 }
 
@@ -266,21 +274,62 @@ function restoreScroll() {
   });
 }
 
+// 三网格常驻：馆/详情网格首次进入时挂载后不再卸载，切换只翻 v-show；
+// 主网格在馆家族模式下冻结输入，避免隐藏时被误触更新。
+const collectionsGridMounted = ref(searchStore.mode === "collections");
+const collectionGridMounted = ref(searchStore.mode === "collection");
+const mainGridItems = ref([]);
+const mainGridLoading = ref(false);
+
+watch(
+  () => [searchStore.mode, searchStore.visibleItems, searchStore.gridLoading],
+  ([mode, items, loading]) => {
+    if (mode === "collections") {
+      collectionsGridMounted.value = true;
+      return;
+    }
+    if (mode === "collection") {
+      collectionGridMounted.value = true;
+      return;
+    }
+    mainGridItems.value = items;
+    mainGridLoading.value = loading;
+  },
+  { immediate: true },
+);
+
+// 合集馆滚动记忆：进详情前记住位置，返回时恢复（馆列表有缓存不重载）
+const collectionsScrollTop = ref(0);
+
 watch(
   () => searchStore.mode,
-  (mode, prev) => {
-    if (
-      pageBodyRef.value &&
-      (mode === "collection" ||
-        (mode === "collections" && prev === "collection"))
-    ) {
+  async (mode, prev) => {
+    if (!pageBodyRef.value) {
+      return;
+    }
+    if (mode === "collection") {
+      if (prev === "collections") {
+        collectionsScrollTop.value = pageBodyRef.value.scrollTop;
+      }
       pageBodyRef.value.scrollTop = 0;
       searchStore.scrollTop = 0;
+      return;
+    }
+    if (mode === "collections" && prev === "collection") {
+      await nextTick();
+      const target = collectionsScrollTop.value || 0;
+      requestAnimationFrame(() => {
+        if (pageBodyRef.value) {
+          pageBodyRef.value.scrollTop = target;
+        }
+        searchStore.scrollTop = target;
+      });
     }
   },
 );
 
 onMounted(() => {
+  playPageEnter(pageRef.value);
   if (searchStore.hasCachedList()) {
     restoreScroll();
     return;
@@ -360,7 +409,10 @@ onDeactivated(() => {
   cursor: pointer;
   text-decoration: none;
   flex-shrink: 0;
-  transition: all var(--transition-fast);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
 }
 
 .error_retry_btn:hover {
@@ -391,7 +443,8 @@ onDeactivated(() => {
   transition:
     border-color var(--transition-fast),
     box-shadow 180ms ease,
-    background var(--transition-fast);
+    background var(--transition-fast),
+    transform var(--anim-pop-duration) var(--ease-pop);
 }
 
 .load_more_reel_btn:hover:not(:disabled) {
@@ -400,7 +453,7 @@ onDeactivated(() => {
 }
 
 .load_more_reel_btn:active:not(:disabled) {
-  box-shadow: var(--shadow-comic-press);
+  box-shadow: var(--comic-btn-press-shadow);
 }
 
 .load_more_reel_btn:disabled {
