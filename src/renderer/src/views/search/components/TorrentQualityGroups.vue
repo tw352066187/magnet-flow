@@ -85,7 +85,12 @@ watch(
 
 onBeforeUnmount(() => {
   flipTl?.kill();
-  gsap.killTweensOf(motionEls());
+  const els = motionEls();
+  gsap.killTweensOf(els);
+  // Flip absolute leave 节点可能残留定位样式，卸载时清掉以免挡点击
+  if (els?.length) {
+    gsap.set(els, { clearProps: "all" });
+  }
 });
 
 /** 各画质档虚线色：淡红 / 淡蓝 / 淡绿 / 淡褐，贴近档案风低饱和 */

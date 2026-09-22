@@ -7,6 +7,7 @@
     :popup-container="popupContainer"
     :body-style="{ zIndex: 4000 }"
     class="vintage_torrent_drawer vintage_fullscreen_drawer"
+    @close="onDrawerAfterClose"
   >
     <template #title>
       <div class="tc_drawer_topbar">
@@ -173,7 +174,7 @@
           </div>
 
           <Transition
-            v-else
+            v-else-if="visible"
             :css="false"
             mode="out-in"
             @leave="onSourceLeave"
@@ -700,7 +701,8 @@ watch(
 
 watch(visible, (val) => {
   if (!val) {
-    resetBrowseState({ resetFilter: true });
+    // 关闭时不要同步 resetBrowseState：会与 Arco leave / empty→list Transition 竞态，
+    // 残留 .arco-drawer-mask 导致搜索页无法点击。重置改到 @close（leave 结束后）。
     detachViewportScroll();
     detachToolbarStickyObserver();
     cancelDrawerEnter();
@@ -716,6 +718,29 @@ watch(visible, (val) => {
     playDrawerCascade();
   });
 });
+
+function onDrawerAfterClose() {
+  resetBrowseState({ resetFilter: true });
+  purgeStrayDrawerOverlay();
+}
+
+function purgeStrayDrawerOverlay() {
+  if (visible.value) return;
+  const raw = props.popupContainer;
+  const sel =
+    typeof raw === "string"
+      ? raw
+      : raw && typeof raw === "object" && "value" in raw
+        ? raw.value
+        : "#search_page_view";
+  const selector =
+    typeof sel === "string" && (sel.startsWith("#") || sel.startsWith("."))
+      ? sel
+      : "#search_page_view";
+  const root = document.querySelector(selector);
+  if (!root) return;
+  root.querySelectorAll(".arco-drawer-container").forEach((node) => node.remove());
+}
 
 watch([sortBy, verifiedOnly, audioLang, onlyChineseSubtitle], () => {
   relayoutEpisodeList();
