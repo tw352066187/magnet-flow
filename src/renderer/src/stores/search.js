@@ -90,6 +90,7 @@ export const useSearchStore = defineStore("search", () => {
   const loadingCollection = ref(false);
   const loadingMore = ref(false);
   let searchSeq = 0;
+  let modeBeforeFavorites = "popular";
 
   const visibleItems = computed(() => {
     if (mode.value === "search" || mode.value === "genre") {
@@ -125,6 +126,9 @@ export const useSearchStore = defineStore("search", () => {
     }
     if (mode.value === "collection") {
       return loadingCollection.value;
+    }
+    if (mode.value === "favorites") {
+      return false;
     }
     return loadingPopular.value;
   });
@@ -291,6 +295,9 @@ export const useSearchStore = defineStore("search", () => {
     }
     if (mode.value === "collection") {
       collectionTitles.value = sorted(collectionTitles.value);
+      return;
+    }
+    if (mode.value === "favorites") {
       return;
     }
     popular.value = sorted(popular.value);
@@ -677,6 +684,23 @@ export const useSearchStore = defineStore("search", () => {
     return loadPopular();
   }
 
+  function openFavorites() {
+    if (mode.value === "favorites") {
+      leaveFavorites();
+      return;
+    }
+    modeBeforeFavorites = mode.value || "popular";
+    mode.value = "favorites";
+    error.value = "";
+  }
+
+  function leaveFavorites() {
+    const back =
+      modeBeforeFavorites === "favorites" ? "popular" : modeBeforeFavorites;
+    modeBeforeFavorites = "popular";
+    mode.value = back || "popular";
+  }
+
   function backToPopular() {
     resetSearchFilters();
     genre.value = "";
@@ -765,6 +789,8 @@ export const useSearchStore = defineStore("search", () => {
     selectChart,
     selectGenre,
     openCollection,
+    openFavorites,
+    leaveFavorites,
     backToCollections,
     runSearch,
     removeQueryHistory,

@@ -1,6 +1,6 @@
 <template>
   <div class="search_bar magnet_box input_panel">
-    <!-- 复古卡片头部：标题与快捷探索标签 -->
+    <!-- 复古卡片头部：标题与我的收藏 -->
     <div class="search_bar_header">
       <div class="search_title_box">
         <icon-search class="search_title_icon" />
@@ -8,18 +8,22 @@
         <span class="search_sub_tag">TORRENTCLAW</span>
       </div>
 
-      <div class="search_quick_tags">
-        <span class="quick_tags_label">快捷探索:</span>
-        <button
-          v-for="tag in quickSearchTags"
-          :key="tag.text"
-          type="button"
-          class="quick_tag_btn"
-          @click="onQuickTag(tag)"
-        >
-          {{ tag.label }}
-        </button>
-      </div>
+      <button
+        type="button"
+        class="favorites_entry_btn"
+        :class="{ is_active: searchStore.mode === 'favorites' }"
+        @click="searchStore.openFavorites()"
+      >
+        <icon-star-fill
+          v-if="searchStore.mode === 'favorites'"
+          class="favorites_entry_icon"
+        />
+        <icon-star v-else class="favorites_entry_icon" />
+        <span>我的收藏</span>
+        <span v-if="favoriteStore.items.length" class="favorites_entry_count">
+          {{ favoriteStore.items.length }}
+        </span>
+      </button>
     </div>
 
     <!-- 搜索输入主体 -->
@@ -173,8 +177,10 @@ import { storeToRefs } from "pinia";
 import { normalizeSearchQuery } from "@renderer/utils/torrentclawQuery";
 import { loadSearchQueryHistory } from "@renderer/utils/searchQueryHistory";
 import { useSearchStore } from "@renderer/stores/search";
+import { useFavoriteStore } from "@renderer/stores/favorite";
 
 const searchStore = useSearchStore();
+const favoriteStore = useFavoriteStore();
 const { query, searching, queryHistory } = storeToRefs(searchStore);
 
 const inputRef = ref(null);
@@ -186,15 +192,6 @@ const suggestions = ref([]);
 const activeSuggestIndex = ref(-1);
 let suggestTimer = null;
 let suggestSeq = 0;
-
-const quickSearchTags = [
-  { label: "星际穿越", text: "星际穿越", type: "movie" },
-  { label: "奥本海默", text: "奥本海默", type: "movie" },
-  { label: "黑客帝国", text: "黑客帝国", type: "movie" },
-  { label: "绝命毒师", text: "Breaking Bad", type: "show" },
-  { label: "指环王", text: "指环王", type: "movie" },
-  { label: "Sintel 样片", text: "Sintel", type: "movie" },
-];
 
 const suggestionOptions = computed(() =>
   (suggestions.value || []).map((item) => ({
@@ -428,12 +425,6 @@ function onSelectSuggestion(item) {
   });
 }
 
-function onQuickTag(tag) {
-  query.value = tag.text;
-  clearSuggestResults();
-  searchStore.runSearch({ resetRefinement: true });
-}
-
 function onHistoryKeyword(keyword) {
   query.value = keyword;
   clearSuggestResults();
@@ -507,21 +498,10 @@ defineExpose({
   color: var(--ink-dark);
 }
 
-.search_quick_tags {
-  display: flex;
+.favorites_entry_btn {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.quick_tags_label {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ink-medium);
-  margin-right: 2px;
-}
-
-.quick_tag_btn {
+  gap: 4px;
   border: 1.5px solid var(--ink-black);
   background: #ffffff;
   color: var(--ink-black);
@@ -531,15 +511,34 @@ defineExpose({
   border-radius: var(--radius-sm);
   cursor: pointer;
   box-shadow: 1.5px 1.5px 0 var(--shadow-color-subtle);
+  transition:
+    background 180ms ease,
+    box-shadow 180ms ease,
+    border-color var(--transition-fast);
 }
 
-.quick_tag_btn:hover {
+.favorites_entry_btn:hover,
+.favorites_entry_btn.is_active {
   background: var(--paper-warm);
   box-shadow: 2.5px 2.5px 0 var(--shadow-color);
 }
 
-.quick_tag_btn:active {
+.favorites_entry_btn:active {
   box-shadow: var(--comic-btn-press-shadow);
+}
+
+.favorites_entry_icon {
+  font-size: 14px;
+}
+
+.favorites_entry_btn.is_active .favorites_entry_icon {
+  color: #b45309;
+}
+
+.favorites_entry_count {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .clear_tag_btn {

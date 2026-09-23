@@ -59,6 +59,9 @@ export function browseSectionTitle({
   genre,
   collectionName,
 }) {
+  if (mode === "favorites") {
+    return "我的收藏";
+  }
   if (mode === "search") {
     return "检索匹配档案";
   }

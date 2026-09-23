@@ -29,6 +29,14 @@
         <icon-left /> 返回合集馆
       </button>
       <button
+        v-else-if="searchStore.mode === 'favorites'"
+        type="button"
+        class="section_action_link"
+        @click="searchStore.leaveFavorites()"
+      >
+        <icon-left /> 返回
+      </button>
+      <button
         v-else
         type="button"
         class="section_action_link"
@@ -44,9 +52,11 @@
 <script setup>
 import { computed } from "vue";
 import { useSearchStore } from "@renderer/stores/search";
+import { useFavoriteStore } from "@renderer/stores/favorite";
 import { browseSectionTitle } from "./helpers/browseOptions";
 
 const searchStore = useSearchStore();
+const favoriteStore = useFavoriteStore();
 
 const sectionTitle = computed(() =>
   browseSectionTitle({
@@ -73,6 +83,11 @@ const sectionCount = computed(() => {
   }
   if (searchStore.mode === "collections" && searchStore.collectionTotal) {
     return `共 ${searchStore.collectionTotal} 个系列`;
+  }
+  if (searchStore.mode === "favorites") {
+    return favoriteStore.items.length
+      ? `${favoriteStore.items.length} 张票根`
+      : "";
   }
   if (searchStore.mode === "collection") {
     const count =

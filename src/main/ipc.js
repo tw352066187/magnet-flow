@@ -32,6 +32,8 @@ import {
   saveTasks,
   loadHistory,
   saveHistory,
+  loadFavorites,
+  saveFavorites,
   clampPlayerVolume,
 } from "./store.js";
 import { detectPlayers, openExternalPlayer } from "./player/external.js";
@@ -432,6 +434,11 @@ export function registerIpc(ipcMain) {
       throw new Error("未找到外部播放器，请在设置中指定路径");
     },
   );
+
+  ipcMain.handle("favorites:list", () => loadFavorites());
+  ipcMain.handle("favorites:save", (_event, favorites) => {
+    return saveFavorites(favorites);
+  });
 
   ipcMain.handle("history:list", () => loadHistory());
   ipcMain.handle("history:save", (_event, item) => {

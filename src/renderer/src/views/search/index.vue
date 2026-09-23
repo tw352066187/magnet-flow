@@ -50,9 +50,30 @@
 
       <!-- 主浏览网格：热门/榜单/题材/最新/搜索共用，进出合集馆时冻结保留 -->
       <SearchResultGrid
+        v-if="searchStore.mode === 'favorites' && favoriteStore.items.length"
+        :items="favoriteStore.items"
+        @select="onSelectCard"
+      />
+
+      <div
+        v-else-if="searchStore.mode === 'favorites'"
+        class="empty_state magnet_box"
+      >
+        <div class="empty_tape">NO STARS / 留白</div>
+        <div class="empty_icon_box">
+          <icon-star />
+        </div>
+        <div class="empty_title">还没有收藏</div>
+        <div class="empty_desc">
+          点票根顶栏的星标，电影、剧集和合集会出现在这里。
+        </div>
+      </div>
+
+      <SearchResultGrid
         v-show="
           searchStore.mode !== 'collections' &&
-          searchStore.mode !== 'collection'
+          searchStore.mode !== 'collection' &&
+          searchStore.mode !== 'favorites'
         "
         :items="mainGridItems"
         :loading="mainGridLoading"
@@ -145,6 +166,7 @@ import {
 } from "./helpers/contentLookup";
 import { useSearchStore } from "@renderer/stores/search";
 import { useSettingStore } from "@renderer/stores/setting";
+import { useFavoriteStore } from "@renderer/stores/favorite";
 import { playPageEnter } from "@renderer/utils/motion";
 
 defineOptions({
@@ -153,6 +175,7 @@ defineOptions({
 
 const settingStore = useSettingStore();
 const searchStore = useSearchStore();
+const favoriteStore = useFavoriteStore();
 
 const needsApiKey = computed(
   () => !String(settingStore.settings.torrentClawApiKey || "").trim(),
@@ -292,6 +315,9 @@ watch(
       collectionGridMounted.value = true;
       return;
     }
+    if (mode === "favorites") {
+      return;
+    }
     mainGridItems.value = items;
     mainGridLoading.value = loading;
   },
@@ -305,6 +331,11 @@ watch(
   () => searchStore.mode,
   async (mode, prev) => {
     if (!pageBodyRef.value) {
+      return;
+    }
+    if (mode === "favorites") {
+      pageBodyRef.value.scrollTop = 0;
+      searchStore.scrollTop = 0;
       return;
     }
     if (mode === "collection") {

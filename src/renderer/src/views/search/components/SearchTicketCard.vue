@@ -73,6 +73,7 @@
         <span v-if="genreText" class="ticket_genre_text" :title="genreText">
           {{ genreText }}
         </span>
+        <FavoriteStarButton class="ticket_fav_slot" :item="item" />
       </div>
 
       <div class="ticket_barcode_row">
@@ -102,6 +103,7 @@
 
 <script setup>
 import { computed } from "vue";
+import FavoriteStarButton from "@renderer/components/FavoriteStarButton.vue";
 import { displayRating, posterLetter } from "../helpers/mediaDisplay";
 
 const props = defineProps({
@@ -188,6 +190,7 @@ function onImageError(e) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   padding: 5px 8px 4px;
   background: var(--paper-warm);
   border-bottom: 1px solid rgba(37, 40, 48, 0.12);
@@ -463,6 +466,10 @@ function onImageError(e) {
   align-items: center;
   gap: 6px;
   overflow: hidden;
+}
+
+.ticket_fav_slot {
+  margin-left: auto;
 }
 
 .ticket_year_badge {

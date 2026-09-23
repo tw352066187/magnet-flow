@@ -6,7 +6,10 @@ const FILE_NAMES = {
   settings: "settings.json",
   tasks: "tasks.json",
   history: "history.json",
+  favorites: "favorites.json",
 };
+
+const MAX_FAVORITES = 200;
 
 const DEFAULT_SETTINGS = {
   downloadPath: "",
@@ -116,4 +119,32 @@ export function loadHistory() {
 
 export function saveHistory(history) {
   writeJson(FILE_NAMES.history, history);
+}
+
+export function loadFavorites() {
+  const saved = readJson(FILE_NAMES.favorites, []);
+  return Array.isArray(saved) ? saved.slice(0, MAX_FAVORITES) : [];
+}
+
+/** 整表写回。只校验数组、截断长度、去掉种子列表，不去重。 */
+export function saveFavorites(payload) {
+  let favorites = payload;
+  if (typeof payload === "string") {
+    try {
+      favorites = JSON.parse(payload);
+    } catch {
+      favorites = [];
+    }
+  }
+  const list = Array.isArray(favorites) ? favorites : [];
+  const next = list.slice(0, MAX_FAVORITES).flatMap((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      return [];
+    }
+    const record = { ...item };
+    delete record.torrents;
+    return [record];
+  });
+  writeJson(FILE_NAMES.favorites, next);
+  return next;
 }

@@ -104,6 +104,7 @@ import { useRoute } from "vue-router";
 import { Message } from "@arco-design/web-vue";
 import { useTorrentStore } from "@renderer/stores/torrent";
 import { useSettingStore } from "@renderer/stores/setting";
+import { useFavoriteStore } from "@renderer/stores/favorite";
 import { formatSpeed } from "@renderer/utils/format";
 import FilePickModal from "@renderer/components/FilePickModal.vue";
 import StartupSplash from "@renderer/components/StartupSplash.vue";
@@ -120,6 +121,7 @@ import {
 const route = useRoute();
 const torrentStore = useTorrentStore();
 const settingStore = useSettingStore();
+const favoriteStore = useFavoriteStore();
 const confirmingPick = ref(false);
 const filmFlashRef = ref(null);
 const brandMarkRef = ref(null);
@@ -265,6 +267,7 @@ onMounted(async () => {
     });
   });
   await settingStore.load();
+  await favoriteStore.load();
   await torrentStore.refresh();
   stopListen = window.magnetAPI.onTaskUpdate((tasks) => {
     torrentStore.setTasks(tasks);

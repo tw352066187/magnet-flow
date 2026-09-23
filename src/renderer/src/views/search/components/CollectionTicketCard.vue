@@ -66,6 +66,7 @@
           <span class="seed_dot" />
           <span class="seed_num">{{ seedersText }} 做种</span>
         </span>
+        <FavoriteStarButton class="ticket_fav_slot" :item="item" />
       </div>
     </div>
   </div>
@@ -73,6 +74,7 @@
 
 <script setup>
 import { computed } from "vue";
+import FavoriteStarButton from "@renderer/components/FavoriteStarButton.vue";
 import { posterLetter } from "../helpers/mediaDisplay";
 
 const props = defineProps({
@@ -142,6 +144,7 @@ function onImageError(e) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   padding: 5px 8px 4px;
   background: var(--paper-warm);
   border-bottom: 1px solid rgba(37, 40, 48, 0.12);
@@ -365,9 +368,12 @@ function onImageError(e) {
 .ticket_meta_line {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 6px;
   overflow: hidden;
+}
+
+.ticket_fav_slot {
+  margin-left: auto;
 }
 
 .ticket_year_badge {
