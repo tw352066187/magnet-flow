@@ -64,6 +64,16 @@
           </div>
         </div>
 
+        <time
+          v-if="task.status === 'done' && completedTime"
+          class="task_done_time"
+          :datetime="completedTime.iso"
+          :title="completedTime.exact"
+        >
+          <icon-clock-circle class="meta_icon" />
+          <span>完成于 {{ completedTime.label }}</span>
+        </time>
+
         <!-- 右侧：实时网络流速与完成进度 -->
         <div v-if="task.status !== 'done'" class="task_meta_right">
           <div
@@ -254,6 +264,7 @@ import { computed, ref } from "vue";
 import { Message, Modal } from "@arco-design/web-vue";
 import {
   formatBytes,
+  formatCompletedAt,
   formatPercent,
   formatSpeed,
   STATUS_TEXT,
@@ -306,6 +317,8 @@ const showTaskResume = computed(() => {
 const statusText = computed(
   () => STATUS_TEXT[props.task.status] || props.task.status,
 );
+
+const completedTime = computed(() => formatCompletedAt(props.task.completedAt));
 
 const fileExt = computed(() => {
   const name = props.task.selectedFileName || props.task.name || "";
@@ -526,6 +539,29 @@ async function onRemoveFile(fileIndex) {
   gap: 6px;
   margin-left: auto;
   flex-shrink: 0;
+}
+
+.task_done_time {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--ink-medium);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.task_done_time :deep(.arco-icon) {
+  display: block;
+  width: 13px;
+  height: 13px;
+  font-size: 13px;
+  vertical-align: 0;
+  flex-shrink: 0;
+  color: var(--ink-black);
 }
 
 /* 橡皮管风格流速药丸与进度标签 */

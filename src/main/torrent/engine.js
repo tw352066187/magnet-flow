@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
 import {
@@ -306,19 +306,87 @@ function effectiveFileProgress(record, stats) {
   return live;
 }
 
+function normalizeCompletedAt(value) {
+  const time = Number(value);
+  return Number.isFinite(time) && time > 0 ? Math.round(time) : 0;
+}
+
+function fileMtimeMs(filePath) {
+  if (!filePath || !existsSync(filePath)) {
+    return 0;
+  }
+  try {
+    return normalizeCompletedAt(statSync(filePath).mtimeMs);
+  } catch {
+    return 0;
+  }
+}
+
+/** 已完成任务没有记录时，用所选视频里最晚的文件修改时间补一次 */
+function inferCompletedAt(record) {
+  let latest = 0;
+  for (const file of selectedVideoEntries(record)) {
+    latest = Math.max(
+      latest,
+      fileMtimeMs(resolveDownloadFilePath(record, file)),
+    );
+  }
+  return latest;
+}
+
+/**
+ * 记下任务完成时间。已有记录不覆盖；没有记录时优先用文件修改时间。
+ * 仅在本次从「未完成」变为「已完成」、且读不到文件时，才用当前时间。
+ */
+function ensureCompletedAt(record, { justFinished = false } = {}) {
+  if (!record || normalizeCompletedAt(record.completedAt)) {
+    return;
+  }
+  if (!isRecordFinished(record) && !record.persistedFinished) {
+    return;
+  }
+  const inferred = inferCompletedAt(record);
+  if (inferred) {
+    record.completedAt = inferred;
+    return;
+  }
+  if (justFinished) {
+    record.completedAt = Date.now();
+  }
+}
+
+function applySavedCompletion(record, saved) {
+  if (!record || !saved) {
+    return;
+  }
+  const savedAt = normalizeCompletedAt(saved.completedAt);
+  if (savedAt) {
+    record.completedAt = savedAt;
+  }
+  if (saved.finished != null) {
+    record.persistedFinished = Boolean(saved.finished);
+  }
+  ensureCompletedAt(record);
+}
+
 function rememberFinishedState(record) {
   const stats = record?._lastStats;
   if (!hasSettledStats(stats)) {
     return;
   }
-  record.persistedFinished = isProgressFinished(
-    record,
-    stats.file_progress || [],
-    stats,
-  );
+  const finished = isProgressFinished(record, stats.file_progress || [], stats);
+  const wasFinished = Boolean(record.persistedFinished);
+  record.persistedFinished = finished;
   if (Array.isArray(stats.file_progress)) {
     record.persistedFileProgress = stats.file_progress;
   }
+  if (!finished) {
+    if (wasFinished) {
+      record.completedAt = 0;
+    }
+    return;
+  }
+  ensureCompletedAt(record, { justFinished: !wasFinished });
 }
 
 function pausedFileSet(record) {
@@ -874,6 +942,7 @@ async function applyDownloadSelection(
   record.errorMessage = "";
   record.persistedFinished = false;
   record.persistedFileProgress = undefined;
+  record.completedAt = 0;
   record.tailReady = !isHtml5Friendly(record.files?.[playIndex]?.name);
   if (record.headPrefetchKey !== playIndex) {
     record.headPrefetchKey = undefined;
@@ -1486,6 +1555,8 @@ function snapshotOf(record, stats) {
     tailNeed: 1,
     lastDone: tailReady ? 1 : 0,
     lastNeed: 1,
+    completedAt:
+      torrentStatus === "done" ? normalizeCompletedAt(record.completedAt) : 0,
   };
 }
 
@@ -1505,6 +1576,7 @@ export function listTasks() {
 export function persistableTasks() {
   return [...records.values()].map((record) => {
     const stats = record._lastStats;
+    const finished = isRecordFinished(record);
     return {
       infoHash: record.infoHash,
       magnetUri: record.magnetUri,
@@ -1516,7 +1588,10 @@ export function persistableTasks() {
       ),
       pausedFileIndexes: normalizeSelectedIndexes(record.pausedFileIndexes, -1),
       userPaused: Boolean(record.userPaused),
-      finished: isRecordFinished(record),
+      finished,
+      completedAt: finished
+        ? normalizeCompletedAt(record.completedAt) || undefined
+        : undefined,
       fileProgress: hasSettledStats(stats)
         ? stats.file_progress || []
         : record.persistedFileProgress || [],
@@ -1653,6 +1728,7 @@ async function syncExistingTorrents(savedTasks = []) {
       userPaused: Boolean(saved?.userPaused),
       errorMessage: remote.stats?.error || "",
       persistedFinished: Boolean(saved?.finished) || remoteFinished,
+      completedAt: normalizeCompletedAt(saved?.completedAt),
       persistedFileProgress: Array.isArray(saved?.fileProgress)
         ? saved.fileProgress
         : remote.stats?.file_progress || [],
@@ -1663,6 +1739,7 @@ async function syncExistingTorrents(savedTasks = []) {
     });
 
     const record = records.get(infoHash);
+    ensureCompletedAt(record);
     if (record?.userPaused) {
       pauseAllIncompleteFiles(record);
     }
@@ -2242,12 +2319,10 @@ export async function restoreTasks(savedTasks, path) {
           -1,
         );
       }
-      if (existing && item.finished != null) {
-        existing.persistedFinished = Boolean(item.finished);
-      }
       if (existing && Array.isArray(item.fileProgress)) {
         existing.persistedFileProgress = item.fileProgress;
       }
+      applySavedCompletion(existing, item);
       continue;
     }
     try {
@@ -2257,6 +2332,7 @@ export async function restoreTasks(savedTasks, path) {
         selectedFileIndexes: item.selectedFileIndexes,
         skipFilePick: true,
       });
+      applySavedCompletion(findRecord(item.infoHash), item);
     } catch (error) {
       console.error("恢复任务失败", item.infoHash, error);
     }

@@ -36,6 +36,44 @@ export function formatPercent(progress = 0) {
   return `${Math.min(100, Math.max(0, progress * 100)).toFixed(1)}%`;
 }
 
+function padTime(value) {
+  return String(value).padStart(2, "0");
+}
+
+/** 已完成任务的完成时间：今天/昨天用相对日期，更早的用月日 */
+export function formatCompletedAt(timestamp) {
+  const date = new Date(Number(timestamp));
+  if (!timestamp || Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const hm = `${padTime(date.getHours())}:${padTime(date.getMinutes())}`;
+  const now = new Date();
+  const startOfToday = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+  ).getTime();
+  const startOfThatDay = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  ).getTime();
+  const dayDiff = Math.round((startOfToday - startOfThatDay) / 86400000);
+  let label = `${padTime(date.getMonth() + 1)}-${padTime(date.getDate())} ${hm}`;
+  if (dayDiff === 0) {
+    label = `今天 ${hm}`;
+  } else if (dayDiff === 1) {
+    label = `昨天 ${hm}`;
+  } else if (date.getFullYear() !== now.getFullYear()) {
+    label = `${date.getFullYear()}-${label}`;
+  }
+  return {
+    label,
+    exact: `${date.getFullYear()}-${padTime(date.getMonth() + 1)}-${padTime(date.getDate())} ${hm}`,
+    iso: date.toISOString(),
+  };
+}
+
 export const STATUS_TEXT = {
   metadata: "获取元数据",
   downloading: "下载中",
