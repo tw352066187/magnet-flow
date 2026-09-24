@@ -658,28 +658,46 @@ export function playSourceListFlip(state, targets, vars = {}) {
   });
 }
 
+/**
+ * Vue `<Transition mode="out-in" :css="false">` 不能在 leave/enter 钩子里同步 done。
+ * 同步结束时卸节点会读到 null.parentNode，列表和空状态都挂不上，后续点击也不再刷新。
+ * 有动画时等 onComplete；没有动画时推到下一帧再结束。
+ */
+function settleJsTransition(done) {
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    done?.();
+  };
+  return {
+    finish,
+    defer() {
+      requestAnimationFrame(finish);
+    },
+  };
+}
+
 /** Transition @leave：整表卸下（筛空）时把还在的源卡折走 */
 export function sourceListLeave(el, done) {
-  if (!el) {
-    done?.();
-    return null;
-  }
-  const cards = el.querySelectorAll?.(".torrent_card");
+  const { finish, defer } = settleJsTransition(done);
+  const cards = el?.querySelectorAll?.(".torrent_card");
   if (!cards?.length || prefersReducedMotion()) {
-    done?.();
+    defer();
     return null;
   }
-  return dominoFold(cards, { stagger: 0.03, onComplete: done });
+  return dominoFold(cards, { stagger: 0.03, onComplete: finish });
 }
 
 /** Transition @enter：空态轻淡入；源列表入场交给组件内部 Flip */
 export function sourceListEnter(el, done) {
+  const { finish, defer } = settleJsTransition(done);
   if (
     !el ||
     el.classList.contains("quality_groups") ||
     prefersReducedMotion()
   ) {
-    done?.();
+    defer();
     return null;
   }
   return gsap.fromTo(
@@ -690,7 +708,7 @@ export function sourceListEnter(el, done) {
       y: 0,
       duration: 0.22,
       ease: "power1.out",
-      onComplete: done,
+      onComplete: finish,
       clearProps: "transform",
     },
   );

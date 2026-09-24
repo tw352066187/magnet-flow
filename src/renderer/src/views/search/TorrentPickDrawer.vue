@@ -739,7 +739,9 @@ function purgeStrayDrawerOverlay() {
       : "#search_page_view";
   const root = document.querySelector(selector);
   if (!root) return;
-  root.querySelectorAll(".arco-drawer-container").forEach((node) => node.remove());
+  root
+    .querySelectorAll(".arco-drawer-container")
+    .forEach((node) => node.remove());
 }
 
 watch([sortBy, verifiedOnly, audioLang, onlyChineseSubtitle], () => {
@@ -818,11 +820,7 @@ function playDrawerCascade() {
 }
 
 function onSourceLeave(el, done) {
-  if (el?.classList.contains("quality_groups")) {
-    sourceListLeave(el, done);
-    return;
-  }
-  done();
+  sourceListLeave(el, done);
 }
 
 function onSourceEnter(el, done) {

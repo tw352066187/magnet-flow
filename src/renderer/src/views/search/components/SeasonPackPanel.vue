@@ -135,11 +135,7 @@ defineEmits(["toggle", "retry"]);
 const qualityGroups = computed(() => groupTorrentsByQuality(props.torrents));
 
 function onSourceLeave(el, done) {
-  if (el?.classList.contains("quality_groups")) {
-    sourceListLeave(el, done);
-    return;
-  }
-  done();
+  sourceListLeave(el, done);
 }
 
 function onSourceEnter(el, done) {
