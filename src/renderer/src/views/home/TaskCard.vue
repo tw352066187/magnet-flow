@@ -73,6 +73,14 @@
           <icon-clock-circle class="meta_icon" />
           <span>完成于 {{ completedTime.label }}</span>
         </time>
+        <span
+          v-else-if="task.status === 'done'"
+          class="task_done_time"
+          title="没有记录到完成时间"
+        >
+          <icon-clock-circle class="meta_icon" />
+          <span>完成时间未知</span>
+        </span>
 
         <!-- 右侧：实时网络流速与完成进度 -->
         <div v-if="task.status !== 'done'" class="task_meta_right">
