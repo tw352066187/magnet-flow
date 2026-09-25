@@ -15,7 +15,8 @@
     "build": "electron-vite build",
     "postinstall": "electron-builder install-app-deps && node scripts/ensure-mpv.mjs && node scripts/ensure-rqbit.mjs",
     "build:unpack": "pnpm build && electron-builder --dir",
-    "build:win": "pnpm build && electron-builder --win"
+    "build:win": "pnpm build && electron-builder --win",
+    "test:completed-at": "node --test src/main/torrent/completed-at.test.js"
   },
   "dependencies": {
     "@arco-design/web-vue": "^2.57.0",

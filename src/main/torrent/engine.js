@@ -22,6 +22,11 @@ import {
 import { fetchTorrentByInfoHash, setMetadataProxy } from "./magnet-metadata.js";
 import { setSearchProxy } from "../torrentclaw/client.js";
 import { enrichMagnet } from "./trackers.js";
+import {
+  nextCompletedAt,
+  normalizeCompletedAt,
+  shouldForgetCompletion,
+} from "./completed-at.js";
 
 const STATS_INTERVAL = 1000;
 const HAVES_CACHE_MS = 500;
@@ -48,6 +53,8 @@ const TAIL_PREFETCH_TIMEOUT_MS = 12_000;
 let broadcast = () => {};
 let statsTimer = null;
 let downloadPath = "";
+/** 模块加载时刻，用来识别「这次启动才被改过」的文件修改时间 */
+const engineStartedAt = Date.now();
 let listenPort = 4240;
 let socksProxy = "";
 let uploadLimit = 0;
@@ -306,11 +313,6 @@ function effectiveFileProgress(record, stats) {
   return live;
 }
 
-function normalizeCompletedAt(value) {
-  const time = Number(value);
-  return Number.isFinite(time) && time > 0 ? Math.round(time) : 0;
-}
-
 function fileMtimeMs(filePath) {
   if (!filePath || !existsSync(filePath)) {
     return 0;
@@ -335,24 +337,51 @@ function inferCompletedAt(record) {
 }
 
 /**
- * 记下任务完成时间。已有记录不覆盖；没有记录时优先用文件修改时间。
- * 仅在本次从「未完成」变为「已完成」、且读不到文件时，才用当前时间。
+ * 记下任务完成时间。
+ * 本次从「未完成」变为「已完成」时用当前时间。
+ * 已有记录默认保留；若它比文件修改时间晚很多，改回文件时间
+ * （以前被「打开软件的时间」盖掉的情况）。
+ * 没有记录时，只用早于本次启动的文件修改时间，否则留空，界面显示「未知」。
  */
 function ensureCompletedAt(record, { justFinished = false } = {}) {
-  if (!record || normalizeCompletedAt(record.completedAt)) {
+  if (!record) {
     return;
   }
-  if (!isRecordFinished(record) && !record.persistedFinished) {
+  if (record._completedAtResolved && !justFinished) {
     return;
   }
-  const inferred = inferCompletedAt(record);
-  if (inferred) {
-    record.completedAt = inferred;
+  const existing = normalizeCompletedAt(record.completedAt);
+  if (justFinished && !existing) {
+    record.completedAt = nextCompletedAt({
+      current: 0,
+      finished: true,
+      wasFinished: false,
+      justFinished: true,
+      startedAt: engineStartedAt,
+    });
+    record._completedAtResolved = true;
     return;
   }
-  if (justFinished) {
-    record.completedAt = Date.now();
+  const finished = isRecordFinished(record) || record.persistedFinished;
+  if (!finished && !existing) {
+    return;
   }
+  // 文件列表还没到：有记录就先用着，没有就等下一轮再补
+  if (!selectedVideoEntries(record).length) {
+    if (existing) {
+      record._completedAtResolved = true;
+    }
+    return;
+  }
+  record.completedAt = nextCompletedAt({
+    current: existing,
+    finished: true,
+    wasFinished: true,
+    justFinished: false,
+    mtimeMs: inferCompletedAt(record),
+    startedAt: engineStartedAt,
+  });
+  record._completedAtResolved = true;
 }
 
 function applySavedCompletion(record, saved) {
@@ -374,18 +403,28 @@ function rememberFinishedState(record) {
   if (!hasSettledStats(stats)) {
     return;
   }
-  const finished = isProgressFinished(record, stats.file_progress || [], stats);
+  const progress = Array.isArray(stats.file_progress) ? stats.file_progress : [];
+  const progressKnown = progress.length > 0;
   const wasFinished = Boolean(record.persistedFinished);
-  record.persistedFinished = finished;
-  if (Array.isArray(stats.file_progress)) {
-    record.persistedFileProgress = stats.file_progress;
+  // 分文件进度还是空数组时，不能当成「没下完」——启动校验阶段就是这样
+  const finished = progressKnown
+    ? isProgressFinished(record, progress, stats)
+    : Boolean(stats.finished || stats.state === "done" || wasFinished);
+
+  if (progressKnown) {
+    record.persistedFileProgress = progress;
   }
+
   if (!finished) {
-    if (wasFinished) {
+    if (shouldForgetCompletion({ wasFinished, finished, progressKnown })) {
+      record.persistedFinished = false;
       record.completedAt = 0;
+      record._completedAtResolved = false;
     }
     return;
   }
+
+  record.persistedFinished = true;
   ensureCompletedAt(record, { justFinished: !wasFinished });
 }
 
@@ -423,7 +462,15 @@ function planFileDownloads(record, fileProgress = []) {
 function isRecordFinished(record) {
   const stats = record?._lastStats;
   if (hasSettledStats(stats)) {
-    return isProgressFinished(record, stats.file_progress || [], stats);
+    const progress = Array.isArray(stats.file_progress) ? stats.file_progress : [];
+    if (progress.length) {
+      return isProgressFinished(record, progress, stats);
+    }
+    // 进度还没填上时，沿用 rqbit 的 finished 或上次落盘，避免启动瞬间被判成未完成
+    if (stats.finished || stats.state === "done" || record?.persistedFinished) {
+      return true;
+    }
+    return false;
   }
   if (record?.persistedFinished) {
     return true;
@@ -943,6 +990,7 @@ async function applyDownloadSelection(
   record.persistedFinished = false;
   record.persistedFileProgress = undefined;
   record.completedAt = 0;
+  record._completedAtResolved = false;
   record.tailReady = !isHtml5Friendly(record.files?.[playIndex]?.name);
   if (record.headPrefetchKey !== playIndex) {
     record.headPrefetchKey = undefined;
@@ -1589,12 +1637,14 @@ export function persistableTasks() {
       pausedFileIndexes: normalizeSelectedIndexes(record.pausedFileIndexes, -1),
       userPaused: Boolean(record.userPaused),
       finished,
-      completedAt: finished
-        ? normalizeCompletedAt(record.completedAt) || undefined
-        : undefined,
-      fileProgress: hasSettledStats(stats)
-        ? stats.file_progress || []
-        : record.persistedFileProgress || [],
+      completedAt:
+        finished && normalizeCompletedAt(record.completedAt)
+          ? normalizeCompletedAt(record.completedAt)
+          : undefined,
+      fileProgress:
+        hasSettledStats(stats) && stats.file_progress?.length
+          ? stats.file_progress
+          : record.persistedFileProgress || [],
     };
   });
 }
