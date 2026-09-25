@@ -1,5 +1,6 @@
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
+import { sortDoneTasks } from "./sort-done-tasks";
 
 export const useTorrentStore = defineStore("torrent", () => {
   const tasks = ref([]);
@@ -18,9 +19,7 @@ export const useTorrentStore = defineStore("torrent", () => {
     tasks.value.filter((task) => task.status !== "done"),
   );
 
-  const doneTasks = computed(() =>
-    tasks.value.filter((task) => task.status === "done"),
-  );
+  const doneTasks = computed(() => sortDoneTasks(tasks.value));
 
   function setTasks(next) {
     tasks.value = next || [];
