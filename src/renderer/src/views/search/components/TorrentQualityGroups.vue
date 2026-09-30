@@ -32,8 +32,8 @@ import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import TorrentSourceCard from "./TorrentSourceCard.vue";
 import {
   captureFlipState,
-  gsap,
   playSourceListFlip,
+  settleSourceListMotion,
 } from "@renderer/utils/motion";
 
 const props = defineProps({
@@ -50,6 +50,7 @@ const props = defineProps({
 const groupsRef = ref(null);
 let flipTl = null;
 let lastSignature = "";
+let motionGen = 0;
 
 function motionEls() {
   return groupsRef.value?.querySelectorAll(".quality_fieldset, .torrent_card");
@@ -69,28 +70,29 @@ function groupsSignature(groups = []) {
 watch(
   () => props.groups,
   async (next, prev) => {
+    const gen = ++motionGen;
     const signature = groupsSignature(next);
-    const state = captureFlipState(motionEls());
+    // 先卸掉上一段半程样式再拍照，避免 Flip 把 rotateX / absolute 记成原始样式
+    settleSourceListMotion(flipTl, motionEls());
+    flipTl = null;
+    const state = prev ? captureFlipState(motionEls()) : null;
     await nextTick();
+    if (gen !== motionGen) {
+      return;
+    }
     if (prev && signature === lastSignature) {
       return;
     }
     lastSignature = signature;
-    flipTl?.kill();
-    gsap.killTweensOf(motionEls());
-    flipTl = playSourceListFlip(prev ? state : null, motionEls());
+    flipTl = playSourceListFlip(state, motionEls());
   },
   { flush: "pre", immediate: true },
 );
 
 onBeforeUnmount(() => {
-  flipTl?.kill();
-  const els = motionEls();
-  gsap.killTweensOf(els);
-  // Flip absolute leave 节点可能残留定位样式，卸载时清掉以免挡点击
-  if (els?.length) {
-    gsap.set(els, { clearProps: "all" });
-  }
+  motionGen += 1;
+  settleSourceListMotion(flipTl, motionEls());
+  flipTl = null;
 });
 
 /** 各画质档虚线色：淡红 / 淡蓝 / 淡绿 / 淡褐，贴近档案风低饱和 */

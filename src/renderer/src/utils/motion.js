@@ -442,7 +442,8 @@ export function drawerPull(targets, vars = {}) {
 /**
  * 【多米诺翻牌】(Domino Flip)
  * 给纵向宽行列表用：卡片绕上沿从 -75° 翻下来立住，像台历翻页依次翻倒。
- * 父容器 perspective 由函数自动加挂，播完清除，不污染布局。
+ * 透视写在卡片自身的 transformPerspective 上，不挂到父列表，
+ * 避免和旁边还在 Flip 的卡片抢坐标系。
  */
 export function dominoFlip(targets, vars = {}) {
   const els = toArray(targets);
@@ -463,13 +464,9 @@ export function dominoFlip(targets, vars = {}) {
       rotateX: -75,
       y: -18,
       transformOrigin: "50% 0%",
+      transformPerspective: 900,
       willChange: "transform,opacity",
     });
-    const parent = el.parentElement;
-    if (parent && !parent.dataset.dominoPerspective) {
-      parent.dataset.dominoPerspective = "1";
-      gsap.set(parent, { perspective: 900 });
-    }
 
     tl.to(
       el,
@@ -505,16 +502,6 @@ export function dominoFlip(targets, vars = {}) {
       );
   });
 
-  tl.add(() => {
-    els.forEach((el) => {
-      const parent = el.parentElement;
-      if (parent?.dataset.dominoPerspective) {
-        delete parent.dataset.dominoPerspective;
-        gsap.set(parent, { clearProps: "perspective" });
-      }
-    });
-  });
-
   return tl;
 }
 
@@ -540,13 +527,9 @@ export function dominoFold(targets, vars = {}) {
   const tl = gsap.timeline({ delay, onComplete });
 
   els.forEach((el, i) => {
-    const parent = el.parentElement;
-    if (parent && !parent.dataset.dominoPerspective) {
-      parent.dataset.dominoPerspective = "1";
-      gsap.set(parent, { perspective: 900 });
-    }
     gsap.set(el, {
       transformOrigin: "50% 0%",
+      transformPerspective: 900,
       willChange: "transform,opacity",
     });
     tl.to(
@@ -562,16 +545,6 @@ export function dominoFold(targets, vars = {}) {
     );
   });
 
-  tl.add(() => {
-    els.forEach((el) => {
-      const parent = el.parentElement;
-      if (parent?.dataset.dominoPerspective) {
-        delete parent.dataset.dominoPerspective;
-        gsap.set(parent, { clearProps: "perspective" });
-      }
-    });
-  });
-
   return tl;
 }
 
@@ -581,6 +554,81 @@ function splitListEls(elements) {
     cards: list.filter((el) => el.classList.contains("torrent_card")),
     boxes: list.filter((el) => el.classList.contains("quality_fieldset")),
   };
+}
+
+/** Flip / 翻牌写在元素上的内联样式。直接 kill 不会卸掉，必须显式清。 */
+const SOURCE_MOTION_PROPS = [
+  "transform",
+  "transformOrigin",
+  "translate",
+  "rotate",
+  "scale",
+  "opacity",
+  "willChange",
+  "position",
+  "top",
+  "left",
+  "right",
+  "width",
+  "height",
+  "minWidth",
+  "minHeight",
+  "maxWidth",
+  "maxHeight",
+  "zIndex",
+  "transition",
+].join(",");
+
+function clearSourceMotionStyles(targets) {
+  const els = toArray(targets);
+  if (!els.length) {
+    return;
+  }
+  gsap.set(els, { clearProps: SOURCE_MOTION_PROPS });
+  const parents = new Set();
+  els.forEach((el) => {
+    if (el.parentElement) {
+      parents.add(el.parentElement);
+    }
+  });
+  parents.forEach((parent) => {
+    if (parent.dataset?.dominoPerspective) {
+      delete parent.dataset.dominoPerspective;
+    }
+    gsap.set(parent, { clearProps: "perspective" });
+  });
+}
+
+/**
+ * 把进行中的源列表动画收到终点并卸掉半程样式。
+ * 直接 kill 会留下 position / 宽高 / rotateX，下一次 Flip 会当成原始样式，
+ * 播完再写回去，卡片就停在半路。
+ */
+export function settleSourceListMotion(timeline, targets) {
+  const els = toArray(targets);
+  if (timeline && timeline.progress() < 1) {
+    timeline.progress(1);
+  }
+  if (els.length) {
+    Flip.killFlipsOf(els);
+    gsap.killTweensOf(els);
+  }
+  timeline?.kill();
+  clearSourceMotionStyles(els);
+}
+
+function trackSourceListMotion(timeline, targets) {
+  if (!timeline) {
+    return null;
+  }
+  const prevComplete = timeline.eventCallback("onComplete");
+  timeline.eventCallback("onComplete", () => {
+    if (typeof prevComplete === "function") {
+      prevComplete();
+    }
+    clearSourceMotionStyles(targets);
+  });
+  return timeline;
 }
 
 /** 拍下源列表当前位置，供筛选/排序后 Flip */
@@ -602,60 +650,75 @@ export function playSourceListFlip(state, targets, vars = {}) {
     return null;
   }
   if (!state) {
-    return dominoFlip(
-      els.filter((el) => el.classList.contains("torrent_card")),
-      {
-        stagger: 0.05,
-        ...vars,
-      },
+    return trackSourceListMotion(
+      dominoFlip(
+        els.filter((el) => el.classList.contains("torrent_card")),
+        {
+          stagger: 0.05,
+          ...vars,
+        },
+      ),
+      els,
     );
   }
 
-  return Flip.from(state, {
-    targets: els,
-    absolute: true,
-    absoluteOnLeave: true,
-    nested: true,
-    duration: 0.5,
-    ease: "softJelly",
-    stagger: 0.01,
-    onEnter: (elements) => {
-      const { cards, boxes } = splitListEls(elements);
-      if (boxes.length) {
-        gsap.from(boxes, {
-          opacity: 0,
-          duration: 0.22,
-          ease: "power1.out",
-        });
-      }
-      if (cards.length) {
-        return dominoFlip(cards, { stagger: 0.04 });
-      }
-    },
-    onLeave: (elements) => {
-      const { cards, boxes } = splitListEls(elements);
-      const tl = gsap.timeline();
-      if (boxes.length) {
-        tl.to(
-          boxes,
-          {
-            opacity: 0,
-            duration: 0.22,
-            ease: "power2.in",
-          },
-          0,
-        );
-      }
-      if (cards.length) {
-        const fold = dominoFold(cards, { stagger: 0.03 });
-        if (fold) {
-          tl.add(fold, 0);
+  return trackSourceListMotion(
+    Flip.from(state, {
+      targets: els,
+      absolute: true,
+      absoluteOnLeave: true,
+      nested: true,
+      duration: 0.5,
+      ease: "softJelly",
+      stagger: 0.01,
+      onEnter: (elements) => {
+        const { cards, boxes } = splitListEls(elements);
+        const tl = gsap.timeline();
+        if (boxes.length) {
+          tl.from(
+            boxes,
+            {
+              opacity: 0,
+              duration: 0.22,
+              ease: "power1.out",
+            },
+            0,
+          );
         }
-      }
-      return tl;
-    },
-    ...vars,
-  });
+        if (cards.length) {
+          const enter = dominoFlip(cards, { stagger: 0.04 });
+          if (enter) {
+            tl.add(enter, 0);
+          }
+        }
+        return tl.duration() ? tl : null;
+      },
+      onLeave: (elements) => {
+        const { cards, boxes } = splitListEls(elements);
+        const tl = gsap.timeline();
+        if (boxes.length) {
+          tl.to(
+            boxes,
+            {
+              opacity: 0,
+              duration: 0.22,
+              ease: "power2.in",
+            },
+            0,
+          );
+        }
+        if (cards.length) {
+          const fold = dominoFold(cards, { stagger: 0.03 });
+          if (fold) {
+            tl.add(fold, 0);
+          }
+        }
+        return tl;
+      },
+      ...vars,
+    }),
+    els,
+  );
 }
 
 /**
