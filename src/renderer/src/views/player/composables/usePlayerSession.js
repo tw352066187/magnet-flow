@@ -91,7 +91,9 @@ export function usePlayerSession(playerRef) {
   let playableRequestId = 0;
   let subtitlePollTimer = null;
   let subtitleRefreshId = 0;
-  let extraTrackPollAfterDone = false;
+  let subtitlePollGen = 0;
+  let emptyProbeAfterPlay = 0;
+  const EMPTY_PROBES_AFTER_PLAY = 3;
   let appliedSubtitleId = "";
   let appliedAudioId = "";
   let stopBeforeUnload = null;
@@ -509,14 +511,45 @@ export function usePlayerSession(playerRef) {
     syncDefaultAudio(options);
   }
 
+  function playerHasDuration() {
+    return (playerRef.value?.getDuration?.() || 0) > 0;
+  }
+
+  // 空的 track-list 不覆盖已有字幕。画面已经起来之后，连续几次仍为空才认定没有内嵌字幕。
+  function applyProbedTracks(next) {
+    const subs = next?.subtitles || [];
+    const audios = next?.audios || [];
+    if (
+      audios.length > 0 &&
+      trackSignature(audios) !== trackSignature(audioTracks.value)
+    ) {
+      audioTracks.value = audios;
+    }
+    if (subs.length > 0) {
+      if (trackSignature(subs) !== trackSignature(embeddedTracks.value)) {
+        embeddedTracks.value = subs;
+      }
+      emptyProbeAfterPlay = 0;
+      return true;
+    }
+    if (embeddedTracks.value.length) {
+      return true;
+    }
+    if (!playerHasDuration()) {
+      return false;
+    }
+    emptyProbeAfterPlay += 1;
+    return emptyProbeAfterPlay >= EMPTY_PROBES_AFTER_PLAY;
+  }
+
   async function refreshEmbeddedTracks({ retry = true } = {}) {
     const requestId = ++subtitleRefreshId;
     if (!canStartPlayer.value) {
-      return;
+      return false;
     }
     const ready = await waitForPlayer();
     if (!ready || requestId !== subtitleRefreshId || !canStartPlayer.value) {
-      return;
+      return false;
     }
     let next = { subtitles: [], audios: [] };
     try {
@@ -525,45 +558,43 @@ export function usePlayerSession(playerRef) {
       next = { subtitles: [], audios: [] };
     }
     if (requestId !== subtitleRefreshId) {
-      return;
+      return false;
     }
-    if (
-      trackSignature(next.subtitles) !== trackSignature(embeddedTracks.value)
-    ) {
-      embeddedTracks.value = next.subtitles;
-    }
-    if (trackSignature(next.audios) !== trackSignature(audioTracks.value)) {
-      audioTracks.value = next.audios;
-    }
+    const settled = applyProbedTracks(next);
     await applySubtitleAfterRefresh();
     await applyAudioAfterRefresh();
+    return settled;
   }
 
   function stopSubtitlePolling() {
     clearInterval(subtitlePollTimer);
     subtitlePollTimer = null;
+    subtitlePollGen += 1;
   }
 
-  async function pollEmbeddedTracks() {
+  async function pollEmbeddedTracks(gen) {
     if (!canStartPlayer.value) {
       return;
     }
-    await refreshEmbeddedTracks({ retry: false });
-    if (current.value?.status === "done") {
-      if (extraTrackPollAfterDone) {
-        stopSubtitlePolling();
-        return;
-      }
-      extraTrackPollAfterDone = true;
+    const settled = await refreshEmbeddedTracks({ retry: false });
+    if (settled && gen === subtitlePollGen) {
+      stopSubtitlePolling();
     }
   }
 
-  function startSubtitlePolling() {
+  async function startSubtitlePolling() {
     stopSubtitlePolling();
-    extraTrackPollAfterDone = false;
-    void refreshEmbeddedTracks({ retry: true });
+    const gen = subtitlePollGen;
+    emptyProbeAfterPlay = 0;
+    if (!infoHash.value) {
+      return;
+    }
+    const settled = await refreshEmbeddedTracks({ retry: true });
+    if (gen !== subtitlePollGen || settled) {
+      return;
+    }
     subtitlePollTimer = setInterval(() => {
-      void pollEmbeddedTracks();
+      void pollEmbeddedTracks(gen);
     }, PLAYABLE_POLL_MS);
   }
 
@@ -636,6 +667,7 @@ export function usePlayerSession(playerRef) {
     async (url) => {
       embeddedTracks.value = [];
       audioTracks.value = [];
+      emptyProbeAfterPlay = 0;
       appliedSubtitleId = "";
       appliedAudioId = "";
       if (url && canStartPlayer.value) {
@@ -686,7 +718,7 @@ export function usePlayerSession(playerRef) {
         startTime.value = 0;
         applyLoadedPreference({});
       }
-      startSubtitlePolling();
+      await startSubtitlePolling();
     },
     { immediate: true },
   );
@@ -757,7 +789,7 @@ export function usePlayerSession(playerRef) {
   }
 
   function destroyPlayer() {
-    playerRef.value?.destroy?.();
+    return playerRef.value?.destroy?.();
   }
 
   function buildHistoryPayload() {
@@ -880,10 +912,10 @@ export function usePlayerSession(playerRef) {
     window.__flushPlayerHistory = flushHistorySync;
     window.__stopPlayer = () => {
       if (window.__playerClosing !== true) {
-        return;
+        return undefined;
       }
       flushHistorySync();
-      destroyPlayer();
+      return destroyPlayer();
     };
     stopBeforeUnload = () => flushHistorySync();
     handleVisibilityChange = () => {

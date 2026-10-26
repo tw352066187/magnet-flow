@@ -44,6 +44,9 @@ async function flushPlayerHistory(window) {
   }
 }
 
+const STOP_PLAYER_MS = 2000;
+const DETACH_MPV_MS = 1500;
+
 async function stopPlayerInWindow(window) {
   if (!window || window.isDestroyed() || window.webContents.isDestroyed()) {
     return;
@@ -54,7 +57,7 @@ async function stopPlayerInWindow(window) {
         'window.__playerClosing = true; typeof window.__stopPlayer === "function" && window.__stopPlayer()',
         true,
       ),
-      400,
+      STOP_PLAYER_MS,
     );
   } catch {
     // 页面可能正在卸载
@@ -79,7 +82,7 @@ async function destroyPlayerWindow(window) {
   await stopPlayerInWindow(window);
 
   try {
-    await withTimeout(mpv?.detachWindow(window), 500);
+    await withTimeout(mpv?.detachWindow(window), DETACH_MPV_MS);
   } catch (error) {
     console.error("[player] 销毁 mpv 会话失败", error);
   }
@@ -93,10 +96,19 @@ function buildPlayerRoute(infoHash, fileIndex) {
   return `/player/${infoHash}?file=${fileIndex}&popup=1`;
 }
 
+function windowHasAppPage(window) {
+  const url = window.webContents.getURL();
+  return Boolean(url) && !url.startsWith("about:");
+}
+
 async function loadPlayerRoute(window, infoHash, fileIndex) {
-  // 只保存进度，不要在这里 stop：pending 的 executeJavaScript
-  // 会落到新页面上，把刚起播的视频立刻暂停
-  await flushPlayerHistory(window);
+  // 新建窗口还是空白页，这时执行脚本会一直等到超时。只有已经打开过播放页才保存进度并拆旧会话。
+  if (windowHasAppPage(window)) {
+    await flushPlayerHistory(window);
+    // 先等旧会话拆完再导航。不等的话，挂起的脚本会落到新页面把刚起播的视频暂停，
+    // 两份 mpv 也会叠在同一个进程里。
+    await stopPlayerInWindow(window);
+  }
   const route = buildPlayerRoute(infoHash, fileIndex);
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
     await window.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${route}`);

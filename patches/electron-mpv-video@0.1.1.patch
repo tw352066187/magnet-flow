@@ -32,12 +32,25 @@ index 7b27f7f325d3428734ca4ce202743497b37531e7..465d1e722aab2b9d3d6ceb033bd911fa
      async setRenderPipeline(nextPipeline) {
          this.assertAlive();
          if (nextPipeline === 'shared-texture' && !supportsSharedTexturePipeline()) {
-@@ -190,8 +206,24 @@ class PlayerSession {
-         this.destroyed = true;
-         this.onDestroyed(this.id);
-         this.stopCallbacks();
+@@ -187,11 +203,32 @@ class PlayerSession {
+-    async destroy() {
+-        if (this.destroyed)
+-            return;
+-        this.destroyed = true;
+-        this.onDestroyed(this.id);
+-        this.stopCallbacks();
 -        await this.waitForFramePump();
 -        this.player.destroy();
+-    }
++    destroy() {
++        if (!this.destroyTask) {
++            this.destroyTask = this.finishDestroy();
++        }
++        return this.destroyTask;
++    }
++    async finishDestroy() {
++        this.destroyed = true;
++        this.stopCallbacks();
 +        // 先停解码和音频，避免等共享纹理释放时声音继续播
 +        try {
 +            this.player.stop();
@@ -56,10 +69,12 @@ index 7b27f7f325d3428734ca4ce202743497b37531e7..465d1e722aab2b9d3d6ceb033bd911fa
 +        catch {
 +            // 原生实例可能已释放
 +        }
-     }
++        // 拆完再移出会话，关窗时才能等到同一次销毁，而不是看到已删除就返回
++        this.onDestroyed(this.id);
++    }
      async waitForFileLoaded(player) {
          const events = [];
-@@ -275,6 +307,10 @@ class PlayerSession {
+@@ -275,6 +312,10 @@ class PlayerSession {
                      importedSharedTexture: imported,
                  }, this.id);
                  imported.release();
@@ -70,7 +85,7 @@ index 7b27f7f325d3428734ca4ce202743497b37531e7..465d1e722aab2b9d3d6ceb033bd911fa
                  await referencesReleased;
              }
              catch (error) {
-@@ -465,6 +501,8 @@ class MpvMainService {
+@@ -465,6 +506,8 @@ class MpvMainService {
          electron.ipcMain.handle(channel('player:set-volume'), async (event, id, value) => this.getOwnedSession(event, id).setVolume(finiteNumber(value, 'volume')));
          electron.ipcMain.handle(channel('player:set-render-size'), async (event, id, size) => this.getOwnedSession(event, id).setRenderSize(normalizeRenderSize(size)));
          electron.ipcMain.handle(channel('player:set-render-pipeline'), async (event, id, pipeline) => this.getOwnedSession(event, id).setRenderPipeline(normalizePipeline(pipeline)));

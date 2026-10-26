@@ -23,6 +23,9 @@ export function useMpvPlayback(props, emit) {
   const SEEK_WATCHDOG_MS = 20000;
   const SEEK_ADVANCE_NEEDED = 2;
   const RECOVER_MAX = 2;
+  const START_WATCHDOG_DONE_MS = 10000;
+  const START_WATCHDOG_PARTIAL_MS = 25000;
+  const SESSION_RESET_MS = 1000;
   const NEAR_END_SECONDS = 5;
   const DEFAULT_VOLUME = 0.8;
   const VOLUME_SAVE_DELAY = 300;
@@ -94,6 +97,9 @@ export function useMpvPlayback(props, emit) {
   let recoverCount = 0;
   let recovering = false;
   let advanceSinceSeek = 0;
+  let startWatchdogTimer = null;
+  let startRecoverCount = 0;
+  let teardownPromise = null;
 
   // 长按 ←/→ 加速：按住超 400ms 进 3x，400ms 内松开算点按快退/快进
   const LONG_PRESS_MS = 400;
@@ -194,9 +200,112 @@ export function useMpvPlayback(props, emit) {
     }
     buffering.value = false;
     hasPlayedOnce.value = true;
+    startRecoverCount = 0;
+    clearStartWatchdog();
+  }
+
+  function clearStartWatchdog() {
+    clearTimeout(startWatchdogTimer);
+    startWatchdogTimer = null;
+  }
+
+  function armStartWatchdog(token) {
+    clearStartWatchdog();
+    const startedAt = Date.now();
+    const check = () => {
+      startWatchdogTimer = null;
+      if (token !== sourceToken || failed.value || !buffering.value) {
+        return;
+      }
+      const downloaded =
+        props.playableKnown && (Number(props.playableRatio) || 0) >= 0.999;
+      const limit = downloaded
+        ? START_WATCHDOG_DONE_MS
+        : START_WATCHDOG_PARTIAL_MS;
+      if (Date.now() - startedAt < limit) {
+        startWatchdogTimer = setTimeout(check, 1000);
+        return;
+      }
+      // 另一次重开还卡在 open 里时，直接结束，避免看门狗互相让开后 loading 不再关闭
+      if (recovering) {
+        failStuck();
+        return;
+      }
+      const resumeAt =
+        pendingResumeTime != null
+          ? pendingResumeTime
+          : Number(props.startTime) || 0;
+      void recoverFromStuckStart(resumeAt);
+    };
+    startWatchdogTimer = setTimeout(check, 1000);
+  }
+
+  function failStuck() {
+    sourceToken += 1;
+    clearStartWatchdog();
+    clearSeekWatchdog();
+    stopCachePolling();
+    recovering = false;
+    expectingPlay = false;
+    failed.value = true;
+    buffering.value = false;
+    errorMessage.value = "播放卡住，请关闭后重试";
+  }
+
+  async function resetPlayerSession() {
+    stopCachePolling();
+    clearSeekWatchdog();
+    clearStartWatchdog();
+    const el = playerEl();
+    if (!el || typeof el.destroy !== "function") {
+      return true;
+    }
+    try {
+      return await Promise.race([
+        el.destroy().then(
+          () => true,
+          () => false,
+        ),
+        new Promise((resolve) => {
+          setTimeout(() => resolve(false), SESSION_RESET_MS);
+        }),
+      ]);
+    } catch {
+      return false;
+    }
+  }
+
+  async function recoverFromStuckStart(resumeAt) {
+    if (recovering || failed.value || !props.src) {
+      return;
+    }
+    if (startRecoverCount >= 1) {
+      failStuck();
+      return;
+    }
+    startRecoverCount += 1;
+    recovering = true;
+    clearSeekWatchdog();
+    clearStartWatchdog();
+    let reset = false;
+    try {
+      reset = await resetPlayerSession();
+    } finally {
+      recovering = false;
+    }
+    if (!reset || failed.value || !props.src) {
+      failStuck();
+      return;
+    }
+    await openSource(props.src, {
+      resumeTime: Number.isFinite(resumeAt) && resumeAt > 0 ? resumeAt : 0,
+    });
   }
 
   async function pollCacheState() {
+    if (failed.value) {
+      return;
+    }
     const seconds = await readCacheDuration();
     cacheAhead.value = seconds;
     const waiting = await readPausedForCache();
@@ -368,6 +477,7 @@ export function useMpvPlayback(props, emit) {
 
   async function openSource(url, { resumeTime } = {}) {
     const token = ++sourceToken;
+    clearStartWatchdog();
     await nextTick();
     const el = playerEl();
     if (!url) {
@@ -396,6 +506,7 @@ export function useMpvPlayback(props, emit) {
     expectingPlay = true;
     currentTime.value = 0;
     playbackRate.value = 1;
+    armStartWatchdog(token);
     try {
       await el.open(url);
       if (token !== sourceToken) {
@@ -403,9 +514,15 @@ export function useMpvPlayback(props, emit) {
       }
       startedPlayback.value = true;
       await el.setVolume(Math.round((isMuted.value ? 0 : volume.value) * 100));
+      if (token !== sourceToken) {
+        return;
+      }
       // 默认字幕字号：mpv 默认 55，这里改为 50
       if (typeof el.runCommand === "function") {
         await el.runCommand(["set", "sub-font-size", "50"]);
+      }
+      if (token !== sourceToken) {
+        return;
       }
       startCachePolling();
       await el.play();
@@ -420,6 +537,7 @@ export function useMpvPlayback(props, emit) {
       if (token !== sourceToken) {
         return;
       }
+      clearStartWatchdog();
       expectingPlay = false;
       console.error(error);
       failed.value = true;
@@ -430,15 +548,21 @@ export function useMpvPlayback(props, emit) {
 
   async function retryPlayback() {
     recoverCount = 0;
+    startRecoverCount = 0;
     failed.value = false;
     errorMessage.value = "";
     if (!props.src) {
       return;
     }
     const resumeAt = lastPlaybackTime || currentTime.value;
-    await openSource(props.src, {
-      resumeTime: Number.isFinite(resumeAt) && resumeAt > 1 ? resumeAt : 0,
-    });
+    const resume = Number.isFinite(resumeAt) && resumeAt > 1 ? resumeAt : 0;
+    const reset = await resetPlayerSession();
+    if (!reset) {
+      failStuck();
+      return;
+    }
+    startRecoverCount = 0;
+    await openSource(props.src, { resumeTime: resume });
   }
 
   watch(
@@ -996,17 +1120,21 @@ export function useMpvPlayback(props, emit) {
   });
 
   function destroy() {
+    if (teardownPromise) {
+      return teardownPromise;
+    }
     persistVolume(true);
     stopCachePolling();
     clearSeekWatchdog();
+    clearStartWatchdog();
     clearTimeout(hideTimer);
     clearTimeout(hudTimer);
     clearTimeout(volumeSaveTimer);
     const el = playerEl();
-    if (!el) {
-      return;
-    }
-    void (async () => {
+    teardownPromise = (async () => {
+      if (!el) {
+        return;
+      }
       // 必须先 stop：destroy 可能卡在共享纹理释放，不先停就会继续出声
       try {
         if (typeof el.stop === "function") {
@@ -1023,6 +1151,7 @@ export function useMpvPlayback(props, emit) {
         // ignore
       }
     })();
+    return teardownPromise;
   }
 
   onUnmounted(() => {
