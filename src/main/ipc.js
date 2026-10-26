@@ -35,6 +35,7 @@ import {
   loadFavorites,
   saveFavorites,
   clampPlayerVolume,
+  normalizeTorrentPickFilters,
 } from "./store.js";
 import { detectPlayers, openExternalPlayer } from "./player/external.js";
 import { closePlayerWindow, openPlayerWindow } from "./player-window.js";
@@ -301,6 +302,11 @@ export function registerIpc(ipcMain) {
     }
     if (patch.playerVolume != null) {
       next.playerVolume = clampPlayerVolume(patch.playerVolume);
+    }
+    if (patch.torrentPickFilters != null) {
+      next.torrentPickFilters = normalizeTorrentPickFilters(
+        patch.torrentPickFilters,
+      );
     }
     if (patch.stopUploadWhenIdle != null) {
       next.stopUploadWhenIdle = Boolean(patch.stopUploadWhenIdle);

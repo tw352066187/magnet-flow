@@ -333,6 +333,28 @@ import {
   sourceListEnter,
   sourceListLeave,
 } from "@renderer/utils/motion";
+import { useSettingStore } from "@renderer/stores/setting";
+
+const settingStore = useSettingStore();
+
+const SORT_BY_OPTIONS = new Set(["score", "seeders", "size"]);
+const AUDIO_LANG_OPTIONS = new Set(["", "zh"]);
+
+function normalizeTorrentPickFilters(raw) {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  return {
+    sortBy: SORT_BY_OPTIONS.has(src.sortBy) ? src.sortBy : "score",
+    verifiedOnly: src.verifiedOnly === true,
+    audioLang: AUDIO_LANG_OPTIONS.has(src.audioLang) ? src.audioLang : "",
+    onlyChineseSubtitle: src.onlyChineseSubtitle === true,
+  };
+}
+
+function readPersistedFilters() {
+  return normalizeTorrentPickFilters(
+    settingStore.settings?.torrentPickFilters,
+  );
+}
 
 const visible = defineModel("visible", {
   type: Boolean,
@@ -361,10 +383,13 @@ const episodeLoading = ref(false);
 const packLoading = ref(false);
 const episodeTorrents = ref([]);
 const packTorrents = ref([]);
-const onlyChineseSubtitle = ref(false);
-const sortBy = ref("score");
-const verifiedOnly = ref(false);
-const audioLang = ref("");
+const persistedFilters = readPersistedFilters();
+const onlyChineseSubtitle = ref(persistedFilters.onlyChineseSubtitle);
+const sortBy = ref(persistedFilters.sortBy);
+const verifiedOnly = ref(persistedFilters.verifiedOnly);
+const audioLang = ref(persistedFilters.audioLang);
+let filterPersistTimer = 0;
+let filterPersistSeq = 0;
 const movieTorrents = ref([]);
 const movieLoading = ref(false);
 const movieLoadError = ref("");
@@ -711,6 +736,8 @@ watch(visible, (val) => {
     showScrollTopFab.value = false;
     return;
   }
+  // 打开时再套一次，兼容 settings 异步加载完成后的值
+  applyPersistedFilters();
   relayoutEpisodeList();
   nextTick(() => {
     attachViewportScroll();
@@ -720,6 +747,7 @@ watch(visible, (val) => {
 });
 
 function onDrawerAfterClose() {
+  persistFiltersNow();
   resetBrowseState({ resetFilter: true });
   purgeStrayDrawerOverlay();
 }
@@ -746,7 +774,53 @@ function purgeStrayDrawerOverlay() {
 
 watch([sortBy, verifiedOnly, audioLang, onlyChineseSubtitle], () => {
   relayoutEpisodeList();
+  schedulePersistFilters();
 });
+
+function applyPersistedFilters() {
+  const next = readPersistedFilters();
+  onlyChineseSubtitle.value = next.onlyChineseSubtitle;
+  sortBy.value = next.sortBy;
+  verifiedOnly.value = next.verifiedOnly;
+  audioLang.value = next.audioLang;
+}
+
+function currentFilterSnapshot() {
+  return {
+    sortBy: sortBy.value,
+    verifiedOnly: verifiedOnly.value,
+    audioLang: audioLang.value,
+    onlyChineseSubtitle: onlyChineseSubtitle.value,
+  };
+}
+
+function schedulePersistFilters() {
+  if (filterPersistTimer) {
+    clearTimeout(filterPersistTimer);
+  }
+  filterPersistTimer = setTimeout(() => {
+    filterPersistTimer = 0;
+    persistFiltersNow();
+  }, 200);
+}
+
+function persistFiltersNow() {
+  if (filterPersistTimer) {
+    clearTimeout(filterPersistTimer);
+    filterPersistTimer = 0;
+  }
+  const torrentPickFilters = normalizeTorrentPickFilters(
+    currentFilterSnapshot(),
+  );
+  // 先写本地，关闭抽屉立刻 reset 时也能读到最新值
+  settingStore.settings.torrentPickFilters = torrentPickFilters;
+  const seq = ++filterPersistSeq;
+  settingStore.update({ torrentPickFilters }).catch((error) => {
+    if (seq === filterPersistSeq) {
+      console.error("保存来源抽屉筛选条件失败", error);
+    }
+  });
+}
 
 function onViewportScroll() {
   const viewport = viewportRef.value;
@@ -1001,10 +1075,8 @@ function resetBrowseState({ resetFilter = false } = {}) {
   episodeLoadError.value = "";
   if (resetFilter) {
     packOpen.value = false;
-    onlyChineseSubtitle.value = false;
-    sortBy.value = "score";
-    verifiedOnly.value = false;
-    audioLang.value = "";
+    // 恢复上次筛选，而不是写死默认值
+    applyPersistedFilters();
   }
 }
 

@@ -15,6 +15,12 @@ export const useSettingStore = defineStore("setting", () => {
     maxConcurrentDownloads: 3,
     torrentClawApiKey: "",
     playerVolume: 0.8,
+    torrentPickFilters: {
+      sortBy: "score",
+      verifiedOnly: false,
+      audioLang: "",
+      onlyChineseSubtitle: false,
+    },
   });
   const players = ref([]);
   const history = ref([]);

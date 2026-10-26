@@ -26,6 +26,13 @@ const DEFAULT_SETTINGS = {
   maxConcurrentDownloads: 3,
   torrentClawApiKey: "",
   playerVolume: 0.8,
+  // 来源抽屉上次使用的筛选条件（排序 / 中字 / 音轨 / TrueSpec）
+  torrentPickFilters: {
+    sortBy: "score",
+    verifiedOnly: false,
+    audioLang: "",
+    onlyChineseSubtitle: false,
+  },
 };
 
 // 历史默认上传限速（v3.6.x 及之前为 1 MB/s），用于一次性迁移存量配置
@@ -72,6 +79,20 @@ export function clampPlayerVolume(value) {
   return Number(Math.min(1, Math.max(0, n)).toFixed(2));
 }
 
+const TORRENT_PICK_SORT = new Set(["score", "seeders", "size"]);
+const TORRENT_PICK_AUDIO = new Set(["", "zh"]);
+
+/** 规范化来源抽屉筛选条件，非法值回落到默认 */
+export function normalizeTorrentPickFilters(raw) {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  return {
+    sortBy: TORRENT_PICK_SORT.has(src.sortBy) ? src.sortBy : "score",
+    verifiedOnly: src.verifiedOnly === true,
+    audioLang: TORRENT_PICK_AUDIO.has(src.audioLang) ? src.audioLang : "",
+    onlyChineseSubtitle: src.onlyChineseSubtitle === true,
+  };
+}
+
 export function loadSettings() {
   const saved = readJson(FILE_NAMES.settings, {});
   const downloadPath = saved.downloadPath || join(dataDir(), "downloads");
@@ -87,6 +108,7 @@ export function loadSettings() {
     playerVolume: clampPlayerVolume(
       saved.playerVolume ?? DEFAULT_SETTINGS.playerVolume,
     ),
+    torrentPickFilters: normalizeTorrentPickFilters(saved.torrentPickFilters),
   };
   // 一次性迁移：存量配置若仍是旧默认 1 MB/s（且用户未手动调整过标记），改为不限速
   if (
